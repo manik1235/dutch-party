@@ -62,6 +62,12 @@ $('dir').onchange = () => sock.emit('host:settings', { dir: $('dir').value });
 $('start').onclick = () => sock.emit('host:start');
 $('plist').onclick = e => { const b = e.target.closest('[data-kick]'); if (b) sock.emit('host:kick', b.dataset.kick); };
 $('skip').onclick = () => sock.emit('host:skip');
+const togglePause = () => { if (st && !['lobby', 'end'].includes(st.phase)) sock.emit('host:pause', !st.paused); };
+$('pause').onclick = togglePause;
+$('resume').onclick = togglePause;
+document.addEventListener('keydown', e => {
+  if ((e.key === 'p' || e.key === 'P' || e.key === ' ') && !e.target.closest('button,select,input')) { e.preventDefault(); togglePause(); }
+});
 let endArmed = 0;
 $('end').onclick = () => {
   if (Date.now() - endArmed < 3000) { sock.emit('host:lobby'); $('end').textContent = 'End game'; return; }
@@ -75,6 +81,7 @@ sock.on('state', s => { st = s; render(); });
 function render() {
   const lobby = st.phase === 'lobby';
   $('lobby').hidden = !lobby;
+  if (lobby) { $('paused').hidden = true; document.body.classList.remove('paused'); tvPausedAt = 0; }
   $('game').hidden = lobby;
   lobby ? renderLobby() : renderGame();
 }
@@ -136,9 +143,16 @@ function renderBoard() {
 
 function name(pid) { const p = st.players.find(x => x.id === pid); return p ? p.name : ''; }
 function player(pid) { return st.players.find(x => x.id === pid); }
-let qKey = '', qStart = 0;
+let qKey = '', qStart = 0, tvPausedAt = 0;
 
 function renderGame() {
+  // Keep the TV's question timer in step with pauses.
+  if (st.paused && !tvPausedAt) { tvPausedAt = Date.now(); Voice.stop(); }
+  if (!st.paused && tvPausedAt) { qStart += Date.now() - tvPausedAt; tvPausedAt = 0; }
+  document.body.classList.toggle('paused', !!st.paused);
+  $('paused').hidden = !st.paused;
+  $('pause').hidden = st.phase === 'end';
+  $('pause').textContent = st.paused ? 'Resume' : 'Pause';
   renderBoard();
   $('round').textContent = 'Round ' + Math.min(st.round, st.rounds) + ' of ' + st.rounds;
   $('msg').textContent = st.msg;
@@ -166,7 +180,7 @@ function center() {
       }
       const k = q.pid + q.at;
       if (k !== qKey) { qKey = k; qStart = Date.now(); }
-      const gone = ((Date.now() - qStart) / 1000).toFixed(2);
+      const gone = ((Date.now() - qStart - (tvPausedAt ? Date.now() - tvPausedAt : 0)) / 1000).toFixed(2);
       return `<h3>${esc(name(q.pid))} · ${esc(label)}</h3><div class="word">${esc(q.prompt)}</div><div class="timer"><i style="animation-duration:${q.time}s;animation-delay:-${gone}s"></i></div><p>${q.n} choices on ${esc(name(q.pid))}’s phone</p>`;
     }
     case 'intro':

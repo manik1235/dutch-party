@@ -69,7 +69,15 @@ const rnd = n => Math.floor(Math.random() * n);
 const pick = a => a[rnd(a.length)];
 const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const SPEED = +process.env.GAME_SPEED || 1; // only for testing: 4 makes every pause 4× shorter
-const sleep = ms => new Promise(r => setTimeout(r, ms / SPEED));
+const rawSleep = ms => new Promise(r => setTimeout(r, ms));
+
+// Each room has a game clock that stops while the game is paused,
+// so every pause, countdown and answer time freezes and carries on afterwards.
+const clock = r => (r.pausedAt || Date.now()) - r.pausedTotal;
+async function sleep(r, ms) {
+  const until = clock(r) + ms / SPEED;
+  while (clock(r) < until) await rawSleep(Math.min(100, Math.max(10, until - clock(r))));
+}
 const id = n => crypto.randomBytes(n).toString('hex');
 
 // ---------- server ----------
@@ -106,6 +114,7 @@ function createRoom() {
     code: newCode(), hostKey: id(8), phase: 'lobby', settings: { rounds: 5, dir: 'mixed' },
     players: [], round: 0, turn: null, dice: null, starAt: null, msg: '', q: null, reveal: null,
     mini: null, ranking: null, gen: 0, waits: {}, words: [], last: Date.now(),
+    paused: false, pausedAt: 0, pausedTotal: 0,
   };
   rooms.set(r.code, r);
   return r;
@@ -115,7 +124,7 @@ function publicState(r) {
   return {
     code: r.code, phase: r.phase, settings: r.settings, board: BOARD, rounds: r.settings.rounds, round: r.round,
     turn: r.turn, dice: r.dice, starAt: r.starAt, starCost: STAR_COST, msg: r.msg, q: r.q, reveal: r.reveal,
-    mini: r.mini, ranking: r.ranking,
+    mini: r.mini, ranking: r.ranking, paused: r.paused,
     players: r.players.map(p => ({
       id: p.id, name: p.name, animal: p.animal, level: p.level, coins: p.coins, stars: p.stars,
       pos: p.pos, on: !!p.sock, answered: !!p.answered,
@@ -131,8 +140,9 @@ function tv(r, o) { io.to(r.code + ':tv').emit('tv', o); }
 // Waiting for a player's input, with a time limit. Resolves with the value, or null on timeout.
 function wait(r, key, ms) {
   return new Promise(res => {
-    const t = setTimeout(() => { delete r.waits[key]; res(null); }, ms);
-    r.waits[key] = v => { clearTimeout(t); delete r.waits[key]; res(v); };
+    const deadline = clock(r) + ms;
+    const t = setInterval(() => { if (clock(r) >= deadline) { clearInterval(t); delete r.waits[key]; res(null); } }, 100);
+    r.waits[key] = v => { clearInterval(t); delete r.waits[key]; res(v); };
   });
 }
 function resolve(r, key, v) { const f = r.waits[key]; if (f) f(v); }
@@ -162,12 +172,12 @@ function makeQuestion(r, p, { word, dir, ctx } = {}) {
   };
 }
 
-function sendQuestion(p) {
+function sendQuestion(r, p) {
   const q = p.q;
   if (!q || !p.sock) return;
   io.to(p.sock).emit('q', {
     id: q.id, prompt: q.prompt, options: q.options, dir: q.dir, ctx: q.ctx, nl: q.dir === 'nl' ? q.nl : '',
-    text: q.ctx !== 'listen' || q.text, total: q.time * 1000, ms: Math.max(300, q.time * 1000 - (Date.now() - q.sent)),
+    text: q.ctx !== 'listen' || q.text, total: q.time * 1000, ms: Math.max(300, q.time * 1000 - (clock(r) - q.sent)),
   });
 }
 
@@ -188,9 +198,9 @@ function grade(r, p, correct) {
 
 // Ask one player a question and wait for the answer.
 async function ask(r, p, q) {
-  q.id = id(4); q.sent = Date.now();
+  q.id = id(4); q.sent = clock(r);
   p.q = q; p.answered = false;
-  sendQuestion(p);
+  sendQuestion(r, p);
   const v = await wait(r, 'a:' + p.id, q.time * 1000 + 800);
   p.q = null;
   const correct = !!(v && v.correct);
@@ -214,6 +224,7 @@ async function runGame(r) {
   r.words = loadWords();
   for (const p of r.players) { p.coins = 5; p.stars = 0; p.pos = 0; p.seen = new Set(); p.up = 0; p.down = 0; }
   r.ranking = null; r.mini = null;
+  Object.assign(r, { paused: false, pausedAt: 0, pausedTotal: 0 });
   r.starAt = pickStar(r);
   r.round = 1;
   tv(r, { s: 'start' });
@@ -243,13 +254,13 @@ async function turn(r, p, alive) {
   tv(r, { s: 'dice' });
   fx(p, 'dice');
   push(r);
-  await sleep(1400);
+  await sleep(r, 1400);
   for (let s = 1; s <= d; s++) {
     if (!alive()) return;
     p.pos = (p.pos + 1) % BOARD.length;
     tv(r, { s: 'step' });
     push(r);
-    await sleep(380);
+    await sleep(r, 380);
     if (p.pos === r.starAt) {
       await starStop(r, p, alive);
       if (!alive()) return;
@@ -263,7 +274,7 @@ async function turn(r, p, alive) {
     r.msg = p.name + ' gets 3 coins';
     fx(p, 'coin', '+3 coins');
     push(r);
-    await sleep(1600);
+    await sleep(r, 1600);
   } else if (space === 'red') {
     const lost = Math.min(3, p.coins);
     p.coins -= lost;
@@ -271,7 +282,7 @@ async function turn(r, p, alive) {
     fx(p, 'lose', lost ? '−' + lost + ' coins' : '');
     tv(r, { s: 'boo' });
     push(r);
-    await sleep(1600);
+    await sleep(r, 1600);
   } else if (space === 'q') {
     const q = makeQuestion(r, p, { ctx: 'turn' });
     Object.assign(r, {
@@ -287,9 +298,9 @@ async function turn(r, p, alive) {
     r.msg = res.correct ? 'Correct! ' + p.name + ' gets 5 coins' : 'The answer was “' + q.answer + '”';
     tv(r, { s: res.correct ? 'yay' : 'aww', say: q.nl, delay: 700 });
     push(r);
-    await sleep(3200);
+    await sleep(r, 3200);
   } else {
-    await sleep(600);
+    await sleep(r, 600);
   }
 }
 
@@ -297,7 +308,7 @@ async function starStop(r, p, alive) {
   if (p.coins < STAR_COST) {
     r.msg = p.name + ' needs ' + STAR_COST + ' coins for the star';
     push(r);
-    await sleep(1400);
+    await sleep(r, 1400);
     return;
   }
   Object.assign(r, { phase: 'star', msg: p.name + ' can buy the star for ' + STAR_COST + ' coins!' });
@@ -316,7 +327,7 @@ async function starStop(r, p, alive) {
     r.msg = p.name + ' walks past the star';
   }
   push(r);
-  await sleep(1800);
+  await sleep(r, 1800);
 }
 
 async function minigame(r, alive, type) {
@@ -327,7 +338,7 @@ async function minigame(r, alive, type) {
   });
   tv(r, { s: 'mini' });
   push(r);
-  await sleep(5000);
+  await sleep(r, 5000);
   if (!alive()) return;
 
   if (type === 'listen') {
@@ -342,7 +353,7 @@ async function minigame(r, alive, type) {
       r.players.forEach(p => { p.answered = false; });
       push(r);
       tv(r, { say: w.nl, repeat: true });
-      await sleep(900);
+      await sleep(r, 900);
       const results = await Promise.all(r.players.map(async p => [p, await ask(r, p, makeQuestion(r, p, { word: w, dir: 'nl', ctx: 'listen' }))]));
       if (!alive()) return;
       let best = null;
@@ -356,27 +367,28 @@ async function minigame(r, alive, type) {
       r.msg = '“' + w.nl + '” means “' + w.en + '”';
       tv(r, { s: 'reveal', say: w.nl, delay: 500 });
       push(r);
-      await sleep(3400);
+      await sleep(r, 3400);
     }
   } else {
     // Everyone answers their own questions, at their own level, for 30 seconds.
-    const end = Date.now() + 30000 / SPEED;
+    const end = clock(r) + 30000 / SPEED;
     r.phase = 'speed'; r.mini.left = 30; r.msg = 'Answer as many as you can!';
     push(r);
     const tick = setInterval(() => {
-      r.mini.left = Math.max(0, Math.ceil((end - Date.now()) / 1000));
+      if (r.paused) return;
+      r.mini.left = Math.max(0, Math.ceil((end - clock(r)) / 1000));
       if (r.mini.left <= 5 && r.mini.left > 0) tv(r, { s: 'tick' });
       push(r);
     }, 1000);
     await Promise.all(r.players.map(async p => {
-      while (alive() && Date.now() < end - 300) {
+      while (alive() && clock(r) < end - 300) {
         const q = makeQuestion(r, p, { ctx: 'speed' });
-        const left = (end - Date.now()) / 1000;
+        const left = (end - clock(r)) / 1000;
         if (left < q.time) { q.time = Math.max(1, left); q.capped = true; }
         const res = await ask(r, p, q);
         if (res.correct) { r.mini.scores[p.id]++; push(r); }
-        if (!p.sock) await sleep(1000);
-        else await sleep(450);
+        if (!p.sock) await sleep(r, 1000);
+        else await sleep(r, 450);
       }
     }));
     clearInterval(tick);
@@ -397,7 +409,7 @@ async function minigame(r, alive, type) {
   Object.assign(r, { phase: 'miniend', msg: 'Minigame results' });
   tv(r, { s: 'fanfare' });
   push(r);
-  await sleep(5500);
+  await sleep(r, 5500);
 }
 
 function finish(r) {
@@ -417,7 +429,7 @@ function finish(r) {
 function toLobby(r) {
   r.gen++;
   cancelAll(r);
-  Object.assign(r, { phase: 'lobby', turn: null, dice: null, q: null, reveal: null, mini: null, ranking: null, msg: '', round: 0 });
+  Object.assign(r, { phase: 'lobby', turn: null, dice: null, q: null, reveal: null, mini: null, ranking: null, msg: '', round: 0, paused: false, pausedAt: 0 });
   r.players = r.players.filter(p => p.sock);
   r.players.forEach(p => { p.q = null; p.coins = 0; p.stars = 0; p.pos = 0; });
   push(r);
@@ -474,6 +486,20 @@ io.on('connection', s => {
 
   s.on('host:lobby', () => { const r = hostRoom(); if (r) toLobby(r); });
 
+  s.on('host:pause', on => {
+    const r = hostRoom();
+    if (!r || ['lobby', 'end'].includes(r.phase)) return;
+    if (on && !r.paused) {
+      r.paused = true; r.pausedAt = Date.now();
+    } else if (!on && r.paused) {
+      r.pausedTotal += Date.now() - r.pausedAt;
+      r.paused = false; r.pausedAt = 0;
+      // Phones get their question again with the time that was left.
+      r.players.forEach(p => { if (p.q) sendQuestion(r, p); });
+    } else return;
+    push(r);
+  });
+
   s.on('host:kick', pid => {
     const r = hostRoom();
     if (!r || r.phase !== 'lobby') return;
@@ -514,7 +540,7 @@ io.on('connection', s => {
     s.data = { code: r.code, pid: p.id };
     cb({ ok: true, pid: p.id, code: r.code });
     push(r);
-    if (p.q) sendQuestion(p);
+    if (p.q) sendQuestion(r, p);
   });
 
   s.on('p:update', o => {
@@ -525,15 +551,15 @@ io.on('connection', s => {
     push(r);
   });
 
-  s.on('p:roll', () => { const [r, p] = me(); if (r && r.phase === 'turn' && r.turn === p.id) resolve(r, 'roll:' + p.id, true); });
-  s.on('p:star', buy => { const [r, p] = me(); if (r && r.phase === 'star' && r.turn === p.id) resolve(r, 'star:' + p.id, !!buy); });
+  s.on('p:roll', () => { const [r, p] = me(); if (r && !r.paused && r.phase === 'turn' && r.turn === p.id) resolve(r, 'roll:' + p.id, true); });
+  s.on('p:star', buy => { const [r, p] = me(); if (r && !r.paused && r.phase === 'star' && r.turn === p.id) resolve(r, 'star:' + p.id, !!buy); });
 
   s.on('p:answer', o => {
     const [r, p] = me();
-    if (!r || !p.q || !o || o.id !== p.q.id) return;
+    if (!r || r.paused || !p.q || !o || o.id !== p.q.id) return;
     const q = p.q;
     p.q = null; p.answered = true;
-    resolve(r, 'a:' + p.id, { correct: q.options[o.choice] === q.answer, ms: Date.now() - q.sent });
+    resolve(r, 'a:' + p.id, { correct: q.options[o.choice] === q.answer, ms: clock(r) - q.sent });
     if (q.ctx === 'listen') push(r);
   });
 

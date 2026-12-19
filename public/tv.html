@@ -150,15 +150,20 @@ h1,h2,h3,p{margin:0}
 .pod div{width:16vmin;border-radius:1.6vmin 1.6vmin 0 0;background:var(--bg2);border:2px solid var(--line);display:grid;place-items:center;font-size:5vmin;font-weight:800;color:var(--gold)}
 .pod b{font-size:3vmin}
 .pod small{font-size:2.4vmin;color:var(--soft)}
+#paused{position:fixed;inset:0;z-index:15;display:grid;place-items:center;text-align:center;background:rgba(5,12,30,.78);backdrop-filter:blur(4px)}
+#paused h2{font-size:clamp(56px,9vw,120px);font-weight:800;line-height:1;color:var(--gold)}
+#paused p{color:var(--soft);font-size:24px;margin:10px 0 26px}
+body.paused .timer i,body.paused .dice.roll{animation-play-state:paused}
 </style>
 <main id="game" hidden>
   <div class="top">
     <span class="round" id="round"></span>
     <p class="msg" id="msg"></p>
-    <div class="hostbtns"><button class="ghost" id="skip">Skip turn</button><button class="ghost" id="end">End game</button></div>
+    <div class="hostbtns"><button class="ghost" id="pause">Pause</button><button class="ghost" id="skip">Skip turn</button><button class="ghost" id="end">End game</button></div>
   </div>
   <div class="boardwrap"><div class="board" id="board"><div class="center" id="center"></div></div></div>
   <aside class="standings" id="standings"></aside>
+  <div id="paused" hidden><div><h2>Paused</h2><p>Everything is frozen until you carry on.</p><button class="big" id="resume">Resume</button></div></div>
 </main>
 
 <script src="/socket.io/socket.io.js"></script>

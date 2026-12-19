@@ -111,6 +111,8 @@ function player(id) { return st.players.find(p => p.id === id); }
 function render() {
   const p = mine();
   if (!p) return;
+  $('pz').hidden = !st.paused;
+  document.body.classList.toggle('paused', !!st.paused);
   $('who').innerHTML = `${face(p.animal, 40)}<div><b>${esc(p.name)}</b><small>${esc(LEVEL_NAMES[p.level])}</small></div>`;
   $('nums').innerHTML = st.phase === 'lobby' ? '' : `<span class="s">★ ${p.stars}</span><span class="c">● ${p.coins}</span>`;
   if (curQ) return; // the question screen draws itself
@@ -178,6 +180,13 @@ $('main').onclick = e => {
 // ----- questions -----
 sock.on('q', q => {
   q.recv = Date.now();
+  // The same question sent again after a pause: just restart its timer with the time left.
+  if (curQ && curQ.id === q.id) {
+    const t = document.querySelector('#main .timer');
+    if (t) t.innerHTML = `<i style="--from:${(q.ms / q.total).toFixed(3)};animation-duration:${q.ms}ms"></i>`;
+    return;
+  }
+  if (nextQ && nextQ.id === q.id) { nextQ = q; return; }
   if (Date.now() < feedbackUntil) { nextQ = q; return; }
   showQ(q);
 });

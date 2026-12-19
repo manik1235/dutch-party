@@ -37,6 +37,7 @@ npm start
   - **Snel, snel!** 30 seconds of questions, each at your own level.
 - **Prizes:** 10 coins for 1st place, 5 for 2nd and 3 for 3rd.
 - **Winning:** most stars wins, and coins break a tie.
+- **Pausing:** press **Pause** on the TV (or P / the space bar). Dice, questions and minigame timers all freeze, and the phones show a pause screen until you resume.
 
 ## Levels
 

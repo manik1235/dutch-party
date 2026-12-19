@@ -87,6 +87,10 @@ label{display:grid;gap:6px;font-weight:700;color:var(--soft)}
 .place{font-size:80px;font-weight:800;color:var(--gold);line-height:1}
 .toast{position:fixed;left:50%;top:16%;transform:translate(-50%,0);background:var(--gold);color:#1b1200;font-weight:800;font-size:28px;padding:10px 24px;border-radius:30px;box-shadow:0 8px 24px rgba(0,0,0,.4);animation:toast 1.8s forwards;pointer-events:none;white-space:nowrap;z-index:9}
 @keyframes toast{0%{opacity:0;transform:translate(-50%,20px) scale(.8)}12%{opacity:1;transform:translate(-50%,0) scale(1.05)}20%{transform:translate(-50%,0) scale(1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-20px)}}
+#pz{position:fixed;inset:0;z-index:7;display:grid;place-items:center;text-align:center;background:rgba(5,12,30,.85);padding:24px}
+#pz h2{font-size:52px;font-weight:800;color:var(--gold);line-height:1}
+#pz p{color:var(--soft);margin-top:8px;font-size:18px}
+body.paused .timer i{animation-play-state:paused}
 .sound{position:fixed;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));background:var(--or);color:#1b1200;border:0;border-radius:16px;min-height:52px;font-weight:800;font-size:18px;z-index:8}
 </style>
 <main class="wrap" id="play" hidden>
@@ -117,6 +121,7 @@ label{display:grid;gap:6px;font-weight:700;color:var(--soft)}
   </div>
 </div>
 <button class="sound" id="snd" hidden>Tap to turn on sound</button>
+<div id="pz" hidden><div><h2>Paused</h2><p>The game carries on when the TV resumes.</p></div></div>
 
 <script src="/socket.io/socket.io.js"></script>
 <script src="/common.js"></script>
