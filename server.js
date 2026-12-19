@@ -1,0 +1,568 @@
+'use strict';
+// Dutch Party: a board game on the TV, phones as controllers.
+// One Node process holds every room in memory; player levels are saved to DATA_DIR/players.json.
+
+const express = require('express');
+const http = require('http');
+const { Server } = require('socket.io');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const QR = require('qrcode');
+
+const PORT = +process.env.PORT || 3000;
+const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
+const WORDS_FILE = path.join(DATA, 'words.json');
+const PROFILES_FILE = path.join(DATA, 'players.json');
+const DEFAULT_WORDS = path.join(__dirname, 'words.default.json');
+
+fs.mkdirSync(DATA, { recursive: true });
+if (!fs.existsSync(WORDS_FILE)) fs.copyFileSync(DEFAULT_WORDS, WORDS_FILE);
+
+// ---------- words and saved players ----------
+
+function loadWords() {
+  try {
+    const list = JSON.parse(fs.readFileSync(WORDS_FILE, 'utf8'))
+      .filter(w => w && typeof w.nl === 'string' && typeof w.en === 'string' && w.lvl >= 1 && w.lvl <= 5);
+    if (list.length >= 20) return list.map((w, i) => ({ nl: w.nl.trim(), en: w.en.trim(), lvl: Math.round(w.lvl), id: i }));
+    console.warn('words.json has fewer than 20 valid words, using the default list');
+  } catch (e) {
+    console.warn('Could not read words.json (' + e.message + '), using the default list');
+  }
+  return JSON.parse(fs.readFileSync(DEFAULT_WORDS, 'utf8')).map((w, i) => ({ ...w, id: i }));
+}
+
+let profiles = {};
+try { profiles = JSON.parse(fs.readFileSync(PROFILES_FILE, 'utf8')); } catch (e) { /* first run */ }
+let saveTimer = null;
+function saveProfiles() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    fs.writeFile(PROFILES_FILE, JSON.stringify(profiles, null, 1), e => e && console.warn('Saving players failed:', e.message));
+  }, 500);
+}
+const nameKey = n => String(n).trim().toLowerCase();
+function profile(name) {
+  const k = nameKey(name);
+  return profiles[k] || (profiles[k] = { name: String(name).trim(), level: 1, answered: 0, correct: 0 });
+}
+
+// ---------- game rules ----------
+
+const ANIMALS = ['kat', 'hond', 'uil', 'vos', 'kikker', 'beer', 'konijn', 'eend'];
+// What each level changes: how many choices, seconds to answer, which word levels, whether listening games show the word.
+const LEVELS = {
+  1: { opts: 2, time: 20, pools: [1], text: true },
+  2: { opts: 3, time: 18, pools: [1, 2], text: true },
+  3: { opts: 4, time: 15, pools: [2, 3], text: false },
+  4: { opts: 4, time: 12, pools: [3, 4], text: false },
+  5: { opts: 6, time: 10, pools: [4, 5], text: false },
+};
+const UP_AFTER = 3;   // correct answers in a row to go up a level
+const DOWN_AFTER = 2; // wrong answers in a row to go down a level
+const STAR_COST = 10;
+const BOARD = ['start', 'blue', 'q', 'blue', 'red', 'q', 'blue', 'blue', 'q', 'blue', 'red', 'q',
+  'blue', 'q', 'blue', 'red', 'blue', 'q', 'blue', 'blue', 'q', 'red', 'blue', 'q'];
+
+const rnd = n => Math.floor(Math.random() * n);
+const pick = a => a[rnd(a.length)];
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const SPEED = +process.env.GAME_SPEED || 1; // only for testing: 4 makes every pause 4× shorter
+const sleep = ms => new Promise(r => setTimeout(r, ms / SPEED));
+const id = n => crypto.randomBytes(n).toString('hex');
+
+// ---------- server ----------
+
+const app = express();
+const server = http.createServer(app);
+const io = new Server(server, { connectionStateRecovery: { maxDisconnectionDuration: 2 * 60 * 1000 } });
+
+app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'public', 'phone.html')));
+app.get('/tv', (req, res) => res.sendFile(path.join(__dirname, 'public', 'tv.html')));
+app.get('/qr.svg', async (req, res) => {
+  try {
+    const svg = await QR.toString(String(req.query.t || '').slice(0, 300), { type: 'svg', margin: 1, color: { dark: '#0b1a3a', light: '#ffffff' } });
+    res.type('image/svg+xml').send(svg);
+  } catch (e) { res.status(400).end(); }
+});
+app.get('/config.json', (req, res) => res.json({ publicUrl: process.env.PUBLIC_URL || '' }));
+app.get('/health', (req, res) => res.json({ ok: true, rooms: rooms.size }));
+app.use(express.static(path.join(__dirname, 'public')));
+
+// ---------- rooms ----------
+
+const rooms = new Map();
+
+function newCode() {
+  const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+  let c;
+  do { c = Array.from({ length: 4 }, () => A[rnd(A.length)]).join(''); } while (rooms.has(c));
+  return c;
+}
+
+function createRoom() {
+  const r = {
+    code: newCode(), hostKey: id(8), phase: 'lobby', settings: { rounds: 5, dir: 'mixed' },
+    players: [], round: 0, turn: null, dice: null, starAt: null, msg: '', q: null, reveal: null,
+    mini: null, ranking: null, gen: 0, waits: {}, words: [], last: Date.now(),
+  };
+  rooms.set(r.code, r);
+  return r;
+}
+
+function publicState(r) {
+  return {
+    code: r.code, phase: r.phase, settings: r.settings, board: BOARD, rounds: r.settings.rounds, round: r.round,
+    turn: r.turn, dice: r.dice, starAt: r.starAt, starCost: STAR_COST, msg: r.msg, q: r.q, reveal: r.reveal,
+    mini: r.mini, ranking: r.ranking,
+    players: r.players.map(p => ({
+      id: p.id, name: p.name, animal: p.animal, level: p.level, coins: p.coins, stars: p.stars,
+      pos: p.pos, on: !!p.sock, answered: !!p.answered,
+    })),
+  };
+}
+function push(r) { r.last = Date.now(); io.to(r.code).emit('state', publicState(r)); }
+// A sound (and vibration) on one player's phone.
+function fx(p, s, text) { if (p && p.sock) io.to(p.sock).emit('fx', { s, t: text || '' }); }
+// A sound or spoken word on the TV.
+function tv(r, o) { io.to(r.code + ':tv').emit('tv', o); }
+
+// Waiting for a player's input, with a time limit. Resolves with the value, or null on timeout.
+function wait(r, key, ms) {
+  return new Promise(res => {
+    const t = setTimeout(() => { delete r.waits[key]; res(null); }, ms);
+    r.waits[key] = v => { clearTimeout(t); delete r.waits[key]; res(v); };
+  });
+}
+function resolve(r, key, v) { const f = r.waits[key]; if (f) f(v); }
+function cancelAll(r) { for (const k of Object.keys(r.waits)) r.waits[k](null); }
+
+// ---------- questions and levels ----------
+
+function makeQuestion(r, p, { word, dir, ctx } = {}) {
+  const L = LEVELS[p.level];
+  dir = dir || (r.settings.dir === 'mixed' ? pick(['nl', 'en']) : r.settings.dir);
+  let pool = r.words.filter(w => L.pools.includes(w.lvl));
+  if (pool.length < L.opts) pool = r.words;
+  let w = word;
+  if (!w) {
+    const fresh = pool.filter(x => !p.seen.has(x.id));
+    w = pick(fresh.length ? fresh : pool);
+  }
+  p.seen.add(w.id);
+  const key = dir === 'nl' ? 'en' : 'nl';
+  const answer = w[key];
+  const near = r.words.filter(x => Math.abs(x.lvl - w.lvl) <= 1);
+  const wrong = [...new Set(shuffle(pool).concat(shuffle(near)).map(x => x[key]))]
+    .filter(v => v.toLowerCase() !== answer.toLowerCase()).slice(0, L.opts - 1);
+  return {
+    nl: w.nl, prompt: dir === 'nl' ? w.nl : w.en, answer, dir, ctx,
+    options: shuffle([answer, ...wrong]), time: L.time, text: L.text,
+  };
+}
+
+function sendQuestion(p) {
+  const q = p.q;
+  if (!q || !p.sock) return;
+  io.to(p.sock).emit('q', {
+    id: q.id, prompt: q.prompt, options: q.options, dir: q.dir, ctx: q.ctx, nl: q.dir === 'nl' ? q.nl : '',
+    text: q.ctx !== 'listen' || q.text, total: q.time * 1000, ms: Math.max(300, q.time * 1000 - (Date.now() - q.sent)),
+  });
+}
+
+function grade(r, p, correct) {
+  const prof = profile(p.name);
+  prof.answered++;
+  if (correct) {
+    prof.correct++;
+    p.up = (p.up || 0) + 1; p.down = 0;
+    if (p.up >= UP_AFTER && p.level < 5) { p.level++; p.up = 0; fx(p, 'levelup', 'Level up! Now level ' + p.level); }
+  } else {
+    p.down = (p.down || 0) + 1; p.up = 0;
+    if (p.down >= DOWN_AFTER && p.level > 1) { p.level--; p.down = 0; fx(p, 'soft', 'Level ' + p.level + ' for a bit'); }
+  }
+  prof.level = p.level;
+  saveProfiles();
+}
+
+// Ask one player a question and wait for the answer.
+async function ask(r, p, q) {
+  q.id = id(4); q.sent = Date.now();
+  p.q = q; p.answered = false;
+  sendQuestion(p);
+  const v = await wait(r, 'a:' + p.id, q.time * 1000 + 800);
+  p.q = null;
+  const correct = !!(v && v.correct);
+  // A question cut short by the end of a minigame, or asked while the phone was away, doesn't count against the level.
+  if (v || (!q.capped && p.sock)) grade(r, p, correct);
+  if (p.sock) io.to(p.sock).emit('res', { id: q.id, correct, answer: q.answer, nl: q.nl, timeout: !v });
+  return { correct, ms: v ? v.ms : Infinity };
+}
+
+// ---------- the game ----------
+
+function pickStar(r) {
+  const taken = new Set(r.players.map(p => p.pos));
+  const spots = BOARD.map((t, i) => i).filter(i => i !== 0 && i !== r.starAt && !taken.has(i));
+  return pick(spots.length ? spots : BOARD.map((t, i) => i).filter(i => i !== 0));
+}
+
+async function runGame(r) {
+  const g = ++r.gen;
+  const alive = () => r.gen === g;
+  r.words = loadWords();
+  for (const p of r.players) { p.coins = 5; p.stars = 0; p.pos = 0; p.seen = new Set(); p.up = 0; p.down = 0; }
+  r.ranking = null; r.mini = null;
+  r.starAt = pickStar(r);
+  r.round = 1;
+  tv(r, { s: 'start' });
+  while (alive() && r.round <= r.settings.rounds) {
+    for (const p of r.players.slice()) {
+      if (!alive()) return;
+      if (!r.players.includes(p)) continue;
+      await turn(r, p, alive);
+    }
+    if (!alive()) return;
+    await minigame(r, alive, r.round % 2 ? 'listen' : 'speed');
+    if (!alive()) return;
+    r.round++;
+  }
+  if (alive()) finish(r);
+}
+
+async function turn(r, p, alive) {
+  Object.assign(r, { phase: 'turn', turn: p.id, dice: null, q: null, reveal: null, msg: p.name + ', roll the dice!' });
+  push(r);
+  fx(p, 'yourturn', 'Your turn!');
+  await wait(r, 'roll:' + p.id, p.sock ? 30000 : 4000);
+  if (!alive()) return;
+
+  const d = 1 + rnd(6);
+  Object.assign(r, { phase: 'moving', dice: d, msg: p.name + ' rolled ' + d });
+  tv(r, { s: 'dice' });
+  fx(p, 'dice');
+  push(r);
+  await sleep(1400);
+  for (let s = 1; s <= d; s++) {
+    if (!alive()) return;
+    p.pos = (p.pos + 1) % BOARD.length;
+    tv(r, { s: 'step' });
+    push(r);
+    await sleep(380);
+    if (p.pos === r.starAt) {
+      await starStop(r, p, alive);
+      if (!alive()) return;
+      r.phase = 'moving'; push(r);
+    }
+  }
+
+  const space = BOARD[p.pos];
+  if (space === 'blue') {
+    p.coins += 3;
+    r.msg = p.name + ' gets 3 coins';
+    fx(p, 'coin', '+3 coins');
+    push(r);
+    await sleep(1600);
+  } else if (space === 'red') {
+    const lost = Math.min(3, p.coins);
+    p.coins -= lost;
+    r.msg = lost ? p.name + ' loses ' + lost + ' coins' : p.name + ' has no coins to lose';
+    fx(p, 'lose', lost ? '−' + lost + ' coins' : '');
+    tv(r, { s: 'boo' });
+    push(r);
+    await sleep(1600);
+  } else if (space === 'q') {
+    const q = makeQuestion(r, p, { ctx: 'turn' });
+    Object.assign(r, {
+      phase: 'question', reveal: null, msg: 'Question for ' + p.name,
+      q: { pid: p.id, prompt: q.prompt, dir: q.dir, time: q.time, n: q.options.length, at: Date.now() },
+    });
+    push(r);
+    if (q.dir === 'nl') tv(r, { say: q.nl });
+    const res = await ask(r, p, q);
+    if (!alive()) return;
+    if (res.correct) { p.coins += 5; fx(p, 'coin', '+5 coins'); }
+    r.reveal = { answer: q.answer, correct: res.correct, nl: q.nl, prompt: q.prompt };
+    r.msg = res.correct ? 'Correct! ' + p.name + ' gets 5 coins' : 'The answer was “' + q.answer + '”';
+    tv(r, { s: res.correct ? 'yay' : 'aww', say: q.nl, delay: 700 });
+    push(r);
+    await sleep(3200);
+  } else {
+    await sleep(600);
+  }
+}
+
+async function starStop(r, p, alive) {
+  if (p.coins < STAR_COST) {
+    r.msg = p.name + ' needs ' + STAR_COST + ' coins for the star';
+    push(r);
+    await sleep(1400);
+    return;
+  }
+  Object.assign(r, { phase: 'star', msg: p.name + ' can buy the star for ' + STAR_COST + ' coins!' });
+  push(r);
+  fx(p, 'yourturn', 'Buy the star?');
+  tv(r, { s: 'sparkle' });
+  const buy = await wait(r, 'star:' + p.id, p.sock ? 15000 : 1500);
+  if (!alive()) return;
+  if (buy) {
+    p.coins -= STAR_COST; p.stars++;
+    r.msg = p.name + ' got a star!';
+    fx(p, 'star', 'You got a star!');
+    tv(r, { s: 'star' });
+    r.starAt = pickStar(r);
+  } else {
+    r.msg = p.name + ' walks past the star';
+  }
+  push(r);
+  await sleep(1800);
+}
+
+async function minigame(r, alive, type) {
+  Object.assign(r, {
+    phase: 'intro', turn: null, q: null, reveal: null,
+    mini: { type, scores: Object.fromEntries(r.players.map(p => [p.id, 0])), i: 0, n: 4, left: 30, result: null },
+    msg: type === 'listen' ? 'Minigame: Luister goed!' : 'Minigame: Snel, snel!',
+  });
+  tv(r, { s: 'mini' });
+  push(r);
+  await sleep(5000);
+  if (!alive()) return;
+
+  if (type === 'listen') {
+    // Everyone hears the same word from the TV; the number of choices and time depend on each player's level.
+    const base = Math.min(...r.players.map(p => p.level));
+    for (let i = 0; i < 4; i++) {
+      if (!alive()) return;
+      const pool = r.words.filter(w => w.lvl <= Math.min(5, base + 1));
+      const w = pick(pool);
+      Object.assign(r, { phase: 'listen', reveal: null, msg: 'Word ' + (i + 1) + ' of 4' });
+      r.mini.i = i + 1;
+      r.players.forEach(p => { p.answered = false; });
+      push(r);
+      tv(r, { say: w.nl, repeat: true });
+      await sleep(900);
+      const results = await Promise.all(r.players.map(async p => [p, await ask(r, p, makeQuestion(r, p, { word: w, dir: 'nl', ctx: 'listen' }))]));
+      if (!alive()) return;
+      let best = null;
+      for (const [p, res] of results) {
+        if (!res.correct) continue;
+        r.mini.scores[p.id]++;
+        if (!best || res.ms < best[1].ms) best = [p, res];
+      }
+      if (best) { r.mini.scores[best[0].id]++; fx(best[0], 'bonus', 'Fastest! +1'); }
+      r.reveal = { answer: w.en, nl: w.nl, fastest: best ? best[0].name : null };
+      r.msg = '“' + w.nl + '” means “' + w.en + '”';
+      tv(r, { s: 'reveal', say: w.nl, delay: 500 });
+      push(r);
+      await sleep(3400);
+    }
+  } else {
+    // Everyone answers their own questions, at their own level, for 30 seconds.
+    const end = Date.now() + 30000 / SPEED;
+    r.phase = 'speed'; r.mini.left = 30; r.msg = 'Answer as many as you can!';
+    push(r);
+    const tick = setInterval(() => {
+      r.mini.left = Math.max(0, Math.ceil((end - Date.now()) / 1000));
+      if (r.mini.left <= 5 && r.mini.left > 0) tv(r, { s: 'tick' });
+      push(r);
+    }, 1000);
+    await Promise.all(r.players.map(async p => {
+      while (alive() && Date.now() < end - 300) {
+        const q = makeQuestion(r, p, { ctx: 'speed' });
+        const left = (end - Date.now()) / 1000;
+        if (left < q.time) { q.time = Math.max(1, left); q.capped = true; }
+        const res = await ask(r, p, q);
+        if (res.correct) { r.mini.scores[p.id]++; push(r); }
+        if (!p.sock) await sleep(1000);
+        else await sleep(450);
+      }
+    }));
+    clearInterval(tick);
+    if (!alive()) return;
+    tv(r, { s: 'whistle' });
+  }
+
+  const sc = r.mini.scores;
+  const order = r.players.slice().sort((a, b) => sc[b.id] - sc[a.id]);
+  const prizes = [10, 5, 3];
+  r.mini.result = order.map(p => {
+    const place = 1 + order.filter(o => sc[o.id] > sc[p.id]).length;
+    const prize = sc[p.id] > 0 ? (prizes[place - 1] || 0) : 0;
+    p.coins += prize;
+    if (prize) fx(p, 'coin', '+' + prize + ' coins');
+    return { id: p.id, place, score: sc[p.id], prize };
+  });
+  Object.assign(r, { phase: 'miniend', msg: 'Minigame results' });
+  tv(r, { s: 'fanfare' });
+  push(r);
+  await sleep(5500);
+}
+
+function finish(r) {
+  const order = r.players.slice().sort((a, b) => b.stars - a.stars || b.coins - a.coins);
+  r.ranking = order.map(p => ({
+    id: p.id, place: 1 + order.filter(o => o.stars > p.stars || (o.stars === p.stars && o.coins > p.coins)).length,
+  }));
+  Object.assign(r, { phase: 'end', turn: null, q: null, reveal: null, msg: 'Game over!' });
+  tv(r, { s: 'fanfare' });
+  for (const x of r.ranking) {
+    const p = r.players.find(o => o.id === x.id);
+    fx(p, x.place === 1 ? 'star' : 'done', x.place === 1 ? 'You win!' : '');
+  }
+  push(r);
+}
+
+function toLobby(r) {
+  r.gen++;
+  cancelAll(r);
+  Object.assign(r, { phase: 'lobby', turn: null, dice: null, q: null, reveal: null, mini: null, ranking: null, msg: '', round: 0 });
+  r.players = r.players.filter(p => p.sock);
+  r.players.forEach(p => { p.q = null; p.coins = 0; p.stars = 0; p.pos = 0; });
+  push(r);
+}
+
+// ---------- connections ----------
+
+io.on('connection', s => {
+  const hostRoom = () => (s.data.host ? rooms.get(s.data.code) : null);
+  const me = () => {
+    const r = rooms.get(s.data.code);
+    const p = r && r.players.find(x => x.id === s.data.pid);
+    return p ? [r, p] : [null, null];
+  };
+  const reply = cb => (typeof cb === 'function' ? cb : () => {});
+
+  s.on('host:create', (_, cb) => {
+    const r = createRoom();
+    s.join(r.code); s.join(r.code + ':tv');
+    s.data = { code: r.code, host: true };
+    reply(cb)({ code: r.code, hostKey: r.hostKey });
+    push(r);
+  });
+
+  s.on('host:rejoin', (o, cb) => {
+    const r = rooms.get(String((o && o.code) || '').toUpperCase());
+    if (!r || r.hostKey !== (o && o.hostKey)) return reply(cb)({ ok: false });
+    s.join(r.code); s.join(r.code + ':tv');
+    s.data = { code: r.code, host: true };
+    reply(cb)({ ok: true, code: r.code });
+    push(r);
+  });
+
+  s.on('host:settings', o => {
+    const r = hostRoom();
+    if (!r || r.phase !== 'lobby' || !o) return;
+    if ([3, 5, 8, 10, 15].includes(+o.rounds)) r.settings.rounds = +o.rounds;
+    if (['nl', 'en', 'mixed'].includes(o.dir)) r.settings.dir = o.dir;
+    push(r);
+  });
+
+  s.on('host:start', () => {
+    const r = hostRoom();
+    if (!r || r.phase !== 'lobby' || !r.players.length) return;
+    runGame(r).catch(e => { console.error(e); toLobby(r); });
+  });
+
+  s.on('host:skip', () => {
+    const r = hostRoom();
+    if (!r || !r.turn) return;
+    resolve(r, 'roll:' + r.turn, true);
+    resolve(r, 'star:' + r.turn, false);
+  });
+
+  s.on('host:lobby', () => { const r = hostRoom(); if (r) toLobby(r); });
+
+  s.on('host:kick', pid => {
+    const r = hostRoom();
+    if (!r || r.phase !== 'lobby') return;
+    const p = r.players.find(x => x.id === pid);
+    if (!p) return;
+    if (p.sock) io.to(p.sock).emit('kicked');
+    r.players = r.players.filter(x => x !== p);
+    push(r);
+  });
+
+  s.on('p:join', (o, cb) => {
+    cb = reply(cb); o = o || {};
+    const r = rooms.get(String(o.code || '').trim().toUpperCase());
+    if (!r) return cb({ err: 'No game with that code. Check the TV.' });
+    const name = String(o.name || '').replace(/\s+/g, ' ').trim().slice(0, 16);
+    let p = o.pid && r.players.find(x => x.id === o.pid);
+    if (!p && name) {
+      const same = r.players.find(x => nameKey(x.name) === nameKey(name));
+      if (same) {
+        if (same.sock && io.sockets.sockets.get(same.sock)) return cb({ err: 'Someone called ' + name + ' is already playing.' });
+        p = same;
+      }
+    }
+    if (!p) {
+      if (r.phase !== 'lobby') return cb({ err: 'This game has already started.' });
+      if (!name) return cb({ err: 'Type your name first.' });
+      if (r.players.length >= 8) return cb({ err: 'The game is full (8 players).' });
+      const taken = r.players.map(x => x.animal);
+      const animal = ANIMALS.includes(o.animal) && !taken.includes(o.animal) ? o.animal : ANIMALS.find(a => !taken.includes(a));
+      const prof = profile(name);
+      p = { id: id(6), name, animal, level: prof.level, coins: 0, stars: 0, pos: 0, seen: new Set(), sock: null, q: null };
+      r.players.push(p);
+      saveProfiles();
+    }
+    if (p.sock && p.sock !== s.id) { const old = io.sockets.sockets.get(p.sock); if (old) old.leave(r.code); }
+    p.sock = s.id;
+    s.join(r.code);
+    s.data = { code: r.code, pid: p.id };
+    cb({ ok: true, pid: p.id, code: r.code });
+    push(r);
+    if (p.q) sendQuestion(p);
+  });
+
+  s.on('p:update', o => {
+    const [r, p] = me();
+    if (!r || r.phase !== 'lobby' || !o) return;
+    if (ANIMALS.includes(o.animal) && !r.players.some(x => x !== p && x.animal === o.animal)) p.animal = o.animal;
+    if (+o.level >= 1 && +o.level <= 5) { p.level = +o.level; profile(p.name).level = p.level; saveProfiles(); }
+    push(r);
+  });
+
+  s.on('p:roll', () => { const [r, p] = me(); if (r && r.phase === 'turn' && r.turn === p.id) resolve(r, 'roll:' + p.id, true); });
+  s.on('p:star', buy => { const [r, p] = me(); if (r && r.phase === 'star' && r.turn === p.id) resolve(r, 'star:' + p.id, !!buy); });
+
+  s.on('p:answer', o => {
+    const [r, p] = me();
+    if (!r || !p.q || !o || o.id !== p.q.id) return;
+    const q = p.q;
+    p.q = null; p.answered = true;
+    resolve(r, 'a:' + p.id, { correct: q.options[o.choice] === q.answer, ms: Date.now() - q.sent });
+    if (q.ctx === 'listen') push(r);
+  });
+
+  s.on('p:leave', () => {
+    const [r, p] = me();
+    if (!r || r.phase !== 'lobby') return;
+    r.players = r.players.filter(x => x !== p);
+    s.leave(r.code);
+    s.data = {};
+    push(r);
+  });
+
+  s.on('disconnect', () => {
+    const [r, p] = me();
+    if (r && p.sock === s.id) { p.sock = null; push(r); }
+  });
+
+  s.data = s.data || {};
+});
+
+// Forget rooms nobody has touched for 3 hours.
+setInterval(() => {
+  for (const [code, r] of rooms) {
+    const empty = !(io.sockets.adapter.rooms.get(code) || new Set()).size;
+    if (empty && Date.now() - r.last > 3 * 3600 * 1000) { r.gen++; cancelAll(r); rooms.delete(code); }
+  }
+}, 10 * 60 * 1000).unref();
+
+server.listen(PORT, () => {
+  console.log('Dutch Party is running on port ' + PORT);
+  console.log('Open http://<this-machine>:' + PORT + '/tv on the TV; phones join by scanning the QR code.');
+});

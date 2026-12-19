@@ -1,0 +1,140 @@
+// Shared by the TV and phone pages: characters, levels, sounds and small helpers.
+
+const ANIMALS = {
+  kat: { name: 'Kat', en: 'cat', color: '#ff7a1a' },
+  hond: { name: 'Hond', en: 'dog', color: '#3b82f6' },
+  uil: { name: 'Uil', en: 'owl', color: '#9b5de5' },
+  vos: { name: 'Vos', en: 'fox', color: '#e5484d' },
+  kikker: { name: 'Kikker', en: 'frog', color: '#22b573' },
+  beer: { name: 'Beer', en: 'bear', color: '#a86f4c' },
+  konijn: { name: 'Konijn', en: 'rabbit', color: '#e8b400' },
+  eend: { name: 'Eend', en: 'duck', color: '#14b8d4' },
+};
+const ANIMAL_IDS = Object.keys(ANIMALS);
+
+const LEVEL_NAMES = ['', 'Beginner', 'Basic', 'Intermediate', 'Advanced', 'Expert'];
+const LEVEL_INFO = ['',
+  '2 choices · 20 seconds · first words',
+  '3 choices · 18 seconds · everyday words',
+  '4 choices · 15 seconds · verbs and describing words',
+  '4 choices · 12 seconds · time words and phrases',
+  '6 choices · 10 seconds · tricky words'];
+
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const ordinal = n => n + (n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th');
+
+// A simple drawn face for each animal.
+function face(animal, size) {
+  const a = ANIMALS[animal] || ANIMALS.kat;
+  const c = a.color;
+  const ink = '#1b1f3b';
+  let ears = '', eyes = `<circle cx="38" cy="56" r="5.5" fill="${ink}"/><circle cx="62" cy="56" r="5.5" fill="${ink}"/>`;
+  let nose = `<ellipse cx="50" cy="68" rx="6" ry="4.5" fill="${ink}"/>`;
+  let extra = '';
+  switch (animal) {
+    case 'kat': ears = `<path d="M22 44 L26 10 L48 30Z M78 44 L74 10 L52 30Z" fill="${c}"/><path d="M28 34 L30 18 L41 29Z M72 34 L70 18 L59 29Z" fill="#ffd2b3"/>`;
+      extra = `<path d="M20 66h16M20 72h16M64 66h16M64 72h16" stroke="${ink}" stroke-width="2" stroke-linecap="round"/>`; break;
+    case 'hond': ears = `<ellipse cx="20" cy="54" rx="11" ry="22" fill="#1e3a8a" transform="rotate(14 20 54)"/><ellipse cx="80" cy="54" rx="11" ry="22" fill="#1e3a8a" transform="rotate(-14 80 54)"/>`;
+      extra = `<ellipse cx="50" cy="74" rx="14" ry="10" fill="#dbeafe"/>`; nose = `<ellipse cx="50" cy="70" rx="7" ry="5" fill="${ink}"/>`; break;
+    case 'uil': ears = `<path d="M24 34 L22 12 L40 28Z M76 34 L78 12 L60 28Z" fill="${c}"/>`;
+      eyes = `<circle cx="36" cy="54" r="13" fill="#fff"/><circle cx="64" cy="54" r="13" fill="#fff"/><circle cx="36" cy="54" r="6.5" fill="${ink}"/><circle cx="64" cy="54" r="6.5" fill="${ink}"/>`;
+      nose = `<path d="M44 66 L56 66 L50 76Z" fill="#ffb000"/>`; break;
+    case 'vos': ears = `<path d="M18 48 L22 6 L46 30Z M82 48 L78 6 L54 30Z" fill="${c}"/><path d="M25 36 L27 16 L39 30Z M75 36 L73 16 L61 30Z" fill="#fff"/>`;
+      extra = `<path d="M18 62 Q34 64 50 84 Q66 64 82 62 Q74 86 50 92 Q26 86 18 62Z" fill="#fff"/>`; nose = `<ellipse cx="50" cy="78" rx="5" ry="4" fill="${ink}"/>`; break;
+    case 'kikker': ears = `<circle cx="32" cy="30" r="14" fill="${c}"/><circle cx="68" cy="30" r="14" fill="${c}"/>`;
+      eyes = `<circle cx="32" cy="28" r="9" fill="#fff"/><circle cx="68" cy="28" r="9" fill="#fff"/><circle cx="32" cy="28" r="5" fill="${ink}"/><circle cx="68" cy="28" r="5" fill="${ink}"/>`;
+      nose = `<path d="M30 66 Q50 82 70 66" fill="none" stroke="${ink}" stroke-width="4" stroke-linecap="round"/>`; break;
+    case 'beer': ears = `<circle cx="24" cy="30" r="13" fill="${c}"/><circle cx="76" cy="30" r="13" fill="${c}"/><circle cx="24" cy="30" r="6" fill="#e9c9b0"/><circle cx="76" cy="30" r="6" fill="#e9c9b0"/>`;
+      extra = `<ellipse cx="50" cy="72" rx="15" ry="11" fill="#e9c9b0"/>`; break;
+    case 'konijn': ears = `<ellipse cx="36" cy="20" rx="8" ry="22" fill="${c}"/><ellipse cx="64" cy="20" rx="8" ry="22" fill="${c}"/><ellipse cx="36" cy="22" rx="3.5" ry="15" fill="#fff3c4"/><ellipse cx="64" cy="22" rx="3.5" ry="15" fill="#fff3c4"/>`;
+      nose = `<ellipse cx="50" cy="67" rx="5" ry="3.5" fill="#e5484d"/>`; extra = `<rect x="45" y="72" width="10" height="9" rx="2" fill="#fff"/>`; break;
+    case 'eend': nose = `<ellipse cx="50" cy="72" rx="17" ry="8" fill="#ffa000"/>`; extra = `<path d="M44 26 Q50 14 56 26" fill="none" stroke="${c}" stroke-width="5" stroke-linecap="round"/>`; break;
+  }
+  return `<svg class="face" width="${size}" height="${size}" viewBox="0 0 100 100" aria-hidden="true">${ears}<circle cx="50" cy="60" r="34" fill="${c}"/>${extra}${eyes}${nose}</svg>`;
+}
+
+// Sounds made in the browser, so there are no audio files to load.
+const SFX = (() => {
+  let ctx = null;
+  let on = true;
+  const ac = () => ctx || (ctx = new (window.AudioContext || window.webkitAudioContext)());
+  function tone(f, at, dur, type = 'square', vol = 0.14, slide = 0) {
+    const c = ac(), t = c.currentTime + at;
+    const o = c.createOscillator(), g = c.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(f, t);
+    if (slide) o.frequency.exponentialRampToValueAtTime(f * slide, t + dur);
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+    o.connect(g).connect(c.destination);
+    o.start(t); o.stop(t + dur + 0.03);
+  }
+  const seq = (notes, step, dur, type, vol) => notes.forEach((f, i) => tone(f, i * step, dur, type, vol));
+  const S = {
+    coin: () => { tone(988, 0, 0.08); tone(1319, 0.08, 0.3); },
+    bonus: () => { tone(1319, 0, 0.08); tone(1760, 0.08, 0.25); },
+    correct: () => seq([523, 659, 784, 1047], 0.08, 0.2, 'triangle', 0.2),
+    wrong: () => { tone(220, 0, 0.22, 'sawtooth', 0.09); tone(165, 0.2, 0.35, 'sawtooth', 0.09); },
+    lose: () => seq([784, 622, 494], 0.11, 0.16, 'square', 0.1),
+    yourturn: () => { tone(660, 0, 0.12, 'triangle', 0.2); tone(880, 0.14, 0.24, 'triangle', 0.2); },
+    star: () => seq([1047, 1319, 1568, 2093, 2637], 0.07, 0.35, 'sine', 0.16),
+    sparkle: () => seq([1568, 2093, 1760, 2349], 0.06, 0.18, 'sine', 0.08),
+    levelup: () => seq([523, 659, 784, 1047, 1319], 0.07, 0.22, 'square', 0.08),
+    soft: () => tone(440, 0, 0.25, 'sine', 0.1, 0.8),
+    dice: () => { for (let i = 0; i < 9; i++) tone(280 + Math.random() * 420, i * 0.07, 0.04, 'square', 0.06); },
+    step: () => tone(520, 0, 0.06, 'triangle', 0.12),
+    tick: () => tone(1250, 0, 0.04, 'square', 0.07),
+    start: () => seq([392, 523, 659, 784], 0.12, 0.22, 'triangle', 0.18),
+    mini: () => { seq([523, 523, 784, 659, 784, 1047], 0.11, 0.14, 'square', 0.09); },
+    reveal: () => { tone(660, 0, 0.1, 'triangle', 0.15); tone(990, 0.1, 0.25, 'triangle', 0.15); },
+    yay: () => seq([659, 784, 1047], 0.09, 0.2, 'triangle', 0.15),
+    aww: () => tone(392, 0, 0.5, 'triangle', 0.13, 0.75),
+    boo: () => tone(300, 0, 0.45, 'sawtooth', 0.07, 0.6),
+    whistle: () => { tone(1800, 0, 0.15, 'sine', 0.12); tone(1800, 0.2, 0.4, 'sine', 0.12); },
+    fanfare: () => [[523, 0], [659, 0.15], [784, 0.3], [1047, 0.45], [784, 0.72], [1047, 0.87]].forEach(([f, t]) => tone(f, t, 0.32, 'square', 0.1)),
+    done: () => seq([659, 784], 0.12, 0.25, 'triangle', 0.15),
+  };
+  return {
+    unlock() { try { const c = ac(); if (c.state !== 'running') c.resume(); } catch (e) { /* no audio */ } },
+    locked() { return !ctx || ctx.state !== 'running'; },
+    set enabled(v) { on = v; },
+    get enabled() { return on; },
+    play(n) { if (!on || !S[n]) return; try { S[n](); } catch (e) { /* no audio */ } },
+  };
+})();
+
+// Dutch speech with the device's best Dutch voice.
+const Voice = (() => {
+  let chosen = null;
+  let pref = '';
+  try { pref = localStorage.getItem('dp-voice') || ''; } catch (e) { /* private mode */ }
+  const all = () => ('speechSynthesis' in window ? speechSynthesis.getVoices() : []);
+  const dutch = () => all().filter(v => /^nl/i.test(v.lang));
+  function best() {
+    const nl = dutch();
+    chosen = nl.find(v => v.name === pref) || nl.find(v => /natural|online/i.test(v.name) && /nl-NL/i.test(v.lang)) ||
+      nl.find(v => /nl[-_]NL/i.test(v.lang)) || nl[0] || null;
+    return chosen;
+  }
+  if ('speechSynthesis' in window) { best(); speechSynthesis.onvoiceschanged = () => { best(); Voice.onchange && Voice.onchange(); }; }
+  return {
+    onchange: null,
+    list: dutch,
+    get current() { return chosen || best(); },
+    choose(name) { pref = name; try { localStorage.setItem('dp-voice', name); } catch (e) { /* */ } best(); },
+    say(text, rate = 0.85) {
+      if (!('speechSynthesis' in window) || !text) return Promise.resolve();
+      return new Promise(res => {
+        try {
+          const u = new SpeechSynthesisUtterance(text);
+          u.lang = 'nl-NL'; u.rate = rate;
+          if (chosen || best()) u.voice = chosen;
+          u.onend = u.onerror = () => res();
+          speechSynthesis.speak(u);
+          setTimeout(res, 4000);
+        } catch (e) { res(); }
+      });
+    },
+    stop() { try { speechSynthesis.cancel(); } catch (e) { /* */ } },
+  };
+})();

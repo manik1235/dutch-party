@@ -1,0 +1,14 @@
+services:
+  dutch-party:
+    build: .
+    container_name: dutch-party
+    ports:
+      - "3000:3000"
+    volumes:
+      # Saved player levels (players.json) and the word list (words.json) live here.
+      - ./data:/data
+    environment:
+      # Optional: the address phones should use, if it differs from the one the TV opens.
+      # Example for remote family over Tailscale: https://homelab.your-tailnet.ts.net
+      - PUBLIC_URL=
+    restart: unless-stopped

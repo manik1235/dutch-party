@@ -1,0 +1,109 @@
+# Dutch Party
+
+A Mario Party-style word game for learning Dutch together. The board runs on the TV, and everyone plays on their own phone. No accounts and no app to install: phones join by scanning a QR code.
+
+## Run it
+
+You need Docker on the home lab machine.
+
+```sh
+docker compose up -d --build
+```
+
+Then:
+
+1. On the laptop that's plugged into the TV, open `http://<home-lab-address>:3000/tv` and press **Start**. Use Edge or Chrome, so you get a good Dutch voice.
+2. Everyone scans the QR code on the TV with their phone, or goes to `http://<home-lab-address>:3000` and types the room code.
+3. Each player picks a character and a starting level, then the TV presses **Start game**.
+
+Open the TV page with the home lab's network address (like `192.168.1.20`), not `localhost`. The QR code is built from that address, and phones can't reach `localhost`.
+
+Without Docker, with Node 18 or newer:
+
+```sh
+npm install
+npm start
+```
+
+## How a game goes
+
+- **Turns:** players roll the dice on their phone and their character moves on the TV.
+  - **Blue (+3):** gain 3 coins.
+  - **Red (−3):** lose 3 coins.
+  - **Orange (?):** answer a question at your level for 5 coins.
+- **Star:** one space has a glowing star. Pass or land on it with 10 coins and you can buy it, and the star then moves somewhere else.
+- **Minigames:** after every round, everyone plays at the same time. The two minigames take turns:
+  - **Luister goed!** The TV says a Dutch word and everyone picks its meaning. A right answer is a point, and the fastest right answer gets a bonus point.
+  - **Snel, snel!** 30 seconds of questions, each at your own level.
+- **Prizes:** 10 coins for 1st place, 5 for 2nd and 3 for 3rd.
+- **Winning:** most stars wins, and coins break a tie.
+
+## Levels
+
+Levels belong to each player, not to an age. They adjust as you play:
+
+| Level | Choices | Time | Words |
+|---|---|---|---|
+| 1 Beginner | 2 | 20 s | first words |
+| 2 Basic | 3 | 18 s | everyday words |
+| 3 Intermediate | 4 | 15 s | verbs and describing words |
+| 4 Advanced | 4 | 12 s | time words and phrases |
+| 5 Expert | 6 | 10 s | tricky words |
+
+- **Moving up and down:** three right answers in a row moves you up a level, and two wrong in a row moves you down.
+- **Listening help:** in the listening game, levels 1 and 2 also see the word written down.
+- **Saved progress:** levels are saved by name in `data/players.json`, so you start where you left off next time. You can also change your level on your phone before a game starts.
+
+Everyone answers questions at their own level, so a mixed group can compete fairly.
+
+## Sounds
+
+- **Phones** make your own sounds: your turn, coins, right and wrong answers, stars and level-ups.
+  - On Android they also vibrate. iPhones don't let web pages vibrate, so there it's sound only.
+  - Browsers only allow sound after a tap, so a phone may show **Tap to turn on sound** after it reconnects.
+  - The settings button turns sound, vibration and "say Dutch words on my phone" on and off.
+- **The TV** plays the shared sounds (dice, steps, minigames, results) and speaks every Dutch word.
+  - Choose the TV voice in the lobby. Edge's "Natural" Dutch voices sound best.
+
+## Changing the words
+
+The word list is `data/words.json`, created on first start. Edit it and the next game uses it, with no restart needed. Each word looks like:
+
+```json
+{"nl": "gezellig", "en": "cosy", "lvl": 5}
+```
+
+`lvl` is 1 to 5. Keep each English meaning unique, or two right-looking answers can appear in one question. The game needs at least 20 valid words, and falls back to the built-in list if the file is broken.
+
+## Playing with family who aren't at home
+
+Don't open a port on your router. Use one of these instead:
+
+- **Tailscale:** everyone installs Tailscale and joins your tailnet, then uses your home lab's Tailscale address. Set `PUBLIC_URL` in `docker-compose.yml` to that address, so the QR code points there.
+- **Cloudflare Tunnel:** gives you a public https address for the game without opening ports. Set `PUBLIC_URL` to it. Anyone with the address and a room code can join, so close the tunnel when you're not playing.
+
+Over https, phones can also keep their screen awake during the game.
+
+## Settings
+
+| Variable | Default | What it does |
+|---|---|---|
+| `PORT` | `3000` | Port the server listens on |
+| `DATA_DIR` | `./data` (`/data` in Docker) | Where `players.json` and `words.json` live |
+| `PUBLIC_URL` | empty | Address used in the QR code, if phones should use a different address from the TV |
+| `GAME_SPEED` | `1` | For testing only: `4` makes every pause four times shorter |
+
+## How it's built
+
+- `server.js` runs the whole game: Express serves the pages, and Socket.IO keeps the TV and phones in sync. The server decides everything (dice, questions, scores), so a phone can't cheat by editing the page.
+- `public/tv.html` and `tv.js` are the board, standings, TV sounds and speech.
+- `public/phone.html` and `phone.js` are the controller.
+- `public/common.js` holds the characters, sound effects and Dutch voice, shared by both pages.
+
+I used Socket.IO, not a game framework like Colyseus, because a turn-based party game doesn't need one. Socket.IO keeps everything in plain JavaScript with no build step, and it reconnects phones automatically when a screen locks.
+
+Ideas for later:
+- More minigames
+- Board events
+- Your flashcard decks as extra word lists
+- Sound effects recorded by the family

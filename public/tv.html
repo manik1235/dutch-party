@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dutch Party · TV</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0b1a3a;--bg2:#13285a;--ink:#f4f7ff;--soft:#a9b9e6;--or:#ff8a00;--blue:#2f6fed;--red:#e5484d;--gold:#ffd23f;--line:#284379}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:radial-gradient(ellipse at 50% 0%,#1d3a7a 0%,var(--bg) 60%);color:var(--ink);font:18px/1.35 "Baloo 2",system-ui,sans-serif;overflow:hidden}
+button,select{font:inherit;color:inherit}
+button{cursor:pointer}
+button:focus-visible,select:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+h1,h2,h3,p{margin:0}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* start gate */
+#gate{position:fixed;inset:0;display:grid;place-items:center;z-index:20;background:var(--bg);text-align:center;padding:24px}
+#gate h1{font-size:clamp(48px,8vw,110px);line-height:1;font-weight:800}
+#gate h1 span{color:var(--or)}
+#gate p{color:var(--soft);margin:12px 0 28px;font-size:22px}
+.big{min-height:64px;padding:0 40px;border:0;border-radius:32px;background:var(--or);color:#1b1200;font-weight:800;font-size:28px;box-shadow:0 6px 0 #b35f00}
+.big:active{transform:translateY(3px);box-shadow:0 3px 0 #b35f00}
+.big:disabled{opacity:.4;cursor:default}
+.ghost{min-height:44px;padding:0 18px;border-radius:22px;border:2px solid var(--line);background:transparent;color:var(--soft);font-weight:700}
+</style>
+</head>
+<body>
+<div id="gate">
+  <div>
+    <h1>Dutch <span>Party</span></h1>
+    <p>The board goes on this screen. Phones are the controllers.</p>
+    <button class="big" id="go">Start</button>
+  </div>
+</div>
+
+<style>
+#lobby{height:100%;overflow:auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:4vw;padding:4vh 5vw;align-items:center}
+.join h1{font-size:clamp(40px,5vw,76px);line-height:1;font-weight:800}
+.join h1 span{color:var(--or)}
+.join .how{color:var(--soft);font-size:clamp(18px,1.6vw,26px);margin:10px 0 22px}
+.qrbox{display:flex;gap:28px;align-items:center;flex-wrap:wrap}
+.qr{width:clamp(160px,18vw,280px);aspect-ratio:1;background:#fff;border-radius:18px;padding:12px}
+.qr img{width:100%;height:100%;display:block}
+.code small{display:block;color:var(--soft);font-size:20px}
+.code b{font-size:clamp(64px,8vw,120px);letter-spacing:.08em;line-height:1;color:var(--gold)}
+.url{color:var(--soft);font-size:18px;margin-top:16px;word-break:break-all}
+.warn{background:#4a1d1d;border-left:5px solid var(--red);padding:10px 14px;border-radius:8px;margin-top:16px;font-size:17px}
+.side h2{font-size:28px;margin-bottom:10px}
+.plist{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px;min-height:120px}
+.pcard{display:flex;align-items:center;gap:10px;background:var(--bg2);border:2px solid var(--line);border-radius:16px;padding:8px 10px;animation:pop .35s}
+.pcard.off{opacity:.45}
+.pcard div{flex:1}
+.pcard b{display:block;font-size:22px;line-height:1.1}
+.pcard small{color:var(--soft);font-size:15px}
+.pcard button{border:0;background:transparent;color:var(--soft);min-width:44px;min-height:44px;font-size:22px;border-radius:12px}
+.empty{color:var(--soft);font-size:20px;grid-column:1/-1;padding:20px;border:2px dashed var(--line);border-radius:16px;text-align:center}
+.settings{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:22px 0}
+.settings label{display:grid;gap:4px;color:var(--soft);font-size:15px}
+.settings select{min-height:48px;border-radius:12px;border:2px solid var(--line);background:var(--bg2);padding:0 10px;font-size:18px}
+@keyframes pop{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}
+</style>
+<main id="lobby" hidden>
+  <section class="join">
+    <h1>Dutch <span>Party</span></h1>
+    <p class="how">Scan the code with your phone, or go to the address below and type the room code.</p>
+    <div class="qrbox">
+      <div class="qr"><img id="qr" alt="QR code to join the game"></div>
+      <div class="code"><small>Room code</small><b id="code">····</b></div>
+    </div>
+    <p class="url" id="url"></p>
+    <p class="warn" id="lhwarn" hidden>This page is open as “localhost”, so phones can’t reach it. Open it using this computer’s network address (like http://192.168.1.20:3000/tv), or set PUBLIC_URL on the server.</p>
+  </section>
+  <section class="side">
+    <h2 id="pcount">Players</h2>
+    <div class="plist" id="plist"></div>
+    <div class="settings">
+      <label>Rounds<select id="rounds"><option>3</option><option>5</option><option>8</option><option>10</option><option>15</option></select></label>
+      <label>Questions<select id="dir"><option value="mixed">Mixed</option><option value="nl">Dutch → English</option><option value="en">English → Dutch</option></select></label>
+      <label>TV voice<select id="voice"></select></label>
+    </div>
+    <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
+      <button class="big" id="start" disabled>Start game</button>
+      <button class="ghost" id="testv">Test voice</button>
+      <button class="ghost" id="newroom">New room</button>
+    </div>
+  </section>
+</main>
+
+<style>
+#game{height:100%;display:grid;grid-template-columns:minmax(0,1fr) clamp(220px,22vw,340px);grid-template-rows:auto minmax(0,1fr);gap:1.6vh 1.6vw;padding:2vh 2vw}
+.top{grid-column:1/-1;display:flex;align-items:center;gap:20px}
+.round{background:var(--bg2);border:2px solid var(--line);border-radius:20px;padding:2px 16px;font-weight:800;font-size:22px;white-space:nowrap}
+.msg{font-size:clamp(22px,2.3vw,36px);font-weight:700;flex:1}
+.hostbtns{display:flex;gap:8px}
+.boardwrap{display:grid;place-items:center;min-height:0}
+.board{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:repeat(6,minmax(0,1fr));gap:.7vmin;width:min(100%,calc((100vh - 120px) * 8 / 6));aspect-ratio:8/6}
+.sp{position:relative;border-radius:1.4vmin;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:2.4vmin;box-shadow:inset 0 -.6vmin 0 rgba(0,0,0,.25)}
+.sp .lbl{opacity:.85}
+.sp.blue{background:var(--blue)}
+.sp.red{background:var(--red)}
+.sp.q{background:var(--or);color:#2a1600}
+.sp.start{background:#f4f7ff;color:var(--bg);font-size:1.9vmin}
+.sp .star{position:absolute;inset:-.6vmin;border:.6vmin solid var(--gold);border-radius:1.8vmin;box-shadow:0 0 2.4vmin var(--gold);animation:glow 1.4s infinite alternate}
+.sp .star::after{content:"★";position:absolute;top:-2.2vmin;right:-1.4vmin;font-size:4vmin;color:var(--gold);text-shadow:0 0 1vmin #000}
+@keyframes glow{to{box-shadow:0 0 .8vmin var(--gold)}}
+.toks{position:absolute;inset:0;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:0;pointer-events:none}
+.toks .face{width:52%;height:52%;filter:drop-shadow(0 .4vmin .3vmin rgba(0,0,0,.5));animation:hop .35s}
+.toks.many .face{width:44%;height:44%;margin:-3%}
+@keyframes hop{0%{transform:translateY(-40%) scale(1.1)}100%{transform:none}}
+.center{grid-column:2/8;grid-row:2/6;margin:1vmin;border-radius:2.4vmin;background:rgba(5,14,36,.85);border:2px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:2vmin 3vmin;gap:1.2vmin;overflow:hidden}
+.center h2{font-size:5.6vmin;line-height:1.05;font-weight:800}
+.center h3{font-size:3vmin;color:var(--soft);font-weight:700}
+.center p{font-size:2.8vmin;color:var(--soft);max-width:44ch}
+.word{font-size:9vmin;font-weight:800;line-height:1;color:var(--gold)}
+.dice{width:16vmin;height:16vmin;border-radius:3vmin;background:#fff;color:var(--bg);display:grid;place-items:center;font-size:11vmin;font-weight:800;box-shadow:0 1.2vmin 0 #c7d2f0}
+.dice.roll{animation:roll .5s infinite}
+@keyframes roll{0%{transform:rotate(-12deg) scale(.95)}50%{transform:rotate(12deg) scale(1.05)}100%{transform:rotate(-12deg) scale(.95)}}
+.timer{width:70%;height:1.6vmin;border-radius:1vmin;background:var(--line);overflow:hidden}
+.timer i{display:block;height:100%;background:var(--gold);transform-origin:left;animation:drain linear forwards}
+@keyframes drain{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+.row{display:flex;gap:2vmin;justify-content:center;flex-wrap:wrap}
+.row .who{display:grid;justify-items:center;font-size:2.2vmin;color:var(--soft);position:relative}
+.row .who.ok::after{content:"✓";position:absolute;top:-1vmin;right:-1vmin;background:#22b573;color:#fff;width:3.4vmin;height:3.4vmin;border-radius:50%;display:grid;place-items:center;font-size:2.4vmin}
+.bars{width:80%;display:grid;gap:1vmin}
+.bar{display:grid;grid-template-columns:5vmin minmax(0,1fr) 5vmin;align-items:center;gap:1.4vmin;font-size:2.6vmin}
+.bar span{height:3vmin;border-radius:1.5vmin;background:var(--line);overflow:hidden}
+.bar span i{display:block;height:100%;transition:width .3s}
+.results{display:grid;gap:1vmin;width:80%}
+.res{display:grid;grid-template-columns:6vmin 6vmin minmax(0,1fr) auto;align-items:center;gap:1.4vmin;font-size:3vmin;background:var(--bg2);border-radius:1.6vmin;padding:.6vmin 1.6vmin;text-align:left}
+.res .pl{font-weight:800;color:var(--gold)}
+.res em{font-style:normal;color:var(--gold);font-weight:800}
+.ok{color:#5ee08f}.bad{color:#ff8b8f}
+.standings{display:flex;flex-direction:column;gap:1vh;min-height:0;overflow:auto}
+.st{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;align-items:center;background:var(--bg2);border:2px solid var(--line);border-radius:16px;padding:8px 12px}
+.st.now{border-color:var(--gold);box-shadow:0 0 0 3px rgba(255,210,63,.25)}
+.st.off{opacity:.5}
+.st .face{grid-row:1/3}
+.st b{font-size:22px;line-height:1.1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.st .nums{display:flex;gap:14px;font-size:20px;font-weight:800}
+.st .nums .s{color:var(--gold)}
+.st .nums .c{color:#ffcf7a}
+.st small{grid-column:2;color:var(--soft);font-size:14px;margin-top:-4px}
+.podium{display:flex;align-items:flex-end;gap:3vmin;justify-content:center}
+.pod{display:grid;justify-items:center;gap:.6vmin}
+.pod div{width:16vmin;border-radius:1.6vmin 1.6vmin 0 0;background:var(--bg2);border:2px solid var(--line);display:grid;place-items:center;font-size:5vmin;font-weight:800;color:var(--gold)}
+.pod b{font-size:3vmin}
+.pod small{font-size:2.4vmin;color:var(--soft)}
+</style>
+<main id="game" hidden>
+  <div class="top">
+    <span class="round" id="round"></span>
+    <p class="msg" id="msg"></p>
+    <div class="hostbtns"><button class="ghost" id="skip">Skip turn</button><button class="ghost" id="end">End game</button></div>
+  </div>
+  <div class="boardwrap"><div class="board" id="board"><div class="center" id="center"></div></div></div>
+  <aside class="standings" id="standings"></aside>
+</main>
+
+<script src="/socket.io/socket.io.js"></script>
+<script src="/common.js"></script>
+<script src="/tv.js"></script>
+</body>
+</html>
