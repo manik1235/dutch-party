@@ -100,17 +100,28 @@ function bot(code, name) {
     setTimeout(() => s.emit('p:answer', { id: q.id, choice: Math.floor(Math.random() * q.options.length) }), 40 + Math.random() * 200);
   });
   s.on('res', r => { me.answered++; if (r.correct) me.right++; });
-  // Team games: tap the next tile if it's on this phone (most of the time), otherwise now and then a random one.
-  s.on('tiles', d => { me.tiles = d; });
+  // Team crossings: pick a piece (usually the right one), then "talk": if the others disagree, now and
+  // then switch to what most of them picked. Agreeing on a wrong piece tests damage and falls.
   me.tapper = setInterval(() => {
     const st = me.lastState;
-    if (!me.tiles || !st || st.phase !== 'tiles' || st.paused || !st.mini.cross || me.tapped === me.tiles.id) return;
-    const mine = me.tiles.mine;
-    const right = mine.find(m => m.label === st.mini.cross.next);
-    // Usually pick the right stone if this phone has it; sometimes a wrong one, to test mistakes and falls.
-    const pickStone = right && Math.random() < 0.85 ? right : (Math.random() < 0.35 ? mine.find(m => m !== right) : null);
-    if (pickStone) { me.tapped = me.tiles.id; s.emit('p:tile', { id: me.tiles.id, row: pickStone.row }); }
-  }, 120);
+    const c = st && st.mini && st.mini.cross;
+    if (!c || st.phase !== 'tiles' || st.paused || c.landing || !c.pieces.length) return;
+    const open = c.pieces.filter(x => !x.sunk);
+    const mineNow = c.picks[me.pid];
+    // Remember what was sent: tapping the same piece twice before the state comes back would undo it.
+    const round = c.stepId + c.pieces.filter(x => x.sunk).length; // picks reset when a piece sinks
+    const pickIt = i => { const k = round + ':' + i; if (c.picks[me.pid] !== i && me.sentPick !== k) { me.sentPick = k; s.emit('p:tile', { id: c.stepId, i }); } };
+    if (mineNow == null && !(me.sentPick || '').startsWith(round + ':')) {
+      const right = open.find(x => x.label === c.next);
+      pickIt(right && Math.random() < 0.8 ? right.i : open[Math.floor(Math.random() * open.length)].i);
+      return;
+    }
+    const others = Object.entries(c.picks).filter(([id]) => id !== me.pid).map(([, i]) => i);
+    if (others.length && others.some(i => i !== mineNow) && Math.random() < 0.3) {
+      const n = {}; others.forEach(i => { n[i] = (n[i] || 0) + 1; });
+      pickIt(+Object.keys(n).sort((x, y) => n[y] - n[x])[0]);
+    }
+  }, 150);
   tappers.push(me.tapper);
   s.on('fx', o => checkMsg('fx to ' + name, o.m));
   s.on('q', q => {
@@ -219,7 +230,8 @@ function bot(code, name) {
       const c = s.mini.cross;
       if (c.chances < 1 || c.chances > c.maxChances) fail('chances out of range: ' + c.chances);
       if (c.item && c.item.filled.length > c.item.slots) fail('more steps filled than the item has');
-      if (c.stones.length && !c.stones.some(x => x.label === c.next)) fail('no stone at this step has the right tile');
+      if (c.pieces.length && !c.pieces.some(x => x.label === c.next && !x.sunk)) fail('no piece at this step is the right one');
+      if (c.pieces.length && new Set(c.pieces.map(x => x.label)).size !== c.pieces.length) fail('two pieces with the same label: ' + c.pieces.map(x => x.label).join(', '));
     }
     if (s.phase === 'miniend' && s.mini.teamResult && !seenTeam.has(s.mini.type)) {
       seenTeam.add(s.mini.type);

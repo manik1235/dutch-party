@@ -421,49 +421,79 @@ function introScreen(s) {
 }
 
 // ----- the team crossing (tile floor, sentence bridge) -----
-// It gets the whole board area: a river crossed from left to right. Past steps show the stones the team
-// chose, the current step shows its stones (top to bottom, in the same places as on the phones), future
-// steps are open water. The team stands on its last stone and wobbles when it's in danger.
-let lastEvent = 0, eventUntil = 0;
+// The whole board area becomes a river. Pieces (letters or words) float down it in lanes, each showing
+// the faces of the players who picked it. When everyone agrees, that piece drops into the bridge along
+// the bottom. The built part of the bridge wobbles when it's damaged.
+// The screen redraws every second for the countdown, so animations are timed from the clock (a
+// negative delay) to carry on smoothly instead of restarting.
+const DRIFT = 12; // seconds for a piece to float down its lane
+let lastEvent = 0, eventUntil = 0, landKey = '', landAt = 0;
+const since = (t0, period) => (((Date.now() - t0) / 1000) % period).toFixed(2);
+// Text size by length, so longer words still fit (see the roadmap for a better solution).
+const fit = (label, words) => ' len' + (words ? (label.length <= 4 ? 1 : label.length <= 7 ? 2 : label.length <= 10 ? 3 : 4) : 1);
+
 function crossingScreen(s) {
   const c = s.mini.cross;
   if (!c || !c.item) return `<div class="xwait"><h2>${esc(t('mini.' + s.mini.type + '.title'))}</h2></div>`;
   const words = c.kind === 'words';
   const show = v => esc(words ? v : v.toUpperCase());
   const ev = c.event || {};
-  if (ev.at !== lastEvent) { lastEvent = ev.at; eventUntil = Date.now() + 2400; setTimeout(() => { if (st && st.phase === 'tiles') renderGame(); }, 2500); }
+  if (ev.at !== lastEvent) { lastEvent = ev.at; eventUntil = Date.now() + 2600; setTimeout(() => { if (st && st.phase === 'tiles') renderGame(); }, 2700); }
   const recent = Date.now() < eventUntil;
   const danger = c.chances < c.maxChances;
   const shaky = danger ? (c.chances === 1 ? ' shaky2' : ' shaky') : '';
-  const team = s.players.map(x => face(x.animal, 44)).join('');
-  const here = c.step - 1; // the column the team stands on (-1 = the island)
-  const cols = [];
+  const faces = ids => ids.map(id => { const p = player(id); return p ? face(p.animal, 40) : ''; }).join('');
+
+  // The landing piece: when everyone agreed, it floats down and drops into the gap.
+  const lk = c.landing ? c.stepId + ':' + c.landing.i : '';
+  if (lk !== landKey) { landKey = lk; landAt = Date.now(); }
+  const landing = c.landing ? `animation-delay:-${since(landAt, 99)}s` : '';
+
+  // The river: one lane per piece that hasn't sunk.
+  const pickers = i => Object.keys(c.picks).filter(id => c.picks[id] === i);
+  const lanes = c.pieces.map(pc => {
+    if (pc.sunk) return `<div class="lane"><div class="ripple" style="animation-delay:-${since(0, 3)}s"></div></div>`;
+    const who = pickers(pc.i);
+    const going = c.landing && c.landing.i === pc.i;
+    const style = going ? landing : `animation-delay:-${since(0 - pc.i * 3100, DRIFT)}s`;
+    return `<div class="lane"><div class="piece${fit(pc.label, words)}${who.length ? ' picked' : ''}${going ? ' going' : ''}" style="${style}"><b>${show(pc.label)}</b><span class="pk">${faces(who)}</span></div></div>`;
+  }).join('');
+
+  // The bridge along the bottom: built planks, the gap being filled, and the gaps still to come.
+  const team = s.players.map(x => face(x.animal, 40)).join('');
+  const here = c.step - 1;
+  const planks = [];
   for (let i = 0; i < c.item.slots; i++) {
-    if (i < c.step) {
-      cols.push(`<div class="xcol past"><div class="stone up${i === here ? shaky : ''}${i === here && recent && ev.type === 'right' ? ' land' : ''}">${show(c.item.filled[i])}${i === here ? `<div class="xteam">${team}</div>` : ''}</div></div>`);
-    } else if (i === c.step && c.stones.length) {
-      cols.push(`<div class="xcol now">${c.stones.map(st0 => `<div class="stone opt${recent && ev.type === 'wrong' && ev.row === st0.row ? ' splash' : ''}">${show(st0.label)}</div>`).join('')}</div>`);
-    } else {
-      cols.push(`<div class="xcol"><div class="water"></div></div>`);
-    }
+    if (i < c.step) planks.push(`<div class="plank on${fit(c.item.filled[i], words)}${shaky}">${show(c.item.filled[i])}${i === here ? `<div class="xteam">${team}</div>` : ''}</div>`);
+    else if (i === c.step && c.landing) planks.push(`<div class="plank gap now"><div class="plank on drop${fit(c.landing.label, words)}" style="${landing}">${show(c.landing.label)}</div></div>`);
+    else planks.push(`<div class="plank gap${i === c.step ? ' now' : ''}">${i === c.step ? '?' : ''}</div>`);
   }
-  const pips = Array.from({ length: c.maxChances }, (_, i) => `<span class="pip${i < c.chances ? ' on' : ''}" aria-hidden="true"></span>`).join('');
-  const isl = Array.from({ length: c.islands }, (_, i) => `<span class="isl${i < c.reached ? ' on' : ''}${i === c.reached ? ' cur' : ''}" aria-hidden="true"></span>`).join('');
-  let status = '';
-  if (recent && ev.type === 'fall') status = `<p class="xstat bad">${esc(t('tv.fell'))} ${ev.answer ? '· ' + esc(ev.answer) : ''}</p>`;
+
+  // What's happening, in words as well as on screen.
+  const waiting = s.players.filter(x => x.on && c.picks[x.id] == null).map(x => x.name);
+  let status;
+  if (recent && ev.type === 'fall') status = `<p class="xstat bad">${esc(t('tv.broke'))}${ev.answer ? ' · ' + esc(ev.answer) : ''}</p>`;
+  else if (recent && ev.type === 'wrong') status = `<p class="xstat bad" role="alert">⚠ ${esc(t('tv.damaged', { n: ev.left }))}</p>`;
   else if (recent && ev.type === 'island') status = `<p class="xstat ok">${esc(t('tv.islandReached'))} · ${esc(ev.answer || '')}</p>`;
   else if (ev.type === 'shore') status = `<p class="xstat ok">${esc(t('tv.shore'))} · ${esc(ev.answer || '')}</p>`;
   else if (ev.type === 'time') status = `<p class="xstat bad">${esc(t('tv.timeUp'))}</p>`;
-  else if (danger) status = `<p class="xstat caution" role="alert">⚠ ${esc(t('tv.careful', { n: c.chances }))}</p>`;
+  else if (c.agreeing || c.landing) status = `<p class="xstat ok">${esc(t('tv.agree'))}</p>`;
+  else if (waiting.length) status = `<p class="xstat">${esc(t('tv.waitingFor', { names: waiting.join(', ') }))}</p>`;
+  else status = `<p class="xstat">${esc(t(words ? 'tv.pickWord' : 'tv.pickLetter'))}</p>`;
+  const caution = danger && !(recent && (ev.type === 'wrong' || ev.type === 'fall')) ? `<span class="caution">⚠ ${esc(t('tv.careful', { n: c.chances }))}</span>` : '';
+
+  const pips = Array.from({ length: c.maxChances }, (_, i) => `<span class="pip${i < c.chances ? ' on' : ''}" aria-hidden="true"></span>`).join('');
+  const isl = Array.from({ length: c.islands }, (_, i) => `<span class="isl${i < c.reached ? ' on' : ''}${i === c.reached ? ' cur' : ''}" aria-hidden="true"></span>`).join('');
   const clue = (c.item.clues && c.item.clues[I18N.lang]) || c.item.clue;
   return `<div class="xhead">
       <div class="xclue"><small>${esc(t('tv.clue'))}</small><b>${esc(clue)}</b></div>
-      <div class="xinfo"><div class="xisls" title="${esc(t('tv.islandOf', { i: Math.min(c.reached + 1, c.islands), n: c.islands }))}">${isl}<span>${esc(t('tv.islandOf', { i: Math.min(c.reached + 1, c.islands), n: c.islands }))}</span></div>
+      <div class="xinfo"><div class="xisls">${isl}<span>${esc(t('tv.islandOf', { i: Math.min(c.reached + 1, c.islands), n: c.islands }))}</span></div>
         <div class="xpips">${pips}<span>${esc(t('tv.chances', { n: c.chances }))}</span></div></div>
       <div class="count${s.mini.left <= 10 ? ' low' : ''}">${s.mini.left}</div>
     </div>
-    <div class="xriver"><div class="bank${here < 0 ? shaky : ''}">${here < 0 ? `<div class="xteam">${team}</div>` : ''}</div>${cols.join('')}<div class="bank far${c.reached + 1 >= c.islands ? ' shore' : ''}"></div></div>
-    ${status}`;
+    <div class="xflow" style="--flow:-${since(0, 4)}s">${lanes}</div>
+    <div class="xbridge"><div class="bank${here < 0 ? shaky : ''}">${here < 0 ? `<div class="xteam">${team}</div>` : ''}</div>${planks.join('')}<div class="bank far${c.reached + 1 >= c.islands ? ' shore' : ''}"></div></div>
+    <div class="xfoot">${status}${caution}</div>`;
 }
 
 $('center').onclick = e => { if (e.target.closest('#tolobby')) sock.emit('host:lobby'); };

@@ -1,38 +1,43 @@
 'use strict';
 // Shared engine for the team crossing games (the tile floor and the sentence bridge).
 //
-// The team crosses a gap from left to right, island by island. Between two islands they spell one item
-// (a word, letter by letter, or a sentence, word by word). At each step there are a few stones side by
-// side: the right next tile and some decoys. The stones are spread over everyone's phones, and each
-// phone shows its stones in the same place as on the TV, so the team has to talk: "the top one, who
-// has it?". The right stone moves everyone forward.
+// The team builds a bridge across a river from left to right, island by island. Between two islands
+// they build one item: a word, letter by letter, or a sentence, word by word. At each step a few pieces
+// float down the river: the right next piece and some decoys. Every screen shows all of them.
 //
-// Mistakes: the team has CHANCES per stretch. A wrong stone makes the stones they're standing on shaky
-// and costs a chance; a right one after a mistake steadies them again by one. Running out of chances
-// sends the team back to the last island with a new item. Islands are checkpoints.
-// Reaching the far shore before time runs out gives a bonus; otherwise the team keeps what it earned.
+// Everyone picks the piece they think is next, and the screens show who picked what. Only when every
+// connected player has picked the same piece does it float down and drop into the bridge, so the team
+// has to talk and agree, and is right or wrong together:
+//  - right: the bridge grows, and the stones steady again by one chance if they were shaky,
+//  - wrong: the piece crashes into the bridge and sinks, costing a chance; the others stay to choose from.
+// Out of chances (CHANCES per stretch), the bridge breaks and the team goes back to the last island with
+// a new item. Islands are checkpoints. Reaching the far side before time runs out gives a bonus;
+// otherwise the team keeps what it earned.
 //
-//   pickItem(used): next item { tokens: [...], clue: { en: … }, spoken, show, lang, id } or null
-//   decoys(item, step, n): n tiles that are not the right one at this step
+//   pickItem(used): next item { id, tokens: [...], clue: { en: … }, spoken, show, lang } or null
+//   decoys(item, step, n): n pieces that are not the right one at this step
 //   kind: 'letters' or 'words'; islands: stretches to cross; seconds: time for the whole crossing
-//   perIsland: coins per island for every player; bonus: coins for reaching the far shore
+//   perIsland: coins per island for every player; bonus: coins for reaching the far side
 
 const CHANCES = 3;
-const MAX_PRIZE = 12; // the most coins a team game gives each player, so it doesn't outweigh the rest
+const PIECES = 4;     // pieces to choose from at each step
+const AGREE_MS = 1200; // everyone has to keep agreeing this long, so a last-second change still counts
+const LAND_MS = 1600;  // the agreed piece floats down and drops in
+const MAX_PRIZE = 12;  // the most coins a team game gives each player, so it doesn't outweigh the rest
 
 module.exports = async function runCrossing(g, { pickItem, decoys, kind, islands, seconds, perIsland, bonus }) {
   const { r, alive } = g;
   const more = Math.max(0, ...g.players().map(p => p.more || 0));
   const end = g.clock() + (seconds * 1000 * (1 + more / 100)) / g.SPEED;
   const used = new Set();
-  let reached = 0;     // islands reached (checkpoints)
-  let crossed = false; // made it to the far shore
+  let reached = 0;
+  let crossed = false;
 
   r.phase = 'tiles';
   r.msg = g.M('msg.tilesGo');
   const cross = r.mini.cross = {
     kind, islands, reached: 0, chances: CHANCES, maxChances: CHANCES, falls: 0,
-    item: null, step: 0, stones: [], event: null, crossed: false,
+    item: null, step: 0, stepId: null, pieces: [], picks: {}, agreeing: false, landing: null, event: null, crossed: false,
   };
   r.mini.left = Math.ceil((end - g.clock()) / 1000);
 
@@ -43,7 +48,6 @@ module.exports = async function runCrossing(g, { pickItem, decoys, kind, islands
   }, 200);
   const event = (type, extra) => { cross.event = Object.assign({ type, at: Date.now() }, extra || {}); };
 
-  // A new item for the stretch the team is on (after reaching an island, or after falling).
   function startItem() {
     const item = pickItem(used);
     if (!item) return null;
@@ -55,64 +59,84 @@ module.exports = async function runCrossing(g, { pickItem, decoys, kind, islands
     cross.step = 0;
     return item;
   }
-
-  // Lays out the stones for the current step and gives each phone its own.
-  function dealStep(item) {
-    const team = g.players();
-    const n = Math.min(4, Math.max(3, team.length + 1)); // stones per step
-    const tiles = g.shuffle([item.tokens[cross.step], ...decoys(item, cross.step, n - 1)]);
-    const owners = g.shuffle(team.slice()); // who holds which stone changes every step
-    const stepId = g.id(4);
-    cross.stones = tiles.map((label, row) => ({ row, label, owner: owners[row % owners.length].id }));
+  function newStep(item) {
+    cross.stepId = g.id(4);
+    cross.pieces = g.shuffle([item.tokens[cross.step], ...decoys(item, cross.step, PIECES - 1)]).map((label, i) => ({ i, label, sunk: false }));
+    cross.picks = {};
+    cross.agreeing = false;
     if (process.env.DP_TEST) cross.next = item.tokens[cross.step]; // only for the automated test
-    for (const p of team) {
-      p.tiles = {
-        id: stepId, kind, rows: tiles.length, step: cross.step, slots: item.tokens.length,
-        mine: cross.stones.filter(s => s.owner === p.id).map(s => ({ row: s.row, label: s.label })),
-        clue: item.clue[p.speaks] || item.clue[r.common] || item.clue.en || Object.values(item.clue)[0],
-        filled: cross.item.filled.slice(), chances: cross.chances,
+  }
+
+  // Waits until every connected player has picked the same piece (and kept it for AGREE_MS).
+  // Resolves with the piece's index, or 'time' when time runs out.
+  function agreement() {
+    return new Promise(resolve => {
+      let over = false;
+      let since = 0;
+      const voters = () => g.players().filter(p => p.sock);
+      const agreed = () => {
+        const v = voters();
+        if (!v.length) return null;
+        const first = cross.picks[v[0].id];
+        if (first == null || cross.pieces[first].sunk) return null;
+        return v.every(p => cross.picks[p.id] === first) ? first : null;
       };
-      g.sendTiles(p);
-    }
+      const check = () => {
+        const a = agreed();
+        if (a == null) { since = 0; if (cross.agreeing) { cross.agreeing = false; g.push(); } return; }
+        if (!since) { since = g.clock(); cross.agreeing = true; g.tv({ s: 'tick' }); g.push(); }
+      };
+      const stop = v => { if (!over) { over = true; clearInterval(watch); r.tap = null; r.onLeave = null; cross.agreeing = false; resolve(v); } };
+      const watch = setInterval(() => {
+        if (!alive() || g.clock() >= end) return stop('time');
+        check(); // also notices players who left or lost their connection
+        if (since && g.clock() - since >= AGREE_MS / g.SPEED && agreed() != null) stop(agreed());
+      }, 100);
+      r.onLeave = () => check();
+      r.tap = (p, o) => {
+        if (over || !o || o.id !== cross.stepId) return;
+        const piece = cross.pieces[o.i];
+        if (!piece || piece.sunk) return;
+        if (cross.picks[p.id] === o.i) delete cross.picks[p.id]; else cross.picks[p.id] = o.i; // tap again to undo
+        g.fx(p, 'tick');
+        check();
+        g.push();
+      };
+    });
   }
 
   try {
     let item = startItem();
+    newStep(item);
     while (item && alive() && g.clock() < end) {
-      dealStep(item);
       g.push();
-      const result = await new Promise(resolve => {
-        let over = false;
-        const stop = v => { if (!over) { over = true; clearInterval(watch); r.tap = null; r.onLeave = null; resolve(v); } };
-        const watch = setInterval(() => { if (!alive() || g.clock() >= end) stop('time'); }, 100);
-        // If the TV removes a player, deal the step again without them.
-        r.onLeave = () => stop('redeal');
-        r.tap = (p, o) => {
-          if (over || !p.tiles || !o || o.id !== p.tiles.id) return;
-          const stone = cross.stones[o.row];
-          if (!stone || stone.owner !== p.id) return;
-          stop(stone.label === item.tokens[cross.step] ? { right: true, p, row: o.row } : { right: false, p, row: o.row });
-        };
-      });
+      const choice = await agreement();
       if (!alive()) return null;
-      if (result === 'time') break;
-      if (result === 'redeal') continue;
+      if (choice === 'time') break;
 
-      if (result.right) {
-        cross.item.filled.push(item.tokens[cross.step]);
+      // The agreed piece floats down and drops into the bridge.
+      const piece = cross.pieces[choice];
+      cross.landing = { i: choice, label: piece.label };
+      g.tv({ s: 'step' });
+      g.push();
+      await g.sleep(LAND_MS);
+      if (!alive()) return null;
+      cross.landing = null;
+
+      if (piece.label === item.tokens[cross.step]) {
+        cross.item.filled.push(piece.label);
         cross.step++;
-        if (cross.chances < CHANCES) cross.chances++; // a right answer steadies the stones again
-        event('right', { by: result.p.name, row: result.row });
-        g.fx(result.p, 'step');
-        g.tv({ s: 'step' });
-        if (cross.step < item.tokens.length) continue;
+        if (cross.chances < CHANCES) cross.chances++; // a right piece steadies the bridge again
+        event('right', { label: piece.label });
+        g.players().forEach(p => g.fx(p, 'correct'));
+        if (cross.step < item.tokens.length) { newStep(item); continue; }
 
         // Island reached: a checkpoint.
         reached++;
         cross.reached = reached;
         cross.chances = CHANCES;
-        cross.stones = [];
-        g.players().forEach(p => { p.tiles = null; g.sendTiles(p); g.fx(p, 'correct'); });
+        cross.pieces = [];
+        cross.picks = {};
         const last = reached >= islands;
         if (last) { crossed = true; cross.crossed = true; }
         event(last ? 'shore' : 'island', { answer: item.show });
@@ -121,32 +145,34 @@ module.exports = async function runCrossing(g, { pickItem, decoys, kind, islands
         await g.sleep(2600);
         if (last) break;
         item = startItem();
+        if (item) newStep(item);
       } else {
+        // Wrong: the piece crashes into the bridge and sinks; the others stay to choose from.
+        piece.sunk = true;
+        cross.picks = {};
         cross.chances--;
-        g.fx(result.p, 'wrong');
+        g.players().forEach(p => g.fx(p, 'lose'));
         if (cross.chances > 0) {
-          event('wrong', { by: result.p.name, row: result.row, left: cross.chances });
-          g.players().forEach(p => g.fx(p, 'lose'));
+          event('wrong', { label: piece.label, left: cross.chances });
           g.tv({ s: 'boo' });
           continue;
         }
-        // Out of chances: back to the last island with a new item.
+        // Out of chances: the bridge breaks, back to the last island with a new item.
         cross.falls++;
         cross.chances = CHANCES;
-        cross.stones = [];
-        event('fall', { by: result.p.name, answer: item.show });
-        g.players().forEach(p => { p.tiles = null; g.sendTiles(p); });
+        cross.pieces = [];
+        event('fall', { answer: item.show });
         g.tv({ s: 'aww', say: item.spoken, lang: item.lang, delay: 400 });
         g.push();
         await g.sleep(3000);
         item = startItem();
+        if (item) newStep(item);
       }
     }
   } finally {
     clearInterval(tick);
     r.tap = null;
     r.onLeave = null;
-    r.players.forEach(p => { p.tiles = null; g.sendTiles(p); });
   }
   if (!alive()) return null;
   if (!crossed) { event('time'); g.tv({ s: 'whistle' }); g.push(); await g.sleep(1500); }
@@ -154,7 +180,7 @@ module.exports = async function runCrossing(g, { pickItem, decoys, kind, islands
   return { team: { done: reached, crossed, prize } };
 };
 
-// Splits a word into letter tiles. Dutch "ij" is one tile, as it's often treated as one letter.
+// Splits a word into letter pieces. Dutch "ij" is one piece, as it's often treated as one letter.
 module.exports.letters = word => {
   const out = [];
   const w = word.toLowerCase();

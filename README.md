@@ -46,12 +46,12 @@ npm start
 
   How the team games work:
 
-  - **Choosing stones:** at each step there are a few stones: the right next letter or word, and decoys.
-  - **Phones mirror the TV:** the stones are spread over the phones, and each phone shows its own stones in the same places as on the TV. Teammates' places are empty outlines, so you have to talk ("the third one, who has it?").
+  - **Choosing together:** at each step a few pieces float down the river on the TV: the right next letter or word, and decoys. Every phone shows all of them, with the faces of whoever picked each one. Everyone taps the piece they think comes next (tap again to change your mind), so the family has to talk it over.
+  - **Agreeing:** once everyone has picked the same piece, it floats down and drops into the bridge. Right or wrong, the whole team is right or wrong together.
   - **Mistakes:**
-    - A wrong stone makes the team's stones shaky. The TV shows "Careful! 2 chances left", and phones buzz.
-    - A right one steadies them again.
-    - After 3 mistakes the team falls back to the last island with a new word.
+    - A wrong piece crashes into the bridge and sinks, and the bridge wobbles. The TV shows "Careful! 2 chances left", and phones buzz.
+    - A right one steadies it again.
+    - After 3 mistakes the bridge breaks and the team falls back to the last island with a new word.
   - **Islands** are checkpoints.
   - **Rewards:** coins for each island reached, plus a bonus for reaching the far side before time runs out. If time runs out first, you keep what you earned.
 - **Prizes:** 10 coins for 1st place, 5 for 2nd and 3 for 3rd. In team games, everyone gets 2 coins per island (3 in the sentence bridge), plus 4 for making it across, up to 12.

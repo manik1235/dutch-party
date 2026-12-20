@@ -432,7 +432,6 @@ function gameContext(r, alive) {
     teamLevel: () => Math.max(1, Math.round(r.players.reduce((n, p) => n + p.level, 0) / Math.max(1, r.players.length))),
     // An entry's forms in every language except the one being learned: { en: 'dog', … }.
     meanings: (w, learn) => Object.fromEntries(Object.entries(w).filter(([k, v]) => k !== learn && isLang(k) && typeof v === 'string')),
-    sendTiles: p => { if (p.sock) io.to(p.sock).emit('tiles', p.tiles || null); },
   };
 }
 
@@ -641,7 +640,6 @@ io.on('connection', s => {
     if (p.late) { p.late = false; r.msg = M('msg.joined', { name: p.name }); tv(r, { s: 'yay' }); setTimeout(() => fx(p, 'yourturn', 'fx.welcome'), 600); }
     push(r);
     if (p.q) sendQuestion(r, p);
-    if (p.tiles) io.to(p.sock).emit('tiles', p.tiles);
   });
 
   s.on('p:update', o => {

@@ -197,7 +197,7 @@ function render() {
   $('who').innerHTML = `${face(p.animal, 40)}<div><b>${esc(p.name)}</b><small>${esc(t('level.' + p.level))}</small></div>`;
   $('nums').innerHTML = st.phase === 'lobby' ? '' : `<span class="s">★ ${p.stars}</span><span class="c">● ${p.coins}</span>`;
   if (curQ) return; // the question screen draws itself
-  if (st.phase === 'tiles' && myTiles) { drawTiles(); return; }
+  if (st.phase === 'tiles') { drawCrossing(); return; }
   const html = screen(p);
   if (html !== $('main').dataset.h) { $('main').innerHTML = html; $('main').dataset.h = html; }
   const key = [st.phase, st.turn, !!st.reveal, st.paused].join('|');
@@ -282,45 +282,47 @@ $('main').onclick = e => {
 };
 
 // ----- questions -----
-// ----- team games: this phone's tiles -----
-// The server deals each phone some tiles (letters or words). Tap one when it's the next one needed.
-let myTiles = null;
-sock.on('tiles', d => {
-  myTiles = d;
-  if (d && d.clue) announce(t('tv.clue') + ': ' + d.clue);
-  $('main').dataset.h = '';
-  if (st) render();
-});
-function drawTiles() {
-  const c = st.mini.cross || {};
-  const words = myTiles.kind === 'words';
+// ----- team crossing: everyone sees every piece and who picked what -----
+// Pick the piece you think comes next; tap it again to change your mind. When everyone has picked the
+// same one, it drops into the bridge on the TV.
+function drawCrossing() {
+  const c = st.mini.cross;
+  const p = mine();
+  if (!c || !c.item || !c.pieces.length) { $('main').dataset.cross = ''; $('main').innerHTML = `<h2>${esc(t('ph.waitTiles'))}</h2>`; return; }
+  const words = c.kind === 'words';
   const show = v => esc(words ? v : v.toUpperCase());
-  // The stones for this step, top to bottom in the same places as on the TV. Only this phone's stones
-  // have a label and can be tapped; teammates' places are empty outlines.
-  const key = myTiles.id;
-  if ($('main').dataset.tiles !== key) {
-    $('main').dataset.tiles = key;
+  // The buttons are built once per step (and when a piece sinks), so they don't jump while tapping.
+  const key = c.stepId + ':' + c.pieces.map(x => x.sunk ? 1 : 0).join('');
+  if ($('main').dataset.cross !== key) {
+    $('main').dataset.cross = key;
     $('main').dataset.h = '';
-    const rows = Array.from({ length: myTiles.rows }, (_, row) => {
-      const mine = myTiles.mine.find(m => m.row === row);
-      return mine ? `<button class="stone" data-row="${row}">${show(mine.label)}</button>` : '<div class="stone other" aria-hidden="true"></div>';
-    }).join('');
     $('main').innerHTML = `<p class="ask">${esc(t('tv.clue'))}</p><div class="prompt sm" id="tclue"></div><div class="tslots" id="tslots"></div>
       <p class="danger" id="tdanger" role="alert"></p>
-      <p class="ask">${esc(t('ph.yourStones'))}</p><div class="stones${words ? ' w' : ''}">${rows}</div>`;
+      <p class="ask">${esc(t(words ? 'tv.pickWord' : 'tv.pickLetter'))}</p>
+      <div class="pieces${words ? ' w' : ''}">${c.pieces.filter(x => !x.sunk).map(x => `<button class="piece" data-piece="${x.i}"><b>${show(x.label)}</b><span class="pk"></span></button>`).join('')}</div>
+      <p class="xstat" id="tstat" aria-live="polite"></p>`;
+    announce(t(words ? 'tv.pickWord' : 'tv.pickLetter'));
   }
-  $('tclue').textContent = myTiles.clue || '';
-  const filled = (c.item && c.item.filled) || myTiles.filled || [];
-  $('tslots').innerHTML = Array.from({ length: myTiles.slots }, (_, i) => `<span>${filled[i] != null ? show(filled[i]) : '·'}</span>`).join(words ? ' ' : '');
-  const chances = c.chances != null ? c.chances : myTiles.chances;
-  $('tdanger').textContent = chances < (c.maxChances || 3) ? '⚠ ' + t('tv.careful', { n: chances }) : '';
+  $('tclue').textContent = (c.item.clues && c.item.clues[p.speaks]) || c.item.clue;
+  $('tslots').innerHTML = Array.from({ length: c.item.slots }, (_, i) => `<span>${c.item.filled[i] != null ? show(c.item.filled[i]) : '·'}</span>`).join(words ? ' ' : '');
+  $('tdanger').textContent = c.chances < c.maxChances ? '⚠ ' + t('tv.careful', { n: c.chances }) : '';
+  // Who picked what: faces on each piece, and this player's pick highlighted.
+  document.querySelectorAll('#main [data-piece]').forEach(b => {
+    const i = +b.dataset.piece;
+    const who = Object.keys(c.picks).filter(id => c.picks[id] === i).map(id => st.players.find(x => x.id === id)).filter(Boolean);
+    b.querySelector('.pk').innerHTML = who.map(x => face(x.animal, 30)).join('');
+    b.setAttribute('aria-pressed', c.picks[p.id] === i);
+    b.disabled = !!c.landing;
+  });
+  const waiting = st.players.filter(x => x.on && c.picks[x.id] == null).map(x => x.name);
+  $('tstat').textContent = c.agreeing || c.landing ? t('tv.agree')
+    : c.picks[p.id] != null ? (waiting.length ? t('tv.waitingFor', { names: waiting.join(', ') }) : t('ph.yourPick'))
+      : '';
 }
 $('main').addEventListener('click', e => {
-  const b = e.target.closest('[data-row]');
-  if (!b || !myTiles) return;
-  b.classList.add('pressed');
-  b.disabled = true; // one tap per step; the next step brings new stones
-  sock.emit('p:tile', { id: myTiles.id, row: +b.dataset.row });
+  const b = e.target.closest('[data-piece]');
+  if (!b || !st || !st.mini || !st.mini.cross) return;
+  sock.emit('p:tile', { id: st.mini.cross.stepId, i: +b.dataset.piece });
 });
 
 sock.on('q', q => {
