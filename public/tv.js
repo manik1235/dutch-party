@@ -496,8 +496,10 @@ function crossingScreen(s) {
 
   // The bridge: built planks, the gap being filled now, and the gaps still to come. The team stands
   // at the end of the built part, each with a fishing rod.
-  const team = `<div class="xteam">${s.players.map(x => `<span class="angler${x.on ? '' : ' off'}" data-pid="${x.id}">${face(x.animal, 40)}</span>`).join('')}</div>`;
-  const here = c.step - 1;
+  // While celebrating an island (or the far shore), the team stands on the far bank and dances.
+  const party = c.celebrate;
+  const team = `<div class="xteam${party ? ' dance' : ''}">${s.players.map((x, k) => `<span class="angler${x.on ? '' : ' off'}" data-pid="${x.id}" style="animation-delay:-${(k * 0.17).toFixed(2)}s">${face(x.animal, 40)}</span>`).join('')}</div>`;
+  const here = party ? Infinity : c.step - 1;
   const planks = [];
   for (let i = 0; i < c.item.slots; i++) {
     if (i < c.step) planks.push(`<div class="plank on${i === here ? ' here' : ''}${shaky}${i === c.step - 1 && recent && ev.type === 'right' ? ' new" style="animation-delay:-' + ((Date.now() - eventUntil + 2600) / 1000).toFixed(2) + 's' : ''}">${i === here ? team : ''}<span class="fit">${show(c.item.filled[i])}</span></div>`);
@@ -527,7 +529,7 @@ function crossingScreen(s) {
       <div class="count${s.mini.left <= 10 ? ' low' : ''}">${s.mini.left}</div>
     </div>
     <div class="xpond" style="--wave:-${since(0, 6)}s">${pond}</div>
-    <div class="xbridge"><div class="bank${here < 0 ? shaky : ''}">${here < 0 ? team : ''}</div>${planks.join('')}<div class="bank far${c.reached + 1 >= c.islands ? ' shore' : ''}"></div></div>
+    <div class="xbridge"><div class="bank${here < 0 ? shaky : ''}">${here < 0 && !party ? team : ''}</div>${planks.join('')}<div class="bank far${c.reached >= c.islands || (!party && c.reached + 1 >= c.islands) ? ' shore' : ''}${party ? ' party' : ''}">${party ? team + (party === 'shore' ? '<div class="confetti" aria-hidden="true">🎉</div>' : '') : ''}</div></div>
     <div class="xfoot">${status}${caution}</div>
     <svg class="xlines" aria-hidden="true"></svg>`;
 }

@@ -28,7 +28,7 @@ const MAX_PRIZE = 12;  // the most coins a team game gives each player, so it do
 module.exports = async function runCrossing(g, { pickItem, decoys, kind, islands, seconds, perIsland, bonus }) {
   const { r, alive } = g;
   const more = Math.max(0, ...g.players().map(p => p.more || 0));
-  const end = g.clock() + (seconds * 1000 * (1 + more / 100)) / g.SPEED;
+  let end = g.clock() + (seconds * 1000 * (1 + more / 100)) / g.SPEED;
   const used = new Set();
   let reached = 0;
   let crossed = false;
@@ -37,13 +37,21 @@ module.exports = async function runCrossing(g, { pickItem, decoys, kind, islands
   r.msg = g.M('msg.tilesGo');
   const cross = r.mini.cross = {
     kind, islands, reached: 0, chances: CHANCES, maxChances: CHANCES, falls: 0,
-    item: null, step: 0, stepId: null, pieces: [], picks: {}, agreeing: false, landing: null, event: null, crossed: false,
+    item: null, step: 0, stepId: null, pieces: [], picks: {}, agreeing: false, landing: null, event: null, crossed: false, celebrate: null,
     landMs: Math.round(LAND_MS / g.SPEED), // so the screens can time the reeling in
   };
   r.mini.left = Math.ceil((end - g.clock()) / 1000);
 
+  // The clock stops while a piece is reeled in, while the team celebrates an island, and while a
+  // broken bridge is rebuilt: those are animations, not thinking time.
+  let frozen = false;
+  async function hold(ms) {
+    const t0 = g.clock();
+    frozen = true;
+    try { await g.sleep(ms); } finally { end += g.clock() - t0; frozen = false; }
+  }
   const tick = setInterval(() => {
-    if (r.paused || r.phase !== 'tiles') return;
+    if (r.paused || frozen || r.phase !== 'tiles') return;
     const left = Math.max(0, Math.ceil((end - g.clock()) / 1000));
     if (left !== r.mini.left) { r.mini.left = left; if (left <= 5 && left > 0) g.tv({ s: 'tick' }); g.push(); }
   }, 200);
@@ -120,7 +128,7 @@ module.exports = async function runCrossing(g, { pickItem, decoys, kind, islands
       cross.landing = { i: choice, label: piece.label };
       g.tv({ s: 'step' });
       g.push();
-      await g.sleep(LAND_MS);
+      await hold(LAND_MS);
       if (!alive()) return null;
       cross.landing = null;
 
@@ -141,10 +149,12 @@ module.exports = async function runCrossing(g, { pickItem, decoys, kind, islands
         const last = reached >= islands;
         if (last) { crossed = true; cross.crossed = true; }
         event(last ? 'shore' : 'island', { answer: item.show });
+        cross.celebrate = last ? 'shore' : 'island'; // the team walks to the far bank and dances
         g.tv({ s: last ? 'fanfare' : 'yay', say: item.spoken, lang: item.lang, delay: 300 });
         g.push();
-        await g.sleep(2600);
+        await hold(last ? 3400 : 2600);
         if (last) break;
+        cross.celebrate = null;
         item = startItem();
         if (item) newStep(item);
       } else {
@@ -165,7 +175,7 @@ module.exports = async function runCrossing(g, { pickItem, decoys, kind, islands
         event('fall', { answer: item.show });
         g.tv({ s: 'aww', say: item.spoken, lang: item.lang, delay: 400 });
         g.push();
-        await g.sleep(3000);
+        await hold(3000);
         item = startItem();
         if (item) newStep(item);
       }
