@@ -175,7 +175,7 @@
   "ph.access": "Toegankelijkheid",
   "ph.moreTime": "Meer tijd om te antwoorden",
   "ph.moreTimeHint": "Geeft elke vraag extra tijd, los van je niveau.",
-  "ph.moreTime.0": "Normaal",
+  "ph.moreTime.0": "Geen extra tijd",
   "ph.showWords": "Woorden tonen bij luisterspellen",
   "ph.showWordsHint": "Laat het woord ook zien, naast het geluid.",
   "ph.bigText": "Grote tekst",
