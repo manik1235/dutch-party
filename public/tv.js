@@ -26,20 +26,25 @@ $('uilang').onchange = async () => {
   const code = $('uilang').value;
   try { localStorage.setItem('dp-tv-lang', code); } catch (e) { /* */ }
   await I18N.use(code);
+  sendCommon();
   fillVoices();
   applySound();
   if (st) render();
 };
 
 // ----- connecting as the TV -----
+// The TV's screen language is the room's common language: the server uses it for shared text like
+// the meaning shown after the listening game.
+const sendCommon = () => { if (textReady) sock.emit('host:settings', { common: I18N.lang }); };
 function create() {
   sock.emit('host:create', null, r => {
     host = r;
     try { localStorage.setItem('dp-host', JSON.stringify(r)); } catch (e) { /* */ }
+    sendCommon();
   });
 }
 function join() {
-  if (host) sock.emit('host:rejoin', host, r => { if (!r.ok) create(); });
+  if (host) sock.emit('host:rejoin', host, r => { if (!r.ok) create(); else sendCommon(); });
   else create();
 }
 $('go').onclick = () => {
@@ -203,7 +208,17 @@ document.addEventListener('keydown', e => {
 });
 
 const lang = code => t('lang.' + code);
-const dirLabel = d => (d === 'mixed' ? t('dir.mixed') : t('dir.arrow', { from: lang(d), to: lang(d === 'nl' ? 'en' : 'nl') }));
+// The Questions setting. With everyone learning the same language and speaking the same one, it names them
+// ("Dutch → English"); otherwise it describes them ("Learning language → own language").
+function dirLabel(d) {
+  if (d === 'mixed') return t('dir.mixed');
+  const learn = [...new Set(st.players.map(p => p.learning))];
+  const own = [...new Set(st.players.map(p => (p.speaks !== p.learning ? p.speaks : st.common)))];
+  if (learn.length === 1 && own.length === 1 && learn[0] !== own[0]) {
+    return d === 'meaning' ? t('dir.arrow', { from: lang(learn[0]), to: lang(own[0]) }) : t('dir.arrow', { from: lang(own[0]), to: lang(learn[0]) });
+  }
+  return t(d === 'meaning' ? 'dir.meaningAny' : 'dir.sayAny');
+}
 const levelLine = p => t('level.' + p.level) + (p.on ? '' : ' · ' + t('tv.offline'));
 
 function renderLobby() {
@@ -217,7 +232,7 @@ function renderLobby() {
     ? st.players.map(p => `<div class="pcard${p.on ? '' : ' off'}">${face(p.animal, 52)}<div><b>${esc(p.name)}</b><small>${esc(levelLine(p))}</small></div><button data-kick="${esc(p.id)}" aria-label="${esc(t('tv.remove', { name: p.name }))}">×</button></div>`).join('')
     : `<p class="empty">${esc(t('tv.waitingPlayers'))}</p>`;
   $('rounds').value = String(st.settings.rounds);
-  $('dir').innerHTML = ['mixed', 'nl', 'en'].map(d => `<option value="${d}"${d === st.settings.dir ? ' selected' : ''}>${esc(dirLabel(d))}</option>`).join('');
+  $('dir').innerHTML = ['mixed', 'meaning', 'say'].map(d => `<option value="${d}"${d === st.settings.dir ? ' selected' : ''}>${esc(dirLabel(d))}</option>`).join('');
   $('start').disabled = !st.players.length;
 }
 
@@ -321,13 +336,14 @@ function center() {
     }
     case 'intro':
       return s.mini.type === 'listen'
-        ? `<h3>${esc(t('mini.label'))}</h3><h2>${esc(t('mini.listen.title'))}</h2><p>${esc(t('tv.listenIntro', { lang: lang('nl') }))}</p>`
+        ? `<h3>${esc(t('mini.label'))}</h3><h2>${esc(t('mini.listen.title'))}</h2><p>${esc(t('tv.listenIntro', { lang: lang(s.learning) }))}</p>`
         : `<h3>${esc(t('mini.label'))}</h3><h2>${esc(t('mini.speed.title'))}</h2><p>${esc(t('tv.speedIntro'))}</p>`;
     case 'listen': {
       const head = `<h3>${esc(t('tv.word', { i: s.mini.i, n: s.mini.n }))}</h3>`;
       if (s.reveal) {
         const r = s.reveal;
-        return `${head}<div class="word">${esc(r.nl)}</div><h2>= ${esc(r.answer)}</h2><p>${esc(r.fastest ? t('tv.fastest', { name: r.fastest }) : t('tv.nobody'))}</p>`;
+        const meaning = (r.meanings && r.meanings[I18N.lang]) || r.answer;
+        return `${head}<div class="word">${esc(r.word)}</div><h2>= ${esc(meaning)}</h2><p>${esc(r.fastest ? t('tv.fastest', { name: r.fastest }) : t('tv.nobody'))}</p>`;
       }
       return `${head}<svg width="120" height="120" viewBox="0 0 24 24" fill="none" stroke="#ffd23f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg><h2>${esc(t('tv.listening'))}</h2><div class="row">${s.players.map(x => `<div class="who${x.answered ? ' ok' : ''}">${face(x.animal, 64)}${esc(x.name)}</div>`).join('')}</div>`;
     }

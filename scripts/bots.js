@@ -45,6 +45,24 @@ function finish(code) {
   process.exit(code === 0 && !problems.length ? 0 : 1);
 }
 
+// Old-format data files, as an earlier version of the game saved them, to check they're converted.
+function writeOldData() {
+  const words = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'words.default.json'), 'utf8')).map(w => ({ nl: w.nl, en: w.en, lvl: w.lvl }));
+  fs.writeFileSync(path.join(dataDir, 'words.json'), JSON.stringify(words));
+  fs.writeFileSync(path.join(dataDir, 'players.json'), JSON.stringify({ anna: { name: 'Anna', level: 3, answered: 10, correct: 7 } }));
+}
+function checkConvertedData() {
+  const files = fs.readdirSync(dataDir);
+  const words = JSON.parse(fs.readFileSync(path.join(dataDir, 'words.json'), 'utf8'));
+  if (!words.every(w => typeof w.id === 'string' && w.nl && w.en)) fail('words.json was not converted to words with ids');
+  if (new Set(words.map(w => w.id)).size !== words.length) fail('converted words.json has duplicate ids');
+  if (!files.some(f => /^words\.before-.*\.json$/.test(f))) fail('no backup of the old words.json');
+  if (!files.some(f => /^players\.before-.*\.json$/.test(f))) fail('no backup of the old players.json');
+  const players = JSON.parse(fs.readFileSync(path.join(dataDir, 'players.json'), 'utf8'));
+  if (!players.anna || !players.anna.levels || 'level' in players.anna) fail('players.json was not converted to levels per language');
+  log('old-format data files converted, with backups');
+}
+
 function startServer() {
   return new Promise((resolve, reject) => {
     server = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], {
@@ -81,6 +99,8 @@ function bot(code, name) {
   s.on('fx', o => checkMsg('fx to ' + name, o.m));
   s.on('q', q => {
     if (!q.from || !q.to || !q.learning) fail('question without from/to/learning languages');
+    // Everyone learns Dutch; answers are in their own language, or English for Bram, who speaks Dutch.
+    if (q.learning !== 'nl' || ![q.from, q.to].includes('nl') || q.from === q.to || ![q.from, q.to].includes('en')) fail(name + ' got a question from ' + q.from + ' to ' + q.to + ' while learning ' + q.learning);
     // Anna asked for double time: her full-length questions must be 2× a level's time (20, 18, 15, 12 or 10 s).
     if (q.ctx !== 'speed') {
       const base = [20, 18, 15, 12, 10].map(x => x * 1000);
@@ -98,10 +118,14 @@ function bot(code, name) {
 
 (async () => {
   setTimeout(() => { fail('game did not finish within ' + LIMIT_MS / 60000 + ' minutes'); finish(1); }, LIMIT_MS).unref();
+  writeOldData();
   await startServer();
   log('server up on port ' + PORT + ' (speed ×' + SPEED + ')');
 
   const host = connect();
+  let firstState = null;
+  host.on('state', s => { firstState = s; });
+  const st0 = () => firstState;
   const { code } = await emit(host, 'host:create', null);
   log('room ' + code);
 
@@ -109,6 +133,9 @@ function bot(code, name) {
   const bots = names.map(n => bot(code, n));
   for (const b of bots) await b.join();
   log(PLAYERS + ' players joined');
+  await pause(200);
+  const anna = st0().players.find(p => p.name === 'Anna');
+  if (!anna || anna.level !== 3) fail('Anna\'s saved level 3 (old format) was not kept: ' + (anna && anna.level));
 
   // Joining with a name that's already connected must be refused.
   const dupe = connect();
@@ -128,6 +155,7 @@ function bot(code, name) {
   host.on('state', async s => {
     st = s;
     checkMsg('state', s.msg);
+    if (s.phase === 'listen' && s.reveal && !(s.reveal.word && s.reveal.meanings && s.reveal.meanings.en)) fail('listening game reveal is missing the word or its meanings');
     if (!seen.has(s.phase)) { seen.add(s.phase); log('phase: ' + s.phase); }
 
     // A latecomer joins once the game has started.
@@ -187,6 +215,7 @@ function bot(code, name) {
         log(`${b.name.padEnd(6)} ★${p ? p.stars : '?'} ●${p ? p.coins : '?'}  level ${p ? p.level : '?'}  answered ${b.answered}/${b.questions} (${b.right} right)`);
         if (b !== late && b.questions === 0) fail(b.name + ' never got a question');
       }
+      checkConvertedData();
       // Back to the lobby must work and keep the players.
       host.emit('host:lobby');
       await pause(300);

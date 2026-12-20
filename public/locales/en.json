@@ -3,6 +3,8 @@
   "lang.en": "English",
   "dir.arrow": "{from} → {to}",
   "dir.mixed": "Mixed",
+  "dir.meaningAny": "Learning language → own language",
+  "dir.sayAny": "Own language → learning language",
   "ordinal": { "one": "{n}st", "two": "{n}nd", "few": "{n}rd", "other": "{n}th" },
 
   "level.1": "Beginner",

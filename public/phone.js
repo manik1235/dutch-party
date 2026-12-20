@@ -52,6 +52,7 @@ fetch('/config.json').then(r => r.json()).then(c => { if (Array.isArray(c.learni
 function setLearning(code) {
   learning = code;
   store.set('dp-learn', code);
+  applyStatic();
   ['jlearn', 'o-learn'].forEach(id => { $(id).value = code; });
   if (me) sock.emit('p:update', prefs());
 }
@@ -72,8 +73,8 @@ $('jlang').onchange = () => setLang($('jlang').value);
 $('o-lang').onchange = () => setLang($('o-lang').value);
 // Text in the page itself that has a placeholder like {lang}.
 function applyStatic() {
-  $('o-say-l').textContent = t('ph.say', { lang: lang('nl') });
-  $('o-say-h').textContent = t('ph.sayHint', { lang: lang('nl') });
+  $('o-say-l').textContent = t('ph.say', { lang: lang(learning) });
+  $('o-say-h').textContent = t('ph.sayHint', { lang: lang(learning) });
 }
 
 // ----- joining -----
@@ -226,7 +227,8 @@ function screen(p) {
         ? `<h3 class="ask">${e('mini.label')}</h3><h2>${e('mini.listen.title')}</h2><p>${e('ph.listenIntro')}</p>`
         : `<h3 class="ask">${e('mini.label')}</h3><h2>${e('mini.speed.title')}</h2><p>${e('ph.speedIntro')}</p>`;
     case 'listen':
-      return s.reveal ? `<h2>${e('ph.wordQuote', { word: s.reveal.nl })}</h2><p>${e('ph.means', { meaning: s.reveal.answer })}</p>` : `<h2>${e('ph.listenTv')}</h2>`;
+      // The meaning in this player's own language when the word has it.
+      return s.reveal ? `<h2>${e('ph.wordQuote', { word: s.reveal.word })}</h2><p>${e('ph.means', { meaning: (s.reveal.meanings && s.reveal.meanings[p.speaks]) || s.reveal.answer })}</p>` : `<h2>${e('ph.listenTv')}</h2>`;
     case 'speed':
       return `<h2>${e('ph.left', { n: s.mini.left })}</h2><p>${e('ph.score', { n: s.mini.scores[p.id] || 0 })}</p>`;
     case 'miniend': {
@@ -289,7 +291,7 @@ function showQ(q) {
     <div class="timer"><i style="--from:${(q.ms / q.total).toFixed(3)};animation-duration:${q.ms}ms"></i></div>
     <div class="opts${two ? ' two' : ''}">${q.options.map((o, i) => `<button class="opt" data-opt="${i}">${esc(o)}</button>`).join('')}</div>
     <p class="feedback" id="fb" aria-live="assertive"></p>`;
-  if (opts.say && q.nl) Voice.say(q.nl);
+  if (opts.say && q.word) Voice.say(q.word);
   announce(ask + (showText ? ' ' + q.prompt : ''));
   render();
 }
@@ -306,7 +308,7 @@ sock.on('res', r => {
   if (fb) { fb.textContent = r.correct ? t('fb.right') : r.timeout ? t('fb.timeUp') : t('fb.wrong', { answer: r.answer }); fb.className = 'feedback ' + (r.correct ? 'ok' : 'bad'); }
   feel(r.correct ? 'correct' : 'wrong');
   announce((r.correct ? t('ph.sr.right') : t('ph.sr.wrong')) + '. ' + (fb ? fb.textContent : ''));
-  if (opts.say && r.nl && curQ.dir === 'en') Voice.say(r.nl);
+  if (opts.say && r.word && r.from !== r.learning) Voice.say(r.word); // say the answer once it's been given
   const hold = curQ.ctx === 'speed' ? (r.correct ? 500 : 1300) : 1600;
   feedbackUntil = Date.now() + hold;
   const id = curQ.id;

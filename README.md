@@ -118,13 +118,30 @@ A value can be a plain string, or a set of plural forms chosen by the number `{n
 
 ## Changing the words
 
-The word list is `data/words.json`, created on first start. Edit it and the next game uses it, with no restart needed. Each word looks like:
+The word list is `data/words.json`, created on first start. Edit it and the next game uses it, with no restart needed. Each line is one word:
 
 ```json
-{"nl": "gezellig", "en": "cosy", "lvl": 5}
+{"id": "cosy", "lvl": 5, "nl": "gezellig", "en": "cosy"}
 ```
 
-`lvl` is 1 to 5. Keep each English meaning unique, or two right-looking answers can appear in one question. The game needs at least 20 valid words, and falls back to the built-in list if the file is broken.
+- **`id`:** a permanent name for the word. It lets the game track progress per word, so don't change it once it's in use. New words can leave it out, and the game gives them one.
+- **`lvl`:** a level from 1 to 5.
+- **Language forms:** the word in each language, keyed by language code. A word can have more than two (for example `"de": "gemütlich"`).
+- **Optional extras:** `"core": true` for foundational words, `"tags": ["food"]` and `"note": "de hond"`.
+
+Keep each meaning unique within a language, or two right-looking answers can appear in one question. The game needs at least 20 valid words, and falls back to the built-in list if the file is broken.
+
+Word lists in the old format (`{"nl": …, "en": …, "lvl": …}` with no `id`) are converted automatically when the game starts. The original is kept as `words.before-<date>.json`. The same happens to `players.json`, whose single level became a level per learning language.
+
+## Languages: learning, own and common
+
+Every question uses three language roles:
+
+- **Learning:** what the player is practising. Each phone sets this with **I'm learning**.
+- **Own:** the language the player reads comfortably, set on their phone with **I speak**. Answer choices and meanings appear in it, as long as the word list has it. Otherwise they use the common language.
+- **Common:** the TV's screen language. It's used for anything shared on the TV.
+
+The **Questions** setting in the lobby picks the direction: learning → own language, own → learning, or mixed. Levels are saved per learning language. Only Dutch can be learned for now, but the word list and the game already allow more.
 
 ## Playing with family who aren't at home
 

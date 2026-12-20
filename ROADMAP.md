@@ -7,6 +7,7 @@ Ideas, grouped by theme, followed by the order to build them in. Tick items off 
 - [x] First playable version: board, questions per level, adaptive levels, two minigames, stars, phone and TV sounds.
 - [x] Pause and resume from the TV.
 - [x] The TV can remove a player whose phone disconnected, even mid-game (tap × twice), and the Join screen pauses the game while it's open.
+- [x] Step 5: words are concepts with permanent ids, levels are saved per learning language, questions use the three language roles (learning, own, common), the TV's language is the room's common language, and minigames declare their language roles. Old data files convert automatically, with backups.
 - [x] Step 4: background music on the TV (lobby, board and minigame tracks made with Web Audio), silent during listening, dips under speech, stops on pause, Music slider.
 - [x] Step 3: accessibility. Phone settings (more time, show words in listening games, large text, high contrast, less movement), screen-reader announcements, ✓/✗ and patterned board spaces, TV volume sliders and Mute.
 - [x] Step 2: interface text in locale files (English and a Dutch draft), the server sends message keys, the TV and each phone pick their own language, `npm test` checks the translations.
@@ -43,14 +44,16 @@ Ideas, grouped by theme, followed by the order to build them in. Tick items off 
 - [x] **Volume controls on the TV:** separate settings for music, effects and voice, with a mute option. The music quietly dips while the TV speaks a word.
 - **Music source:** generate it in the browser with Web Audio, like the sound effects (no files, no licensing). Alternatively use royalty-free tracks with a clear licence, stored in `public/audio/`.
 
+- [ ] **Rework the music.** The first version isn't to everyone's taste. Try other styles (or recorded, licensed tracks), and possibly a choice of tracks or "music off" by default.
+
 ### 4. Languages
 
 - [x] **Locale files for the interface.** Move every string players see into `public/locales/<lang>.json` (start with `en` and `nl`).
   - The server sends message keys with parameters, like `{ key: 'rolled', name, n }`, instead of finished English sentences, so each screen can show them in its own language.
 - [x] **Each phone picks its own interface language.** Two players with different native languages can play in the same room, each reading their phone in their own language. The TV has its own language setting.
 - [x] **Each phone says which language the player speaks and which they're learning** ("I speak" / "I'm learning", only Dutch to learn for now). The server stores both on the player as `speaks` and `learning`, ready for step 5.
-- [ ] **Answers in each player's own language.** A Dutch prompt is answered in English on one phone and in German on another.
-- [ ] **Learning languages other than Dutch.** Turn the word list into word packs per language pair:
+- [x] **Answers in each player's own language.** A Dutch prompt is answered in English on one phone and in German on another.
+- [ ] **Learning languages other than Dutch.** Turn the word list into word packs per language pair: *(The data and the game support it now; to switch on a language, add its words, a TV voice for it, and add it to `LEARNABLE` in `server.js`.)*
   - Each word has an id, a level, the word in the learning language and its translations.
   - The room picks the language being learned, and the TV voice follows it.
 - [ ] **Locale-aware sorting, capitalisation and quotation marks.** For example, Dutch „…” versus English “…”.

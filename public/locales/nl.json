@@ -3,6 +3,8 @@
   "lang.en": "Engels",
   "dir.arrow": "{from} → {to}",
   "dir.mixed": "Gemengd",
+  "dir.meaningAny": "Leertaal → eigen taal",
+  "dir.sayAny": "Eigen taal → leertaal",
   "ordinal": { "other": "{n}e" },
 
   "level.1": "Beginner",

@@ -20,21 +20,13 @@ fs.mkdirSync(DATA, { recursive: true });
 if (!fs.existsSync(WORDS_FILE)) fs.copyFileSync(DEFAULT_WORDS, WORDS_FILE);
 
 // ---------- words and saved players ----------
+// See lib/data.js for the file formats. Old-format files are converted (with a backup) when read.
 
-function loadWords() {
-  try {
-    const list = JSON.parse(fs.readFileSync(WORDS_FILE, 'utf8'))
-      .filter(w => w && typeof w.nl === 'string' && typeof w.en === 'string' && w.lvl >= 1 && w.lvl <= 5);
-    if (list.length >= 20) return list.map((w, i) => ({ nl: w.nl.trim(), en: w.en.trim(), lvl: Math.round(w.lvl), id: i }));
-    console.warn('words.json has fewer than 20 valid words, using the default list');
-  } catch (e) {
-    console.warn('Could not read words.json (' + e.message + '), using the default list');
-  }
-  return JSON.parse(fs.readFileSync(DEFAULT_WORDS, 'utf8')).map((w, i) => ({ ...w, id: i }));
-}
+const { loadWords: readWords, loadProfiles, languageCounts } = require('./lib/data');
+const loadWords = () => readWords(WORDS_FILE, DEFAULT_WORDS);
+loadWords(); // convert the word list now, so the conversion message shows at start-up
 
-let profiles = {};
-try { profiles = JSON.parse(fs.readFileSync(PROFILES_FILE, 'utf8')); } catch (e) { /* first run */ }
+const profiles = loadProfiles(PROFILES_FILE);
 let saveTimer = null;
 function saveProfiles() {
   clearTimeout(saveTimer);
@@ -45,8 +37,11 @@ function saveProfiles() {
 const nameKey = n => String(n).trim().toLowerCase();
 function profile(name) {
   const k = nameKey(name);
-  return profiles[k] || (profiles[k] = { name: String(name).trim(), level: 1, answered: 0, correct: 0 });
+  return profiles[k] || (profiles[k] = { name: String(name).trim(), levels: {}, answered: 0, correct: 0 });
 }
+// A player's level is kept per learning language.
+const savedLevel = (name, lang) => profile(name).levels[lang] || 1;
+function saveLevel(p) { profile(p.name).levels[p.learning] = p.level; saveProfiles(); }
 
 // ---------- game rules ----------
 
@@ -62,15 +57,39 @@ const LEVELS = {
 const UP_AFTER = 3;   // correct answers in a row to go up a level
 const DOWN_AFTER = 2; // wrong answers in a row to go down a level
 const STAR_COST = 10;
-// Languages a player can say they speak (the interface locales) and can learn (word lists that exist).
+// Three language roles (see ROADMAP.md, "Language design"):
+//  - learning: what a player is practising (p.learning),
+//  - own: what a player reads comfortably (p.speaks), used for their phone and their answer options,
+//  - common: what the room shares on the TV (r.common, the TV's screen language).
+// SPEAKS: languages with interface text. LEARNABLE: languages the game teaches. The word list can hold
+// more languages, but a language is only switched on for learning once the TV can speak it.
 const SPEAKS = Object.keys(JSON.parse(fs.readFileSync(path.join(__dirname, 'public', 'locales', 'index.json'), 'utf8')));
 const LEARNABLE = ['nl'];
+const DIRS = ['meaning', 'say', 'mixed']; // learning → own language, own → learning, or both
 // Settings each player can change at any time from their phone.
 const MORE_TIME = [0, 50, 100]; // extra answer time in percent, an accessibility setting separate from level
 function setPrefs(p, o) {
   if (SPEAKS.includes(o.speaks)) p.speaks = o.speaks;
-  if (LEARNABLE.includes(o.learning)) p.learning = o.learning;
+  if (LEARNABLE.includes(o.learning) && o.learning !== p.learning) {
+    p.learning = o.learning;
+    p.level = savedLevel(p.name, p.learning); // each learning language has its own level
+  }
   if (MORE_TIME.includes(o.more)) p.more = o.more;
+}
+
+// Minigames say which language goes where, so the game can work with any mix of players.
+//   prompt: 'learning' (the TV speaks the learning language) or 'setting' (follows the Questions setting)
+//   answers: 'own' (each player's own language) or 'setting'
+const MINIGAMES = {
+  listen: { prompt: 'learning', answers: 'own', shared: true },
+  speed: { prompt: 'setting', answers: 'setting', shared: false },
+};
+
+// The learning language most players in the room share, for shared prompts like the listening game.
+function roomLearning(r) {
+  const n = {};
+  r.players.forEach(p => { n[p.learning] = (n[p.learning] || 0) + 1; });
+  return Object.keys(n).sort((a, b) => n[b] - n[a])[0] || LEARNABLE[0];
 }
 const BOARD = ['start', 'blue', 'q', 'blue', 'red', 'q', 'blue', 'blue', 'q', 'blue', 'red', 'q',
   'blue', 'q', 'blue', 'red', 'blue', 'q', 'blue', 'blue', 'q', 'red', 'blue', 'q'];
@@ -121,7 +140,7 @@ function newCode() {
 
 function createRoom() {
   const r = {
-    code: newCode(), hostKey: id(8), phase: 'lobby', settings: { rounds: 5, dir: 'mixed' },
+    code: newCode(), hostKey: id(8), phase: 'lobby', settings: { rounds: 5, dir: 'mixed' }, common: 'en',
     players: [], round: 0, turn: null, dice: null, starAt: null, msg: null, q: null, reveal: null,
     mini: null, ranking: null, gen: 0, waits: {}, words: [], last: Date.now(),
     paused: false, pausedAt: 0, pausedTotal: 0,
@@ -134,7 +153,7 @@ function publicState(r) {
   return {
     code: r.code, phase: r.phase, settings: r.settings, board: BOARD, rounds: r.settings.rounds, round: r.round,
     turn: r.turn, dice: r.dice, starAt: r.starAt, starCost: STAR_COST, msg: r.msg, q: r.q, reveal: r.reveal,
-    mini: r.mini, ranking: r.ranking, paused: r.paused,
+    mini: r.mini, ranking: r.ranking, paused: r.paused, common: r.common, learning: roomLearning(r),
     players: r.players.map(p => ({
       id: p.id, name: p.name, animal: p.animal, level: p.level, coins: p.coins, stars: p.stars,
       pos: p.pos, on: !!p.sock, answered: !!p.answered, speaks: p.speaks, learning: p.learning, more: p.more || 0,
@@ -163,26 +182,41 @@ function cancelAll(r) { for (const k of Object.keys(r.waits)) r.waits[k](null); 
 
 // ---------- questions and levels ----------
 
-function makeQuestion(r, p, { word, dir, ctx } = {}) {
+// The language a player's answers are in: their own, else the room's common language, else any other
+// language enough of these words have (never the language being learned).
+function ownLanguage(r, p, learn, pool, need) {
+  const counts = languageCounts(pool.filter(w => w[learn]));
+  const order = [p.speaks, r.common, 'en', ...Object.keys(counts)];
+  return order.find(c => c && c !== learn && (counts[c] || 0) >= need) || null;
+}
+
+// Builds a question for one player at their level. dir: 'meaning' (prompt in the learning language,
+// answers in the player's own) or 'say' (the other way round). word/learn can be fixed for shared prompts.
+function makeQuestion(r, p, { word, dir, ctx, learn } = {}) {
   const L = LEVELS[p.level];
-  dir = dir || (r.settings.dir === 'mixed' ? pick(['nl', 'en']) : r.settings.dir);
-  let pool = r.words.filter(w => L.pools.includes(w.lvl));
-  if (pool.length < L.opts) pool = r.words;
-  let w = word;
+  learn = learn || p.learning;
+  const setting = DIRS.includes(r.settings.dir) ? r.settings.dir : 'mixed';
+  dir = dir || (setting === 'mixed' ? pick(['meaning', 'say']) : setting);
+  let pool = r.words.filter(w => L.pools.includes(w.lvl) && w[learn]);
+  if (pool.length < L.opts) pool = r.words.filter(w => w[learn]);
+  const own = ownLanguage(r, p, learn, pool, L.opts) || ownLanguage(r, p, learn, r.words, L.opts);
+  pool = pool.filter(w => w[own]);
+  let w = word && word[own] ? word : null;
   if (!w) {
     const fresh = pool.filter(x => !p.seen.has(x.id));
     w = pick(fresh.length ? fresh : pool);
   }
   p.seen.add(w.id);
-  const key = dir === 'nl' ? 'en' : 'nl';
-  const answer = w[key];
-  const near = r.words.filter(x => Math.abs(x.lvl - w.lvl) <= 1);
-  const wrong = [...new Set(shuffle(pool).concat(shuffle(near)).map(x => x[key]))]
+  const from = dir === 'meaning' ? learn : own;
+  const to = dir === 'meaning' ? own : learn;
+  const answer = w[to];
+  const near = r.words.filter(x => Math.abs(x.lvl - w.lvl) <= 1 && x[to]);
+  const wrong = [...new Set(shuffle(pool).concat(shuffle(near)).map(x => x[to]))]
     .filter(v => v.toLowerCase() !== answer.toLowerCase()).slice(0, L.opts - 1);
   return {
-    // from/to: the language of the prompt and of the answers (codes like 'nl', 'en'), so screens can say
-    // "What does this mean in English?" in their own language.
-    nl: w.nl, prompt: dir === 'nl' ? w.nl : w.en, answer, dir, ctx, from: dir, to: key, learning: 'nl',
+    // from/to: the language of the prompt and of the answers; learning: the language being practised.
+    // word: the word in the learning language (what gets spoken).
+    wid: w.id, word: w[learn], prompt: w[from], answer, from, to, learning: learn, ctx,
     options: shuffle([answer, ...wrong]), time: Math.round(L.time * (1 + (p.more || 0) / 100)), text: L.text,
   };
 }
@@ -191,7 +225,8 @@ function sendQuestion(r, p) {
   const q = p.q;
   if (!q || !p.sock) return;
   io.to(p.sock).emit('q', {
-    id: q.id, prompt: q.prompt, options: q.options, dir: q.dir, from: q.from, to: q.to, learning: q.learning, ctx: q.ctx, nl: q.dir === 'nl' ? q.nl : '',
+    id: q.id, prompt: q.prompt, options: q.options, from: q.from, to: q.to, learning: q.learning, ctx: q.ctx,
+    word: q.from === q.learning ? q.word : '', // only when it doesn't give the answer away
     text: q.ctx !== 'listen' || q.text, total: q.time * 1000, ms: Math.max(300, q.time * 1000 - (clock(r) - q.sent)),
   });
 }
@@ -207,8 +242,7 @@ function grade(r, p, correct) {
     p.down = (p.down || 0) + 1; p.up = 0;
     if (p.down >= DOWN_AFTER && p.level > 1) { p.level--; p.down = 0; fx(p, 'soft', 'fx.levelDown', { n: p.level }); }
   }
-  prof.level = p.level;
-  saveProfiles();
+  saveLevel(p);
 }
 
 // Ask one player a question and wait for the answer.
@@ -221,7 +255,7 @@ async function ask(r, p, q) {
   const correct = !!(v && v.correct);
   // A question cut short by the end of a minigame, or asked while the phone was away, doesn't count against the level.
   if (v || (!q.capped && p.sock)) grade(r, p, correct);
-  if (p.sock) io.to(p.sock).emit('res', { id: q.id, correct, answer: q.answer, nl: q.nl, timeout: !v });
+  if (p.sock) io.to(p.sock).emit('res', { id: q.id, correct, answer: q.answer, word: q.word, from: q.from, learning: q.learning, timeout: !v });
   return { correct, ms: v ? v.ms : Infinity };
 }
 
@@ -303,16 +337,16 @@ async function turn(r, p, alive0) {
     const q = makeQuestion(r, p, { ctx: 'turn' });
     Object.assign(r, {
       phase: 'question', reveal: null, msg: M('msg.question', { name: p.name }),
-      q: { pid: p.id, prompt: q.prompt, dir: q.dir, from: q.from, to: q.to, learning: q.learning, time: q.time, n: q.options.length, at: Date.now() },
+      q: { pid: p.id, prompt: q.prompt, from: q.from, to: q.to, learning: q.learning, time: q.time, n: q.options.length, at: Date.now() },
     });
     push(r);
-    if (q.dir === 'nl') tv(r, { say: q.nl });
+    if (q.from === q.learning) tv(r, { say: q.word, lang: q.learning });
     const res = await ask(r, p, q);
     if (!alive()) return;
     if (res.correct) { p.coins += 5; fx(p, 'coin', 'fx.coins', { n: 5 }); }
-    r.reveal = { answer: q.answer, correct: res.correct, nl: q.nl, prompt: q.prompt };
+    r.reveal = { answer: q.answer, correct: res.correct, word: q.word, prompt: q.prompt };
     r.msg = res.correct ? M('msg.correct', { name: p.name, n: 5 }) : M('msg.answerWas', { answer: q.answer });
-    tv(r, { s: res.correct ? 'yay' : 'aww', say: q.nl, delay: 700 });
+    tv(r, { s: res.correct ? 'yay' : 'aww', say: q.word, lang: q.learning, delay: 700 });
     push(r);
     await sleep(r, 3200);
   } else {
@@ -358,19 +392,21 @@ async function minigame(r, alive, type) {
   if (!alive()) return;
 
   if (type === 'listen') {
-    // Everyone hears the same word from the TV; the number of choices and time depend on each player's level.
+    // Everyone hears the same word from the TV, in the room's learning language (MINIGAMES.listen), and
+    // picks its meaning in their own language. Choices and time depend on each player's level.
     const base = Math.min(...r.players.map(p => p.level));
+    const learn = roomLearning(r);
     for (let i = 0; i < 4; i++) {
       if (!alive()) return;
-      const pool = r.words.filter(w => w.lvl <= Math.min(5, base + 1));
+      const pool = r.words.filter(w => w.lvl <= Math.min(5, base + 1) && w[learn]);
       const w = pick(pool);
       Object.assign(r, { phase: 'listen', reveal: null, msg: M('msg.word', { i: i + 1, n: 4 }) });
       r.mini.i = i + 1;
       r.players.forEach(p => { p.answered = false; });
       push(r);
-      tv(r, { say: w.nl, repeat: true });
+      tv(r, { say: w[learn], lang: learn, repeat: true });
       await sleep(r, 900);
-      const results = await Promise.all(r.players.map(async p => [p, await ask(r, p, makeQuestion(r, p, { word: w, dir: 'nl', ctx: 'listen' }))]));
+      const results = await Promise.all(r.players.map(async p => [p, await ask(r, p, makeQuestion(r, p, { word: w, learn, dir: 'meaning', ctx: 'listen' }))]));
       if (!alive()) return;
       let best = null;
       for (const [p, res] of results) {
@@ -379,9 +415,12 @@ async function minigame(r, alive, type) {
         if (!best || res.ms < best[1].ms) best = [p, res];
       }
       if (best) { r.mini.scores[best[0].id]++; fx(best[0], 'bonus', 'fx.fastest'); }
-      r.reveal = { answer: w.en, nl: w.nl, fastest: best ? best[0].name : null };
-      r.msg = M('msg.means', { word: w.nl, meaning: w.en });
-      tv(r, { s: 'reveal', say: w.nl, delay: 500 });
+      // The meaning in every language the word has, so each screen can show its own.
+      const meanings = Object.fromEntries(Object.entries(w).filter(([k, v]) => k !== learn && /^[a-z]{2,3}$/.test(k) && typeof v === 'string'));
+      const common = meanings[r.common] || meanings.en || Object.values(meanings)[0];
+      r.reveal = { word: w[learn], learning: learn, answer: common, meanings, fastest: best ? best[0].name : null };
+      r.msg = M('msg.means', { word: w[learn], meaning: common });
+      tv(r, { s: 'reveal', say: w[learn], lang: learn, delay: 500 });
       push(r);
       await sleep(r, 3400);
     }
@@ -482,9 +521,13 @@ io.on('connection', s => {
 
   s.on('host:settings', o => {
     const r = hostRoom();
-    if (!r || r.phase !== 'lobby' || !o) return;
+    if (!r || !o) return;
+    // The TV's screen language is the room's common language; it can change at any time.
+    if (SPEAKS.includes(o.common) && o.common !== r.common) { r.common = o.common; push(r); }
+    if (r.phase !== 'lobby') return;
     if ([3, 5, 8, 10, 15].includes(+o.rounds)) r.settings.rounds = +o.rounds;
-    if (['nl', 'en', 'mixed'].includes(o.dir)) r.settings.dir = o.dir;
+    const dir = { nl: 'meaning', en: 'say' }[o.dir] || o.dir; // older TV pages sent 'nl' / 'en'
+    if (DIRS.includes(dir)) r.settings.dir = dir;
     push(r);
   });
 
@@ -550,10 +593,11 @@ io.on('connection', s => {
       if (r.players.length >= 8) return cb({ err: M('err.full') });
       const taken = r.players.map(x => x.animal);
       const animal = ANIMALS.includes(o.animal) && !taken.includes(o.animal) ? o.animal : ANIMALS.find(a => !taken.includes(a));
-      const prof = profile(name);
+      profile(name); // creates the saved player on first join
       // Players can also join a game that has started: they get the starting coins and play from the next turn.
       const late = r.phase !== 'lobby';
-      p = { id: id(6), name, animal, level: prof.level, coins: late ? 5 : 0, stars: 0, pos: 0, seen: new Set(), sock: null, q: null, late, speaks: 'en', learning: 'nl' };
+      const learning = LEARNABLE.includes(o.learning) ? o.learning : LEARNABLE[0];
+      p = { id: id(6), name, animal, level: savedLevel(name, learning), coins: late ? 5 : 0, stars: 0, pos: 0, seen: new Set(), sock: null, q: null, late, speaks: 'en', learning };
       r.players.push(p);
       saveProfiles();
     }
@@ -574,7 +618,7 @@ io.on('connection', s => {
     setPrefs(p, o); // languages and accessibility settings can change at any time
     if (r.phase !== 'lobby') return push(r);
     if (ANIMALS.includes(o.animal) && !r.players.some(x => x !== p && x.animal === o.animal)) p.animal = o.animal;
-    if (+o.level >= 1 && +o.level <= 5) { p.level = +o.level; profile(p.name).level = p.level; saveProfiles(); }
+    if (+o.level >= 1 && +o.level <= 5) { p.level = +o.level; saveLevel(p); }
     push(r);
   });
 

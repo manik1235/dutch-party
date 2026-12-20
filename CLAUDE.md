@@ -22,8 +22,10 @@ A Mario Party-style language-learning game for a family. The board runs on a TV 
 - **`public/common.js`:** shared characters (SVG faces), level names, sound effects (Web Audio, no files) and the `Voice` helper.
 - **Messages:** the server sends `state` (the whole public state, to everyone in a room), `q`/`res` (a question and its result, to one phone), `fx` (a sound, vibration and toast, to one phone) and `tv` (a sound or word to speak, to the TV).
 - **Saved data in `data/`** (not in git):
-  - `players.json`: each player's level, saved by name.
-  - `words.json`: the editable word list, copied from `words.default.json` on first start.
+  - `players.json`: players saved by name, with a level per learning language: `{ "levels": { "nl": 3 } }`.
+  - `words.json`: the editable word list, copied from `words.default.json` on first start. Each word is a concept with a permanent `id`, a level and its form per language code: `{ "id": "dog", "lvl": 1, "nl": "hond", "en": "dog" }`.
+  - `lib/data.js` reads both files and converts old formats, keeping a `.before-<date>` backup. Never break an existing file format without a conversion like this.
+- **Language roles:** `p.learning`, `p.speaks` (own) and `r.common` (the TV's language). `makeQuestion` builds questions from these, never from fixed `nl`/`en`. Shared prompts (like the listening game) use `roomLearning(r)`, and `MINIGAMES` declares which language goes where for each minigame.
 
 ## Rules of thumb
 
