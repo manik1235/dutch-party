@@ -65,9 +65,12 @@ const STAR_COST = 10;
 // Languages a player can say they speak (the interface locales) and can learn (word lists that exist).
 const SPEAKS = Object.keys(JSON.parse(fs.readFileSync(path.join(__dirname, 'public', 'locales', 'index.json'), 'utf8')));
 const LEARNABLE = ['nl'];
-function setLangs(p, o) {
+// Settings each player can change at any time from their phone.
+const MORE_TIME = [0, 50, 100]; // extra answer time in percent, an accessibility setting separate from level
+function setPrefs(p, o) {
   if (SPEAKS.includes(o.speaks)) p.speaks = o.speaks;
   if (LEARNABLE.includes(o.learning)) p.learning = o.learning;
+  if (MORE_TIME.includes(o.more)) p.more = o.more;
 }
 const BOARD = ['start', 'blue', 'q', 'blue', 'red', 'q', 'blue', 'blue', 'q', 'blue', 'red', 'q',
   'blue', 'q', 'blue', 'red', 'blue', 'q', 'blue', 'blue', 'q', 'red', 'blue', 'q'];
@@ -134,7 +137,7 @@ function publicState(r) {
     mini: r.mini, ranking: r.ranking, paused: r.paused,
     players: r.players.map(p => ({
       id: p.id, name: p.name, animal: p.animal, level: p.level, coins: p.coins, stars: p.stars,
-      pos: p.pos, on: !!p.sock, answered: !!p.answered, speaks: p.speaks, learning: p.learning,
+      pos: p.pos, on: !!p.sock, answered: !!p.answered, speaks: p.speaks, learning: p.learning, more: p.more || 0,
     })),
   };
 }
@@ -180,7 +183,7 @@ function makeQuestion(r, p, { word, dir, ctx } = {}) {
     // from/to: the language of the prompt and of the answers (codes like 'nl', 'en'), so screens can say
     // "What does this mean in English?" in their own language.
     nl: w.nl, prompt: dir === 'nl' ? w.nl : w.en, answer, dir, ctx, from: dir, to: key, learning: 'nl',
-    options: shuffle([answer, ...wrong]), time: L.time, text: L.text,
+    options: shuffle([answer, ...wrong]), time: Math.round(L.time * (1 + (p.more || 0) / 100)), text: L.text,
   };
 }
 
@@ -555,7 +558,7 @@ io.on('connection', s => {
       saveProfiles();
     }
     if (p.sock && p.sock !== s.id) { const old = io.sockets.sockets.get(p.sock); if (old) old.leave(r.code); }
-    setLangs(p, o);
+    setPrefs(p, o);
     p.sock = s.id;
     s.join(r.code);
     s.data = { code: r.code, pid: p.id };
@@ -568,7 +571,7 @@ io.on('connection', s => {
   s.on('p:update', o => {
     const [r, p] = me();
     if (!r || !o) return;
-    setLangs(p, o); // languages can change at any time
+    setPrefs(p, o); // languages and accessibility settings can change at any time
     if (r.phase !== 'lobby') return push(r);
     if (ANIMALS.includes(o.animal) && !r.players.some(x => x !== p && x.animal === o.animal)) p.animal = o.animal;
     if (+o.level >= 1 && +o.level <= 5) { p.level = +o.level; profile(p.name).level = p.level; saveProfiles(); }

@@ -33,7 +33,8 @@ A Mario Party-style language-learning game for a family. The board runs on a TV 
   - Every spoken word also appears as text somewhere.
   - Tap targets are at least 44px.
   - Honour `prefers-reduced-motion`.
-  - Anything with a timer needs to respect a future "more time" setting.
+  - Anything with a timer respects the player's "more time" setting (`p.more`, 0/50/100%). Question times already come from `makeQuestion`; any new timer must scale the same way.
+  - Phone screens announce changes through `announce()` (a screen-reader live region), not by making the whole screen live.
 - **Text players see lives in `public/locales/<lang>.json`, never in code:**
   - **In the browser:** use `I18N.t('key', { name, n })`, or `data-i18n="key"` (and `data-i18n-aria`, `-alt`, `-title`, `-placeholder`) in HTML.
   - **On the server:** never build sentences. Send `M('msg.key', params)` for `r.msg`, `fx(p, sound, 'fx.key', params)` for toasts, and `{ err: M('err.key') }` for errors, and each screen renders them in its own language.

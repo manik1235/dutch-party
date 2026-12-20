@@ -79,9 +79,17 @@ function bot(code, name) {
   });
   s.on('res', r => { me.answered++; if (r.correct) me.right++; });
   s.on('fx', o => checkMsg('fx to ' + name, o.m));
-  s.on('q', q => { if (!q.from || !q.to || !q.learning) fail('question without from/to/learning languages'); });
+  s.on('q', q => {
+    if (!q.from || !q.to || !q.learning) fail('question without from/to/learning languages');
+    // Anna asked for double time: her full-length questions must be 2× a level's time (20, 18, 15, 12 or 10 s).
+    if (q.ctx !== 'speed') {
+      const base = [20, 18, 15, 12, 10].map(x => x * 1000);
+      const want = name === 'Anna' ? base.map(x => x * 2) : base;
+      if (!want.includes(q.total)) fail(name + ' got ' + q.total / 1000 + ' s for a question, expected one of ' + want.map(x => x / 1000).join('/'));
+    }
+  });
   me.join = async () => {
-    const r = await emit(s, 'p:join', { code, name, speaks: name === 'Bram' ? 'nl' : 'en', learning: 'nl' });
+    const r = await emit(s, 'p:join', { code, name, speaks: name === 'Bram' ? 'nl' : 'en', learning: 'nl', more: name === 'Anna' ? 100 : 0 });
     if (!r || r.err) throw new Error(name + ' could not join: ' + (r && r.err));
     me.pid = r.pid;
   };

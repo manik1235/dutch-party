@@ -170,5 +170,24 @@
   "ph.wellPlayed": "Goed gespeeld!",
   "fb.right": "Goed zo!",
   "fb.timeUp": "De tijd is om!",
-  "fb.wrong": "Oeps! Het is „{answer}”"
+  "fb.wrong": "Oeps! Het is „{answer}”",
+
+  "ph.access": "Toegankelijkheid",
+  "ph.moreTime": "Meer tijd om te antwoorden",
+  "ph.moreTimeHint": "Geeft elke vraag extra tijd, los van je niveau.",
+  "ph.moreTime.0": "Normaal",
+  "ph.showWords": "Woorden tonen bij luisterspellen",
+  "ph.showWordsHint": "Laat het woord ook zien, naast het geluid.",
+  "ph.bigText": "Grote tekst",
+  "ph.contrast": "Hoog contrast",
+  "ph.still": "Minder beweging",
+  "ph.stillHint": "Zet animaties uit.",
+  "ph.sr.right": "Goed",
+  "ph.sr.wrong": "Fout",
+  "tv.sound": "Geluid",
+  "tv.effects": "Effecten",
+  "tv.voiceVol": "Stem",
+  "tv.mute": "Geluid uit",
+  "tv.unmute": "Geluid aan",
+  "tv.turnNow": "Aan de beurt"
 }

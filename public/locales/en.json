@@ -170,5 +170,24 @@
   "ph.wellPlayed": "Well played!",
   "fb.right": "Goed zo!",
   "fb.timeUp": "Time’s up!",
-  "fb.wrong": "Oops! It’s “{answer}”"
+  "fb.wrong": "Oops! It’s “{answer}”",
+
+  "ph.access": "Accessibility",
+  "ph.moreTime": "More time to answer",
+  "ph.moreTimeHint": "Adds time to every question, separate from your level.",
+  "ph.moreTime.0": "Normal",
+  "ph.showWords": "Show words in listening games",
+  "ph.showWordsHint": "Shows the word as well as playing it.",
+  "ph.bigText": "Large text",
+  "ph.contrast": "High contrast",
+  "ph.still": "Less movement",
+  "ph.stillHint": "Turns off animations.",
+  "ph.sr.right": "Right",
+  "ph.sr.wrong": "Wrong",
+  "tv.sound": "Sound",
+  "tv.effects": "Effects",
+  "tv.voiceVol": "Voice",
+  "tv.mute": "Mute",
+  "tv.unmute": "Sound on",
+  "tv.turnNow": "Now playing"
 }

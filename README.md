@@ -68,6 +68,23 @@ Everyone answers questions at their own level, so a mixed group can compete fair
 - **The TV** plays the shared sounds (dice, steps, minigames, results) and speaks every Dutch word.
   - Choose the TV voice in the lobby. Edge's "Natural" Dutch voices sound best.
 
+## Accessibility
+
+Each player sets these on their own phone (⚙ → Accessibility), and the phone remembers them:
+
+- **More time to answer:** +50% or +100% on every question, separate from your level.
+- **Show words in listening games:** the word appears on screen as well as being spoken.
+- **Large text**, **High contrast** and **Less movement**. Less movement is also switched on automatically when the phone's own "reduce motion" setting is on.
+
+The game also works without relying on colour or sound alone:
+
+- Board spaces have patterns and labels.
+- Right and wrong answers get ✓ and ✗ marks.
+- Every sound a phone makes also shows a message.
+- Screen readers (VoiceOver, TalkBack) announce your turn, each question and each result.
+
+On the TV, the lobby has volume sliders for **Effects** and **Voice**, and the game has a **Mute** button (or press M).
+
 ## Screen languages
 
 The game's own text (buttons, messages, instructions) comes from translation files in `public/locales/`. English and Dutch are included.

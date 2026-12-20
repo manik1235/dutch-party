@@ -18,6 +18,7 @@ let textReady = false;
 I18N.init(savedLang).then(lang => {
   textReady = true;
   $('uilang').innerHTML = I18N.options(lang);
+  applySound();
   fillVoices();
   if (st) render();
 });
@@ -26,6 +27,7 @@ $('uilang').onchange = async () => {
   try { localStorage.setItem('dp-tv-lang', code); } catch (e) { /* */ }
   await I18N.use(code);
   fillVoices();
+  applySound();
   if (st) render();
 };
 
@@ -89,6 +91,27 @@ function fillVoices() {
 Voice.onchange = fillVoices;
 $('voice').onchange = () => { Voice.choose($('voice').value); $('voice').title = $('voice').value; say('Hallo! Welkom bij het spel.'); };
 $('testv').onclick = () => say('Hallo! Welkom bij het spel.');
+
+// ----- volume -----
+// Effects and voice volume, plus mute, kept on this TV.
+let sound = { fx: 80, voice: 100, mute: false };
+try { sound = Object.assign(sound, JSON.parse(localStorage.getItem('dp-tv-sound') || '{}')); } catch (e) { /* */ }
+function applySound() {
+  SFX.volume = sound.mute ? 0 : sound.fx / 100;
+  Voice.volume = sound.mute ? 0 : sound.voice / 100;
+  $('vol-fx').value = sound.fx;
+  $('vol-voice').value = sound.voice;
+  $('mute').textContent = t(sound.mute ? 'tv.unmute' : 'tv.mute');
+  $('mute').setAttribute('aria-pressed', sound.mute);
+  try { localStorage.setItem('dp-tv-sound', JSON.stringify(sound)); } catch (e) { /* */ }
+}
+$('vol-fx').oninput = () => { sound.fx = +$('vol-fx').value; applySound(); };
+$('vol-fx').onchange = () => SFX.play('coin');
+$('vol-voice').oninput = () => { sound.voice = +$('vol-voice').value; applySound(); };
+$('vol-voice').onchange = () => say('Hallo!');
+const toggleMute = () => { sound.mute = !sound.mute; if (sound.mute) Voice.stop(); applySound(); };
+$('mute').onclick = toggleMute;
+document.addEventListener('keydown', e => { if ((e.key === 'm' || e.key === 'M') && !e.target.closest('select,input')) toggleMute(); });
 
 // ----- lobby controls -----
 $('rounds').onchange = () => sock.emit('host:settings', { rounds: +$('rounds').value });
@@ -236,7 +259,7 @@ function renderGame() {
     // A player whose phone has disconnected can be removed, with a second tap to confirm.
     const armed = kickArmed.id === p.id && Date.now() < kickArmed.until;
     const kick = p.on ? '' : `<button class="kick${armed ? ' armed' : ''}" data-kick="${esc(p.id)}" aria-label="${esc(t('tv.remove', { name: p.name }))}">${armed ? esc(t('tv.removeConfirm')) : '×'}</button>`;
-    return `<div class="st${p.id === st.turn ? ' now' : ''}${p.on ? '' : ' off'}">${face(p.animal, 48)}<b>${esc(p.name)}</b><div class="nums"><span class="s">★ ${p.stars}</span><span class="c">● ${p.coins}</span></div><small>${esc(levelLine(p))}</small>${kick}</div>`;
+    return `<div class="st${p.id === st.turn ? ' now' : ''}${p.on ? '' : ' off'}">${face(p.animal, 48)}<b>${esc(p.name)}</b><div class="nums"><span class="s">★ ${p.stars}</span><span class="c">● ${p.coins}</span></div><small>${esc(levelLine(p))}</small>${p.id === st.turn ? `<em class="nowtag">${esc(t('tv.turnNow'))}</em>` : ''}${kick}</div>`;
   }).join('');
   // Only redraw when something changed, so a button isn't replaced while someone is tapping it.
   if (standings !== $('standings').dataset.h) { $('standings').innerHTML = standings; $('standings').dataset.h = standings; }

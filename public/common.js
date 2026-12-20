@@ -50,6 +50,7 @@ function face(animal, size) {
 const SFX = (() => {
   let ctx = null;
   let on = true;
+  let master = 1; // volume from 0 to 1
   const ac = () => ctx || (ctx = new (window.AudioContext || window.webkitAudioContext)());
   function tone(f, at, dur, type = 'square', vol = 0.14, slide = 0) {
     const c = ac(), t = c.currentTime + at;
@@ -57,7 +58,7 @@ const SFX = (() => {
     o.type = type;
     o.frequency.setValueAtTime(f, t);
     if (slide) o.frequency.exponentialRampToValueAtTime(f * slide, t + dur);
-    g.gain.setValueAtTime(vol, t);
+    g.gain.setValueAtTime(Math.max(0.0001, vol * master), t);
     g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
     o.connect(g).connect(c.destination);
     o.start(t); o.stop(t + dur + 0.03);
@@ -91,8 +92,10 @@ const SFX = (() => {
     unlock() { try { const c = ac(); if (c.state !== 'running') c.resume(); } catch (e) { /* no audio */ } },
     locked() { return !ctx || ctx.state !== 'running'; },
     set enabled(v) { on = v; },
+    set volume(v) { master = Math.min(1, Math.max(0, v)); },
+    get volume() { return master; },
     get enabled() { return on; },
-    play(n) { if (!on || !S[n]) return; try { S[n](); } catch (e) { /* no audio */ } },
+    play(n) { if (!on || master <= 0 || !S[n]) return; try { S[n](); } catch (e) { /* no audio */ } },
   };
 })();
 
@@ -110,8 +113,11 @@ const Voice = (() => {
     return chosen;
   }
   if ('speechSynthesis' in window) { best(); speechSynthesis.onvoiceschanged = () => { best(); Voice.onchange && Voice.onchange(); }; }
+  let volume = 1;
   return {
     onchange: null,
+    set volume(v) { volume = Math.min(1, Math.max(0, v)); },
+    get volume() { return volume; },
     list: dutch,
     get current() { return chosen || best(); },
     choose(name) { pref = name; try { localStorage.setItem('dp-voice', name); } catch (e) { /* */ } best(); },
@@ -120,7 +126,8 @@ const Voice = (() => {
       return new Promise(res => {
         try {
           const u = new SpeechSynthesisUtterance(text);
-          u.lang = 'nl-NL'; u.rate = rate;
+          u.lang = 'nl-NL'; u.rate = rate; u.volume = volume;
+          if (volume <= 0) { res(); return; }
           if (chosen || best()) u.voice = chosen;
           u.onend = u.onerror = () => res();
           speechSynthesis.speak(u);

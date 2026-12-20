@@ -75,6 +75,9 @@ label{display:grid;gap:6px;font-weight:700;color:var(--soft)}
 .opt.pick{border-color:var(--gold)}
 .opt.right{background:var(--ok);border-color:var(--ok);color:#fff}
 .opt.wrong{background:var(--bad);border-color:var(--bad);color:#fff}
+/* Right and wrong are also marked with a symbol, not only a colour. */
+.opt.right::before{content:"✓ "}
+.opt.wrong::before{content:"✗ "}
 .timer{height:10px;border-radius:5px;background:var(--line);overflow:hidden}
 .timer i{display:block;height:100%;background:var(--gold);transform-origin:left;animation:drain linear forwards}
 @keyframes drain{from{transform:scaleX(var(--from,1))}to{transform:scaleX(0)}}
@@ -104,13 +107,25 @@ body.paused .timer i{animation-play-state:paused}
     <div class="nums" id="nums"></div>
     <button class="gear" id="gear" data-i18n-aria="ph.settings"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
   </div>
-  <section id="main" aria-live="polite"></section>
+  <section id="main"></section>
 </main>
 
 <style>
 #sheet{position:fixed;inset:0;background:rgba(3,8,22,.7);display:flex;align-items:flex-end;z-index:10}
-#sheet .in{background:var(--bg2);width:100%;max-width:520px;margin:0 auto;border-radius:22px 22px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom));display:grid;gap:10px}
+#sheet .in{background:var(--bg2);width:100%;max-width:520px;margin:0 auto;border-radius:22px 22px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom));display:grid;gap:10px;max-height:92vh;overflow-y:auto;overscroll-behavior:contain}
 #sheet h3{font-size:22px}
+#sheet h4{font-size:18px;margin:12px 0 0;color:var(--gold)}
+/* Announcements for screen readers, not shown on screen. */
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+/* Player settings: large text, high contrast, less movement. */
+body.big #main,body.big .bar,body.big #sheet .in,body.big #join{zoom:1.22}
+body.hc{--bg:#000;--bg2:#0b1530;--ink:#fff;--soft:#e2e9ff;--line:#c4d2ff;--gold:#ffe066}
+body.hc .opt,body.hc input,body.hc select,body.hc .btn.sec{border-width:3px}
+body.hc .opt.right{background:#0b7a3e;border-color:#fff}
+body.hc .lvl button,body.hc .gear{background:#fff;color:#000}
+body.hc .lvl button:disabled{opacity:.35}
+body.hc .opt.wrong{background:#b01e24;border-color:#fff}
+body.still *,body.still *::before,body.still *::after{animation:none!important;transition:none!important}
 .tg{display:flex;align-items:center;justify-content:space-between;min-height:52px;border-bottom:1px solid var(--line);color:var(--ink);font-weight:600}
 .tg small{display:block;color:var(--soft);font-weight:400;font-size:13px}
 .tg input{width:52px;min-height:0;height:30px;accent-color:var(--or)}
@@ -127,10 +142,17 @@ select{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:
     <label class="tg"><span><span id="o-say-l"></span><small id="o-say-h"></small></span><input type="checkbox" id="o-say"></label>
     <label class="tg"><span><span data-i18n="ph.speaks"></span><small data-i18n="ph.speaksHint"></small></span><select id="o-lang"></select></label>
     <label class="tg"><span><span data-i18n="ph.learning"></span><small data-i18n="ph.learningHint"></small></span><select id="o-learn"></select></label>
+    <h4 data-i18n="ph.access"></h4>
+    <label class="tg"><span><span data-i18n="ph.moreTime"></span><small data-i18n="ph.moreTimeHint"></small></span><select id="o-more"><option value="0" data-i18n="ph.moreTime.0"></option><option value="50">+50%</option><option value="100">+100%</option></select></label>
+    <label class="tg"><span><span data-i18n="ph.showWords"></span><small data-i18n="ph.showWordsHint"></small></span><input type="checkbox" id="o-words"></label>
+    <label class="tg"><span data-i18n="ph.bigText"></span><input type="checkbox" id="o-big"></label>
+    <label class="tg"><span data-i18n="ph.contrast"></span><input type="checkbox" id="o-hc"></label>
+    <label class="tg"><span><span data-i18n="ph.still"></span><small data-i18n="ph.stillHint"></small></span><input type="checkbox" id="o-still"></label>
     <button class="btn sec" id="leave" type="button" data-i18n="ph.leave"></button>
     <button class="btn" id="close" type="button" data-i18n="ph.done"></button>
   </div>
 </div>
+<div id="sr" class="sr" role="status" aria-live="polite"></div>
 <button class="sound" id="snd" hidden data-i18n="ph.tapSound"></button>
 <div id="pz" hidden><div><h2 data-i18n="ph.paused"></h2><p data-i18n="ph.pausedText"></p></div></div>
 

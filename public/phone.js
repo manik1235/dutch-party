@@ -9,7 +9,15 @@ const store = {
 };
 const canVib = 'vibrate' in navigator;
 let me = store.get('dp-me', null);          // { code, pid, name }
-const opts = Object.assign({ snd: true, vib: true, say: false }, store.get('dp-opts', {}));
+// This phone's settings. more = extra answer time in percent; words = show words in listening games;
+// big / hc / still = large text, high contrast, less movement.
+const opts = Object.assign({ snd: true, vib: true, say: false, more: 0, words: false, big: false, hc: false, still: false }, store.get('dp-opts', {}));
+function applyLook() {
+  document.body.classList.toggle('big', !!opts.big);
+  document.body.classList.toggle('hc', !!opts.hc);
+  document.body.classList.toggle('still', !!opts.still || matchMedia('(prefers-reduced-motion: reduce)').matches);
+}
+applyLook();
 let st = null;
 let curQ = null;      // the question on screen
 let nextQ = null;     // a question that arrived while feedback was showing
@@ -31,7 +39,8 @@ function fillLearning() {
   const html = learnable.map(c => `<option value="${c}"${c === learning ? ' selected' : ''}>${esc(t('lang.' + c))}</option>`).join('');
   ['jlearn', 'o-learn'].forEach(id => { $(id).innerHTML = html; });
 }
-const langPrefs = () => ({ speaks: I18N.lang, learning });
+// Everything the server needs to know about this player's choices.
+const prefs = () => ({ speaks: I18N.lang, learning, more: opts.more });
 I18N.init(store.get('dp-lang', 'en')).then(code => {
   textReady = true;
   ['jlang', 'o-lang'].forEach(id => { $(id).innerHTML = I18N.options(code); });
@@ -44,7 +53,7 @@ function setLearning(code) {
   learning = code;
   store.set('dp-learn', code);
   ['jlearn', 'o-learn'].forEach(id => { $(id).value = code; });
-  if (me) sock.emit('p:update', langPrefs());
+  if (me) sock.emit('p:update', prefs());
 }
 $('jlearn').onchange = () => setLearning($('jlearn').value);
 $('o-learn').onchange = () => setLearning($('o-learn').value);
@@ -54,7 +63,7 @@ function setLang(code) {
     ['jlang', 'o-lang'].forEach(id => { $(id).value = code; });
     fillLearning();
     applyStatic();
-    if (me) sock.emit('p:update', langPrefs());
+    if (me) sock.emit('p:update', prefs());
     if (curQ) { const a = document.querySelector('#main .ask'); if (a) a.textContent = askText(curQ); }
     if (st) render();
   });
@@ -84,7 +93,7 @@ $('jf').onsubmit = e => {
   $('jbtn').disabled = true;
   store.set('dp-name', name);
   const old = me && me.code === code ? me.pid : null;
-  sock.emit('p:join', Object.assign({ code, name, pid: old, animal: store.get('dp-animal', '') }, langPrefs()), r => {
+  sock.emit('p:join', Object.assign({ code, name, pid: old, animal: store.get('dp-animal', '') }, prefs()), r => {
     $('jbtn').disabled = false;
     if (!r || r.err) { $('jerr').textContent = I18N.msg((r && r.err) || { k: 'err.cantJoin' }); return; }
     me = { code: r.code, pid: r.pid, name };
@@ -96,7 +105,7 @@ $('jf').onsubmit = e => {
 function rejoin() {
   if (!me) return showJoin();
   if (params.get('room') && params.get('room').toUpperCase() !== me.code) return showJoin();
-  sock.emit('p:join', Object.assign({ code: me.code, pid: me.pid, name: me.name }, langPrefs()), r => {
+  sock.emit('p:join', Object.assign({ code: me.code, pid: me.pid, name: me.name }, prefs()), r => {
     if (!r || r.err) { me = null; store.set('dp-me', null); showJoin(r && r.err); return; }
     $('join').hidden = true; $('play').hidden = false;
   });
@@ -110,8 +119,11 @@ function feel(s) {
   SFX.play(s);
   if (opts.vib && canVib && VIB[s]) { try { navigator.vibrate(VIB[s]); } catch (e) { /* */ } }
 }
+// Screen readers hear what changes, without the whole screen being read out again.
+function announce(text) { if (text) { $('sr').textContent = ''; setTimeout(() => { $('sr').textContent = text; }, 50); } }
 function toast(text) {
   if (!text) return;
+  announce(text);
   const d = document.createElement('div');
   d.className = 'toast'; d.textContent = text;
   document.body.appendChild(d);
@@ -133,18 +145,26 @@ document.addEventListener('pointerdown', wake, { once: true });
 
 // ----- settings sheet -----
 $('vibrow').hidden = !canVib;
-function syncOpts() { $('o-snd').checked = opts.snd; $('o-vib').checked = opts.vib; $('o-say').checked = opts.say; }
+function syncOpts() {
+  ['snd', 'vib', 'say', 'words', 'big', 'hc', 'still'].forEach(k => { $('o-' + k).checked = !!opts[k]; });
+  $('o-more').value = String(opts.more);
+}
 $('gear').onclick = () => { syncOpts(); $('leave').hidden = !st || st.phase !== 'lobby'; $('sheet').hidden = false; };
 $('close').onclick = () => { $('sheet').hidden = true; };
 $('sheet').onclick = e => { if (e.target === $('sheet')) $('sheet').hidden = true; };
-['snd', 'vib', 'say'].forEach(k => {
+['snd', 'vib', 'say', 'words', 'big', 'hc', 'still'].forEach(k => {
   $('o-' + k).onchange = () => {
     opts[k] = $('o-' + k).checked; store.set('dp-opts', opts); SFX.enabled = opts.snd;
+    applyLook();
     if (k === 'snd' && opts.snd) { SFX.unlock(); SFX.play('coin'); }
     if (k === 'vib' && opts.vib && canVib) navigator.vibrate(60);
     if (k === 'say' && opts.say) Voice.say('Hallo!');
   };
 });
+$('o-more').onchange = () => {
+  opts.more = +$('o-more').value; store.set('dp-opts', opts);
+  if (me) sock.emit('p:update', prefs());
+};
 $('leave').onclick = () => { sock.emit('p:leave'); me = null; store.set('dp-me', null); st = null; $('sheet').hidden = true; showJoin(); };
 
 // ----- game state -----
@@ -158,6 +178,7 @@ sock.on('state', s => {
 function mine() { return st && me && st.players.find(p => p.id === me.pid); }
 function player(id) { return st.players.find(p => p.id === id); }
 
+let lastSaid = '';
 function render() {
   const p = mine();
   if (!p || !textReady) return;
@@ -166,7 +187,14 @@ function render() {
   $('who').innerHTML = `${face(p.animal, 40)}<div><b>${esc(p.name)}</b><small>${esc(t('level.' + p.level))}</small></div>`;
   $('nums').innerHTML = st.phase === 'lobby' ? '' : `<span class="s">★ ${p.stars}</span><span class="c">● ${p.coins}</span>`;
   if (curQ) return; // the question screen draws itself
-  $('main').innerHTML = screen(p);
+  const html = screen(p);
+  if (html !== $('main').dataset.h) { $('main').innerHTML = html; $('main').dataset.h = html; }
+  const key = [st.phase, st.turn, !!st.reveal, st.paused].join('|');
+  if (key !== lastSaid) {
+    lastSaid = key;
+    const h = st.paused ? $('pz').querySelector('h2') : $('main').querySelector('h2');
+    if (h) announce(h.textContent);
+  }
 }
 
 function screen(p) {
@@ -255,11 +283,14 @@ function showQ(q) {
   curQ = q; nextQ = null;
   const ask = askText(q);
   const two = q.options.length <= 4 && q.options.every(o => o.length <= 12);
-  $('main').innerHTML = `<p class="ask">${esc(ask)}</p>${q.text ? `<div class="prompt">${esc(q.prompt)}</div>` : ''}
+  const showText = q.text || (opts.words && q.ctx === 'listen');
+  $('main').dataset.h = '';
+  $('main').innerHTML = `<p class="ask">${esc(ask)}</p>${showText ? `<div class="prompt">${esc(q.prompt)}</div>` : ''}
     <div class="timer"><i style="--from:${(q.ms / q.total).toFixed(3)};animation-duration:${q.ms}ms"></i></div>
     <div class="opts${two ? ' two' : ''}">${q.options.map((o, i) => `<button class="opt" data-opt="${i}">${esc(o)}</button>`).join('')}</div>
     <p class="feedback" id="fb" aria-live="assertive"></p>`;
   if (opts.say && q.nl) Voice.say(q.nl);
+  announce(ask + (showText ? ' ' + q.prompt : ''));
   render();
 }
 
@@ -274,6 +305,7 @@ sock.on('res', r => {
   const fb = $('fb');
   if (fb) { fb.textContent = r.correct ? t('fb.right') : r.timeout ? t('fb.timeUp') : t('fb.wrong', { answer: r.answer }); fb.className = 'feedback ' + (r.correct ? 'ok' : 'bad'); }
   feel(r.correct ? 'correct' : 'wrong');
+  announce((r.correct ? t('ph.sr.right') : t('ph.sr.wrong')) + '. ' + (fb ? fb.textContent : ''));
   if (opts.say && r.nl && curQ.dir === 'en') Voice.say(r.nl);
   const hold = curQ.ctx === 'speed' ? (r.correct ? 500 : 1300) : 1600;
   feedbackUntil = Date.now() + hold;
