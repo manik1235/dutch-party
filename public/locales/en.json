@@ -259,5 +259,20 @@
   "tv.dishDone": "Lekker! The {dish} is ready!",
   "tv.dishes": {"one": "{n} dish cooked", "other": "{n} dishes cooked"},
   "tv.cookTime": "Time's up!",
-  "ph.cookLook": "Read the recipe on the TV, and tap what it needs."
+  "ph.cookLook": "Read the recipe on the TV, and tap what it needs.",
+  "mini.echo.title": "Echo",
+  "msg.miniEcho": "Minigame: Echo!",
+  "msg.echoGo": "Listen and spell!",
+  "tv.echoIntro": "Listen to the TV and spell the {lang} word on your phone, letter by letter. Tap a letter to add it, and ⌫ to take one back. Every right word scores points, and the fastest speller gets a bonus. The TV says the word again every few seconds.",
+  "ph.echoIntro": "Listen to the TV, then tap the letters to spell the word. Quick, but careful!",
+  "tv.echoListen": "Listen and spell!",
+  "tv.spelledBy": "Spelled by {names}",
+  "tv.nobodySpelled": "Nobody spelled it this time.",
+  "ph.echoSpell": "Spell what you hear",
+  "ph.echoHint": "It means: {meaning}",
+  "ph.echoUndo": "Back",
+  "ph.echoClear": "Clear",
+  "ph.echoRight": "Right! {place}",
+  "ph.echoNotQuite": "Not quite. Fix it!",
+  "fx.echoWrong": "Not quite!"
 }

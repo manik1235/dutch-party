@@ -391,6 +391,23 @@ function center() {
       }
       return `${head}<svg width="120" height="120" viewBox="0 0 24 24" fill="none" stroke="#ffd23f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg><h2>${esc(t('tv.listening'))}</h2><div class="row">${s.players.map(x => `<div class="who${x.answered ? ' ok' : ''}">${face(x.animal, 64)}${esc(x.name)}</div>`).join('')}</div>`;
     }
+    case 'echo': {
+      // Echo: who's spelling and who's done, never the letters themselves.
+      const c = s.mini.echo || {};
+      const head = `<h3>${esc(t('tv.word', { i: s.mini.i, n: s.mini.n }))}</h3>`;
+      if (c.reveal) {
+        const meaning = (c.reveal.meanings && c.reveal.meanings[I18N.lang]) || c.reveal.answer;
+        const names = c.reveal.spelled.map(id => player(id)).filter(Boolean).map(x => x.name);
+        return `${head}<div class="word" lang="${esc(s.learning)}">${esc(c.reveal.word)}</div><h2>= ${esc(meaning)}</h2><p>${esc(names.length ? t('tv.spelledBy', { names: names.join(', ') }) : t('tv.nobodySpelled'))}</p>`;
+      }
+      const who = s.players.map(x => {
+        const done = c.done && c.done[x.id];
+        const n = ((c.built && c.built[x.id]) || []).length;
+        const dots = Array.from({ length: c.slots || 0 }, (_, i) => `<i class="${done ? 'ok' : i < n ? 'on' : ''}"></i>`).join('');
+        return `<div class="who${done ? ' ok' : ''}">${face(x.animal, 64)}${esc(x.name)}<span class="edots" aria-hidden="true">${dots}</span>${done ? `<b class="eplace">${esc(I18N.ordinal(done.place))}</b>` : ''}</div>`;
+      }).join('');
+      return `${head}<svg width="110" height="110" viewBox="0 0 24 24" fill="none" stroke="#ffd23f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg><h2>${esc(t('tv.echoListen'))}</h2><div class="count${s.mini.left <= 5 ? ' low' : ''}">${s.mini.left}</div><div class="row">${who}</div>`;
+    }
     case 'speed': {
       const max = Math.max(5, ...Object.values(s.mini.scores));
       return `<h3>${esc(t('mini.speed.title'))}</h3><div class="word">${s.mini.left}</div><div class="bars">${s.players.map(x => `<div class="bar">${face(x.animal, 40)}<span><i style="width:${(s.mini.scores[x.id] || 0) / max * 100}%;background:${ANIMALS[x.animal].color}"></i></span><b>${s.mini.scores[x.id] || 0}</b></div>`).join('')}</div>`;

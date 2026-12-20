@@ -102,6 +102,17 @@ label{display:grid;gap:6px;font-weight:700;color:var(--soft)}
 .pieces .piece[aria-pressed=true]{outline:4px solid var(--gold);outline-offset:2px}
 .pieces .piece:disabled{opacity:.8}
 #main .xstat{color:var(--soft);font-weight:700;min-height:1.4em}
+.ehint{color:var(--gold);font-weight:700;margin:4px 0}
+.eslots{display:flex;justify-content:center;gap:6px;flex-wrap:wrap;margin:10px 0}
+.eslots span{width:42px;height:52px;border-radius:10px;border:3px solid var(--line);display:grid;place-items:center;font-size:26px;font-weight:800;background:var(--bg2)}
+.eslots span.ok{border-color:#5ee08f;color:#5ee08f}
+.eslots span.bad{border-color:#ff8b8f;animation:shake .4s}
+@keyframes shake{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+.etiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:6px 0 12px}
+.etile{min-height:64px;border-radius:14px;border:3px solid var(--line);background:var(--bg2);color:var(--ink);font-size:28px;font-weight:800;touch-action:manipulation}
+.etile:disabled{opacity:.25}
+.eact{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+body.hc .etile,body.hc .eslots span{border-color:#fff}
 .hand{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:8px 0}
 .hand .ing{min-height:118px;border-radius:20px;border:3px solid var(--line);background:var(--bg2);display:grid;justify-items:center;align-content:center;gap:4px;touch-action:manipulation;color:var(--ink)}
 .hand .ing span{font-size:58px;line-height:1}

@@ -16,7 +16,7 @@ const { io } = require('socket.io-client');
 
 const arg = (name, def) => { const i = process.argv.indexOf('--' + name); return i > 0 ? +process.argv[i + 1] : def; };
 const PLAYERS = Math.min(7, Math.max(1, arg('players', 3)));
-const ROUNDS = arg('rounds', 5); // 5 rounds: every minigame once
+const ROUNDS = arg('rounds', 8); // 8 rounds: every minigame at least once
 const SPEED = arg('speed', 8);
 const LIMIT_MS = 4 * 60 * 1000;
 
@@ -126,6 +126,22 @@ function bot(code, name) {
   // then switch to what most of them picked. Agreeing on a wrong piece tests damage and falls.
   me.tapper = setInterval(() => {
     const st = me.lastState;
+    // Echo: spell the word, letter by letter, now and then with a slip that gets undone.
+    const e = st && st.phase === 'echo' && !st.paused && st.mini.echo;
+    if (e && e.word && !e.reveal && e.tiles[me.pid] && !e.done[me.pid]) {
+      const tiles = e.tiles[me.pid], built = e.built[me.pid] || [];
+      const key = e.id + ':' + built.join(',');
+      if (me.echoWait === key) return;
+      me.echoWait = key;
+      const wrongSoFar = built.some((i, k) => tiles[i] !== e.word[k]);
+      if (wrongSoFar) { s.emit('p:tile', { id: e.id, undo: true }); me.echoUndos = (me.echoUndos || 0) + 1; return; }
+      const free = tiles.map((x, i) => [x, i]).filter(([, i]) => !built.includes(i));
+      const right = free.find(([x]) => x === e.word[built.length]);
+      const slip = Math.random() < 0.12 ? free.find(([x]) => x !== e.word[built.length]) : null;
+      const pickOne = slip || right;
+      if (pickOne) s.emit('p:tile', { id: e.id, i: pickOne[1] });
+      return;
+    }
     // Koken: tap an ingredient the recipe still needs (usually), then wait to see what happened.
     const k = st && st.phase === 'cook' && !st.paused && st.mini.cook;
     if (k) {
@@ -214,6 +230,7 @@ function bot(code, name) {
   let pauseTested = false;
   let kickTested = false;
   const seenTeam = new Set();
+  let seenEcho = false;
   let readySeen = false;
   const minisPlayed = [];
   let ended = false;
@@ -261,6 +278,18 @@ function bot(code, name) {
       log('pause and resume during the minigame: ok');
     }
 
+    if (s.phase === 'echo' && s.mini.echo && s.mini.echo.word) {
+      const e = s.mini.echo;
+      seenEcho = true;
+      for (const [pid, tiles] of Object.entries(e.tiles)) {
+        const p = s.players.find(x => x.id === pid);
+        const counts = a => a.reduce((m, x) => ((m[x] = (m[x] || 0) + 1), m), {});
+        const have = counts(tiles), need = counts(e.word);
+        if (Object.entries(need).some(([x, n]) => (have[x] || 0) < n)) fail('Echo: ' + (p ? p.name : pid) + ' is missing letters for ' + e.word.join(''));
+        if (p && p.level === 1 && tiles.length !== e.word.length) fail('Echo: a level 1 player should get only the word\'s letters');
+      }
+      for (const [pid, d] of Object.entries(e.done)) if (!(s.mini.scores[pid] >= 2)) fail('Echo: a right word should score points');
+    }
     if (s.phase === 'cook' && s.mini.cook) {
       const c = s.mini.cook;
       const dealt = Object.values(c.hands).flat();
@@ -288,12 +317,13 @@ function bot(code, name) {
       const want = ['turn', 'moving', 'intro', 'listen', 'miniend', 'end'];
       if (ROUNDS >= 2) want.push('speed');
       if (ROUNDS >= 3) want.push('tiles');
-      if (ROUNDS >= 5 && !['floor', 'bridge', 'koken'].every(x => seenTeam.has(x))) fail('all three team games should have run in 5 rounds');
+      if (ROUNDS >= 6 && !['floor', 'bridge', 'koken'].every(x => seenTeam.has(x))) fail('all three team games should have run');
       if (ROUNDS >= 5 && !seen.has('cook')) fail('Koken never reached its kitchen');
+      if (ROUNDS >= 6 && !seenEcho) fail('Echo never ran');
       // Random order deals every minigame once before any repeats.
-      const firstFive = minisPlayed.slice(0, 5).map(x => x.replace(/^\d+/, ''));
+      const firstSix = minisPlayed.slice(0, 6).map(x => x.replace(/^\d+/, ''));
       log('minigames played: ' + minisPlayed.map(x => x.replace(/^\d+/, '')).join(', '));
-      if (ROUNDS >= 5 && new Set(firstFive).size !== 5) fail('a minigame repeated before all five were played: ' + firstFive.join(', '));
+      if (ROUNDS >= 6 && new Set(firstSix).size !== 6) fail('a minigame repeated before all six were played: ' + firstSix.join(', '));
       for (const w of want) if (!seen.has(w)) fail('never reached phase "' + w + '"');
       if (!pauseTested && ROUNDS >= 2) fail('the speed minigame never ran, so pause was not tested');
       if (!readySeen) fail('minigame intros never waited for players to be ready');

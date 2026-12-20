@@ -177,6 +177,8 @@ h1,h2,h3,p{margin:0}
 @keyframes drain{from{transform:scaleX(1)}to{transform:scaleX(0)}}
 .row{display:flex;gap:2vmin;justify-content:center;flex-wrap:wrap}
 .row .who{display:grid;justify-items:center;font-size:2.2vmin;color:var(--soft);position:relative}
+.edots{display:flex;gap:.5vmin;margin-top:.6vmin;min-height:1.6vmin}.edots i{width:1.4vmin;height:1.4vmin;border-radius:50%;border:.25vmin solid var(--line)}.edots i.on{background:var(--gold);border-color:var(--gold)}.edots i.ok{background:#22b573;border-color:#22b573}
+.eplace{font-size:2.4vmin;color:#5ee08f}
 .row .who.ok::after{content:"✓";position:absolute;top:-1vmin;right:-1vmin;background:#22b573;color:#fff;width:3.4vmin;height:3.4vmin;border-radius:50%;display:grid;place-items:center;font-size:2.4vmin}
 .bars{width:80%;display:grid;gap:1vmin}
 .bar{display:grid;grid-template-columns:5vmin minmax(0,1fr) 5vmin;align-items:center;gap:1.4vmin;font-size:2.6vmin}

@@ -259,5 +259,20 @@
   "tv.dishDone": "Lekker! De {dish} is klaar!",
   "tv.dishes": {"one": "{n} gerecht gekookt", "other": "{n} gerechten gekookt"},
   "tv.cookTime": "De tijd is om!",
-  "ph.cookLook": "Lees het recept op de tv, en tik op wat erin moet."
+  "ph.cookLook": "Lees het recept op de tv, en tik op wat erin moet.",
+  "mini.echo.title": "Echo",
+  "msg.miniEcho": "Minigame: Echo!",
+  "msg.echoGo": "Luister en spel!",
+  "tv.echoIntro": "Luister naar de tv en spel het woord in het {lang} op je telefoon, letter voor letter. Tik op een letter om hem toe te voegen, en op ⌫ om er een terug te nemen. Elk goed woord levert punten op, en wie het snelst spelt krijgt een bonus. De tv zegt het woord om de paar seconden opnieuw.",
+  "ph.echoIntro": "Luister naar de tv en tik dan de letters om het woord te spellen. Snel, maar precies!",
+  "tv.echoListen": "Luister en spel!",
+  "tv.spelledBy": "Gespeld door {names}",
+  "tv.nobodySpelled": "Niemand heeft het deze keer gespeld.",
+  "ph.echoSpell": "Spel wat je hoort",
+  "ph.echoHint": "Het betekent: {meaning}",
+  "ph.echoUndo": "Terug",
+  "ph.echoClear": "Wissen",
+  "ph.echoRight": "Goed! {place}",
+  "ph.echoNotQuite": "Net niet. Verbeter het!",
+  "fx.echoWrong": "Net niet!"
 }

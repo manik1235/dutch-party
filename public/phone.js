@@ -220,6 +220,7 @@ function render() {
   if (curQ) return; // the question screen draws itself
   if (st.phase === 'tiles') { drawCrossing(); return; }
   if (st.phase === 'cook') { drawKitchen(); return; }
+  if (st.phase === 'echo' && st.mini.echo && !st.mini.echo.reveal) { drawEcho(); return; }
   const html = screen(p);
   if (html !== $('main').dataset.h) { $('main').innerHTML = html; $('main').dataset.h = html; }
   const key = [st.phase, st.turn, !!st.reveal, st.paused].join('|');
@@ -268,6 +269,9 @@ function screen(p) {
     case 'listen':
       // The meaning in this player's own language when the word has it.
       return s.reveal ? `<h2>${e('ph.wordQuote', { word: s.reveal.word })}</h2><p>${e('ph.means', { meaning: (s.reveal.meanings && s.reveal.meanings[p.speaks]) || s.reveal.answer })}</p>` : `<h2>${e('ph.listenTv')}</h2>`;
+    case 'echo':
+      // After each word: what it was and what it means (during the word, drawEcho() draws the screen).
+      return s.reveal ? `<h2>${e('ph.wordQuote', { word: s.reveal.word })}</h2><p>${e('ph.means', { meaning: (s.reveal.meanings && s.reveal.meanings[p.speaks]) || s.reveal.answer })}</p>` : '';
     case 'speed':
       return `<h2>${e('ph.left', { n: s.mini.left })}</h2><p>${e('ph.score', { n: s.mini.scores[p.id] || 0 })}</p>`;
     case 'miniend': {
@@ -348,6 +352,33 @@ function drawCrossing() {
     : c.picks[p.id] != null ? (waiting.length ? t('tv.waitingFor', { names: waiting.join(', ') }) : t('ph.yourPick'))
       : '';
 }
+// ----- Echo: spell the word you hear -----
+// The letter buttons are built once per word; taps only change which are used and what's in the slots.
+function drawEcho() {
+  const c = st.mini.echo, p = mine();
+  const tiles = c.tiles[p.id];
+  if (!tiles) { $('main').dataset.echo = ''; $('main').innerHTML = `<h2>${esc(t('ph.listenTv'))}</h2>`; return; }
+  const up = x => esc(x.toUpperCase());
+  if ($('main').dataset.echo !== c.id) {
+    $('main').dataset.echo = c.id;
+    $('main').dataset.cross = ''; $('main').dataset.cook = '';
+    $('main').innerHTML = `<p class="ask">${esc(t('tv.word', { i: st.mini.i, n: st.mini.n }))} · ${esc(t('ph.echoSpell'))}</p>
+      ${c.hints[p.id] ? `<p class="ehint">${esc(t('ph.echoHint', { meaning: c.hints[p.id] }))}</p>` : ''}
+      <div class="eslots" id="eslots" aria-live="polite"></div>
+      <div class="etiles">${tiles.map((x, i) => `<button class="etile" data-tile="${i}" lang="${esc(st.learning)}">${up(x)}</button>`).join('')}</div>
+      <div class="eact"><button class="btn sec" id="eundo" type="button">⌫ ${esc(t('ph.echoUndo'))}</button><button class="btn sec" id="eclear" type="button">${esc(t('ph.echoClear'))}</button></div>
+      <p class="xstat" id="estat" aria-live="polite"></p>`;
+    announce(t('ph.echoSpell'));
+  }
+  const built = c.built[p.id] || [];
+  const done = c.done[p.id];
+  const full = built.length === c.slots;
+  $('eslots').innerHTML = Array.from({ length: c.slots }, (_, i) => `<span class="${done ? 'ok' : full ? 'bad' : ''}">${built[i] != null ? up(tiles[built[i]]) : ''}</span>`).join('');
+  document.querySelectorAll('#main [data-tile]').forEach(b => { b.disabled = !!done || built.includes(+b.dataset.tile); });
+  $('eundo').disabled = $('eclear').disabled = !!done || !built.length;
+  $('estat').textContent = done ? t('ph.echoRight', { place: I18N.ordinal(done.place) }) : full ? t('ph.echoNotQuite') : '';
+}
+
 // ----- Koken: this phone's ingredients -----
 // Pictures only from level 3; levels 1 and 2 also see the name in their own language.
 let cookFlash = 0;
@@ -376,6 +407,13 @@ function drawKitchen() {
 }
 
 $('main').addEventListener('click', e => {
+  const c = st && st.mini && st.mini.echo;
+  if (c && st.phase === 'echo') {
+    const tile = e.target.closest('[data-tile]');
+    if (tile) { sock.emit('p:tile', { id: c.id, i: +tile.dataset.tile }); return; }
+    if (e.target.closest('#eundo')) { sock.emit('p:tile', { id: c.id, undo: true }); return; }
+    if (e.target.closest('#eclear')) { sock.emit('p:tile', { id: c.id, clear: true }); return; }
+  }
   const k = e.target.closest('[data-ing]');
   if (k && st && st.mini && st.mini.cook) { sock.emit('p:tile', { id: st.mini.cook.deal, i: +k.dataset.ing }); return; }
   const b = e.target.closest('[data-piece]');
