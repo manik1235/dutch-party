@@ -40,6 +40,7 @@ npm start
   - **De tegelvloer** (team game): cross a river from island to island. For each stretch, the TV shows a clue like "tree", and the team spells the Dutch word (*boom*) one letter at a time, left to right. "ij" is one letter.
   - **De zinnenbrug** (team game): the same crossing, but each stretch is a sentence like "We eat bread.", built word by word (*Wij eten brood*).
   - **Echo:** the TV says a Dutch word, and everyone spells it by tapping letters on their phone. Each right word scores 2 points, plus a bonus for the first two to finish. Your letters depend on your level: at level 1 only the word's own letters with its meaning as a hint, at level 2 a couple of extra letters, and from level 3 extra letters that sound alike (*ei* for *ij*, *f* for *v*) and no hint. A wrong word can be fixed until time runs out.
+  - **Woordregen** (word rain): Dutch words fall down the TV. Each player gets a topic on their phone (Food, Animals, Colours, Time…), chosen for their level and different from everyone else's where possible, so one player's words are the others' decoys. Tap the big button while a word of your topic is falling: +1 for each catch, −1 for a tap with nothing of your topic in the sky. Topics come from the word list's `"tags"`.
   - **Koken** (team game): cook as many dishes as you can. The TV shows a recipe in Dutch and reads it out (*twee eieren, melk, boter*). The ingredients are spread over the phones as pictures, with a few that aren't in the recipe. Whoever has an ingredient taps it into the pot, as many times as the recipe says. Three wrong ones and the dish burns, and a new recipe comes up. Phones at levels 1 and 2 also show each ingredient's name in your own language; higher levels see only the picture. Everyone gets 3 coins per dish, up to 12.
 
   Choose which minigames to play with the **Minigames** field in the lobby, which opens a checklist. In **Random order** (the default) they're dealt like a shuffled deck: each one comes up once before any repeats, and never twice in a row. **In order** takes turns. The TV remembers these choices.
@@ -159,7 +160,7 @@ The word list is `data/words.json`, created on first start. Edit it and the next
 - **`id`:** a permanent name for the word. It lets the game track progress per word, so don't change it once it's in use. New words can leave it out, and the game gives them one.
 - **`lvl`:** a level from 1 to 5.
 - **Language forms:** the word in each language, keyed by language code. A word can have more than two (for example `"de": "gemütlich"`).
-- **Optional extras:** `"core": true` for foundational words (`"core": false` to say a word isn't one), `"img": "🐶"` for a picture (an emoji for now), `"tags": ["food"]` and `"note": "de hond"`.
+- **Optional extras:** `"core": true` for foundational words (`"core": false` to say a word isn't one), `"img": "🐶"` for a picture (an emoji for now), `"tags": ["food"]` for topics and `"note": "de hond"`. Woordregen uses these topics: `colours`, `animals`, `numbers`, `food`, `body`, `home`, `nature`, `time`, `actions` and `describing` (a topic needs at least 6 words); others such as `family` or `greetings` are fine too.
 
 Keep each meaning unique within a language, or two right-looking answers can appear in one question. The game needs at least 20 valid words, and falls back to the built-in list if the file is broken.
 

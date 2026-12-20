@@ -296,6 +296,18 @@ button.mutebtn.muted{background:#8b2e3a;border-color:#ff8b8f;color:#fff}
 .confetti{position:absolute;top:-7vmin;font-size:7vmin;animation:confetti 1s ease-in-out infinite alternate}
 @keyframes confetti{from{transform:rotate(-15deg) scale(.9)}to{transform:rotate(15deg) scale(1.1)}}
 @media (prefers-reduced-motion:reduce){.xteam.dance .angler,.confetti{animation:none!important}}
+.sky{flex:1;min-height:0;position:relative;overflow:hidden;border-radius:2.4vmin;background:linear-gradient(#26407a,#1a2c58 70%,#18284f)}
+.sky::after{content:'';position:absolute;left:0;right:0;bottom:0;height:3vmin;background:linear-gradient(transparent,rgba(94,224,143,.25))}
+.drop{position:absolute;top:0;transform:translate(-50%,-100%);padding:.8vmin 2vmin;border-radius:2vmin;background:#eef2ff;color:#1b1f3b;font-size:4.4vmin;font-weight:800;white-space:nowrap;box-shadow:0 .6vmin 0 rgba(0,0,0,.25);animation-name:fall;animation-timing-function:linear;animation-fill-mode:both}
+@keyframes fall{from{top:0}to{top:calc(100% + 8vmin)}}
+.drop.caught{background:#5ee08f}
+.dwho{position:absolute;right:-2vmin;top:-2.6vmin;display:flex}.dwho .face{width:4.6vmin;height:4.6vmin}
+body.paused .drop{animation-play-state:paused}
+.rplayers{display:flex;gap:2vmin;justify-content:center;flex-wrap:wrap}
+.rp{display:flex;align-items:center;gap:1.2vmin;padding:.8vmin 1.6vmin;border-radius:2vmin;background:var(--bg2);border:2px solid var(--line);min-width:22vmin}
+.rp b{display:block;font-size:2.6vmin}.rp small{display:block;font-size:2.4vmin;color:var(--gold);font-weight:700}
+.rp .rscore{margin-left:auto;font-size:4vmin;font-weight:800}
+.rp.ok{border-color:#5ee08f}.rp.no{border-color:#ff8b8f}
 .xwait{display:grid;place-items:center;height:100%}
 .xintro{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2.4vmin;text-align:center;border-radius:2.4vmin;background:rgba(5,14,36,.85);border:2px solid var(--line);padding:3vmin 5vmin}
 .xintro h3{font-size:3vmin;color:var(--soft);font-weight:700;margin:0}

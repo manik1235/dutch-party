@@ -61,7 +61,7 @@ for (const f of files) {
   }
 }
 
-const dynamic = /^(level\.|lang\.|mini\.\w+\.title$|tv\.\w+Intro$|ph\.\w+Intro$)/; // keys built from a level, language code or minigame id
+const dynamic = /^(level\.|lang\.|topic\.|mini\.\w+\.title$|tv\.\w+Intro$|ph\.\w+Intro$)/; // keys built from a level, language code or minigame id
 const unused = Object.keys(en).filter(k => !used.has(k) && !dynamic.test(k) && k !== 'ordinal');
 if (unused.length) console.log('Not found in the code (fine if built at run time):\n  ' + unused.join('\n  '));
 

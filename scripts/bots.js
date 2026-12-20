@@ -110,6 +110,7 @@ function bot(code, name) {
   const me = { name, s, pid: null, answered: 0, right: 0, questions: 0 };
   s.on('state', st => {
     me.lastState = st;
+    me.stateAt = Date.now();
     if (st.paused) return;
     if (st.phase === 'turn' && st.turn === me.pid) setTimeout(() => s.emit('p:roll'), 30);
     if (st.phase === 'star' && st.turn === me.pid) setTimeout(() => s.emit('p:star', true), 30);
@@ -126,6 +127,16 @@ function bot(code, name) {
   // then switch to what most of them picked. Agreeing on a wrong piece tests damage and falls.
   me.tapper = setInterval(() => {
     const st = me.lastState;
+    // Woordregen: tap when a word of my topic is on screen (and now and then by mistake).
+    const rn = st && st.phase === 'rain' && !st.paused && st.mini.rain;
+    if (rn && !rn.over && rn.topics[me.pid]) {
+      const now = rn.now + (Date.now() - me.stateAt);
+      const mine = rn.drops.find(d => d.tags.includes(rn.topics[me.pid]) && !d.caught.includes(me.pid) && (now - d.born) / rn.fallMs > 0.25 && (now - d.born) / rn.fallMs < 0.85);
+      const key = mine ? 'd' + mine.id : null;
+      if (mine && me.rainSent !== key) { me.rainSent = key; s.emit('p:tile', { id: rn.id }); return; }
+      if (Math.random() < 0.004) s.emit('p:tile', { id: rn.id }); // a slip
+      return;
+    }
     // Echo: spell the word, letter by letter, now and then with a slip that gets undone.
     const e = st && st.phase === 'echo' && !st.paused && st.mini.echo;
     if (e && e.word && !e.reveal && e.tiles[me.pid] && !e.done[me.pid]) {
@@ -233,7 +244,7 @@ function bot(code, name) {
   let pauseTested = false;
   let kickTested = false;
   const seenTeam = new Set();
-  let seenEcho = false;
+  let seenEcho = false, seenRain = false, rainCaught = false;
   let readySeen = false;
   const minisPlayed = [];
   let ended = false;
@@ -281,6 +292,14 @@ function bot(code, name) {
       log('pause and resume during the minigame: ok');
     }
 
+    if (s.phase === 'rain' && s.mini.rain) {
+      const rn = s.mini.rain;
+      seenRain = true;
+      const tps = s.players.filter(p => p.on).map(p => rn.topics[p.id]);
+      if (tps.some(x => !x)) fail('Woordregen: a player has no topic');
+      if (Object.values(s.mini.scores).some(v => v < 0)) fail('Woordregen: a score went below zero');
+      for (const d of rn.drops) if (d.caught.length) rainCaught = true;
+    }
     if (s.phase === 'echo' && s.mini.echo && s.mini.echo.word) {
       const e = s.mini.echo;
       seenEcho = true;
@@ -323,10 +342,12 @@ function bot(code, name) {
       if (ROUNDS >= 6 && !['floor', 'bridge', 'koken'].every(x => seenTeam.has(x))) fail('all three team games should have run');
       if (ROUNDS >= 5 && !seen.has('cook')) fail('Koken never reached its kitchen');
       if (ROUNDS >= 6 && !seenEcho) fail('Echo never ran');
+      if (ROUNDS >= 7 && !seenRain) fail('Woordregen never ran');
+      if (seenRain && !rainCaught) fail('Woordregen: nobody caught a single word');
       // Random order deals every minigame once before any repeats.
-      const firstSix = minisPlayed.slice(0, 6).map(x => x.replace(/^\d+/, ''));
+      const firstSeven = minisPlayed.slice(0, 7).map(x => x.replace(/^\d+/, ''));
       log('minigames played: ' + minisPlayed.map(x => x.replace(/^\d+/, '')).join(', '));
-      if (ROUNDS >= 6 && new Set(firstSix).size !== 6) fail('a minigame repeated before all six were played: ' + firstSix.join(', '));
+      if (ROUNDS >= 7 && new Set(firstSeven).size !== 7) fail('a minigame repeated before all seven were played: ' + firstSeven.join(', '));
       for (const w of want) if (!seen.has(w)) fail('never reached phase "' + w + '"');
       if (!pauseTested && ROUNDS >= 2) fail('the speed minigame never ran, so pause was not tested');
       if (!readySeen) fail('minigame intros never waited for players to be ready');

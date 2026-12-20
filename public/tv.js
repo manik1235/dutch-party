@@ -333,10 +333,10 @@ function renderGame() {
   $('pause').hidden = st.phase === 'end';
   $('pause').textContent = st.paused ? t('tv.resume') : t('tv.pause');
   // Minigame instructions and the team crossing replace the board with their own full-size screen.
-  const full = st.phase === 'tiles' || st.phase === 'intro' || st.phase === 'cook';
+  const full = st.phase === 'tiles' || st.phase === 'intro' || st.phase === 'cook' || st.phase === 'rain';
   $('board').hidden = full;
   $('crossing').hidden = !full;
-  if (full) $('crossing').innerHTML = st.phase === 'intro' ? introScreen(st) : st.phase === 'cook' ? cookScreen(st) : crossingScreen(st);
+  if (full) $('crossing').innerHTML = st.phase === 'intro' ? introScreen(st) : st.phase === 'cook' ? cookScreen(st) : st.phase === 'rain' ? rainScreen(st) : crossingScreen(st);
   if (st.phase === 'tiles') afterCrossing();
   if (st.phase === 'cook') fitLines($('crossing'));
   renderBoard();
@@ -388,6 +388,8 @@ function center() {
       return ''; // the crossing has its own board, see crossingScreen()
     case 'cook':
       return ''; // the kitchen has its own board, see cookScreen()
+    case 'rain':
+      return ''; // the rain has its own sky, see rainScreen()
     case 'listen': {
       const head = `<h3>${esc(t('tv.word', { i: s.mini.i, n: s.mini.n }))}</h3>`;
       if (s.reveal) {
@@ -534,6 +536,35 @@ function crossingScreen(s) {
     <svg class="xlines" aria-hidden="true"></svg>`;
 }
 
+// ----- Woordregen: words falling from the sky -----
+// Each word falls from its own spot. Its position comes from its age on the game clock (sent with every
+// update), so it carries on smoothly when the screen is redrawn, and stops when the game is paused.
+let rainClock = { now: -1, at: 0 };
+function rainScreen(s) {
+  const c = s.mini.rain;
+  if (!c) return `<div class="xwait"><h2>${esc(t('mini.rain.title'))}</h2></div>`;
+  if (c.now !== rainClock.now) rainClock = { now: c.now, at: Date.now() };
+  const now = c.now + (st.paused ? 0 : Date.now() - rainClock.at);
+  const drops = c.drops.map(d => {
+    const age = Math.max(0, now - d.born) / 1000;
+    const who = d.caught.map(id => { const p = player(id); return p ? face(p.animal, 34) : ''; }).join('');
+    return `<div class="drop${d.caught.length ? ' caught' : ''}" style="left:${d.x}%;animation-duration:${(c.fallMs / 1000).toFixed(2)}s;animation-delay:-${age.toFixed(2)}s" lang="${esc(s.learning)}">${esc(d.text)}${who ? `<span class="dwho">${who}</span>` : ''}</div>`;
+  }).join('');
+  const players = s.players.map(x => {
+    const tp = c.topics[x.id];
+    const last = c.last[x.id];
+    const flash = last && Date.now() - last.at < 900 ? (last.ok ? ' ok' : ' no') : '';
+    return `<div class="rp${flash}">${face(x.animal, 48)}<div><b>${esc(x.name)}</b><small>${tp ? esc(t('topic.' + tp)) : ''}</small></div><span class="rscore">${s.mini.scores[x.id] || 0}</span></div>`;
+  }).join('');
+  return `<div class="xhead">
+      <div class="xclue"><small>${esc(t('mini.label'))}</small><b>${esc(t('mini.rain.title'))}</b></div>
+      <div class="xinfo"><span>${esc(t('tv.rainHint'))}</span></div>
+      <div class="count${s.mini.left <= 10 ? ' low' : ''}">${s.mini.left}</div>
+    </div>
+    <div class="sky">${drops}</div>
+    <div class="rplayers">${players}</div>`;
+}
+
 // ----- Koken: the kitchen -----
 // The recipe on the left, in the learning language only: an ingredient's picture appears once it's in
 // the pot. The pot on the right: whatever a player taps drops in (or bounces off, if it's wrong).
@@ -565,9 +596,10 @@ function cookScreen(s) {
   else if (recent && ev.type === 'wrong') status = `<p class="xstat bad" role="alert">${esc(t(ev.enough ? 'tv.tooMuch' : 'tv.mess'))}</p>`;
   else if (ev.type === 'time') status = `<p class="xstat bad">${esc(t('tv.cookTime'))}</p>`;
   else status = `<p class="xstat">${esc(t('ph.cookLook'))}</p>`;
+  // The dish in the TV's language only once it's done (or burnt): before that it gives ingredients away.
   const trans = (c.dish.names && (c.dish.names[I18N.lang] || c.dish.names.en)) || '';
   return `<div class="xhead">
-      <div class="xclue"><small>${esc(t('tv.recipe'))}</small><b class="${clueSize(c.dish.name)}" lang="${esc(s.learning)}">${esc(c.dish.name)}</b>${trans && trans !== c.dish.name ? `<small class="ktrans">${esc(trans)}</small>` : ''}</div>
+      <div class="xclue"><small>${esc(t('tv.recipe'))}</small><b class="${clueSize(c.dish.name)}" lang="${esc(s.learning)}">${esc(c.dish.name)}</b>${(ready || burnt) && trans && trans !== c.dish.name ? `<small class="ktrans">= ${esc(trans)}</small>` : ''}</div>
       <div class="xinfo"><div class="xpips">${pips}<span>${esc(t('tv.messes', { n: c.maxMess - c.mess }))}</span></div>
         <div class="kserved">🍽️ ${esc(t('tv.dishes', { n: c.dishes }))}</div></div>
       <div class="count${s.mini.left <= 10 ? ' low' : ''}">${s.mini.left}</div>

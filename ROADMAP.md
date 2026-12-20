@@ -95,9 +95,9 @@ Ideas, grouped by theme, followed by the order to build them in. Tick items off 
   - Ordering words.
   - Matching pairs.
 
-- [ ] **New minigames.** Koken and Echo are built; Woordregen is next.
+- [ ] **New minigames.** Koken, Echo and Woordregen are built.
   - [x] **Echo**: the TV says a word, and each player taps its letters in order on their phone. Extra letters by level, with sound-alikes from level 3. Ideas: short phrases at higher levels, and counting spelling in learning progress.
-  - **Woordregen (word rain)** *(first)*: words fall on the TV, and you tap when one fits your category ("food!", "verbs!"). Each player can get a category at their own level.
+  - [x] **Woordregen (word rain)**: words fall on the TV, and you tap when one fits your topic. Topics by level from the word list's tags. Ideas: speed up as the round goes on, and pictures falling instead of words for beginners.
   - [x] **Koken (cooking)** *(team game)*: the TV shows and reads a recipe in Dutch; the ingredients are pictures spread over the phones, and the team taps the right ones into the pot, with counts (*twee eieren*). 12 recipes in `minigames/koken.js`. Ideas: more recipes, recipes in the word list so families can add their own, and quantities beyond three.
   - **Wie zegt het? (Who says it?):** the TV says a short sentence, and everyone picks the matching picture or translation.
   - **Snap!:** the TV flashes a Dutch word with a picture or translation. Tap fast only when they match; a wrong tap costs points.

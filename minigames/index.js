@@ -18,6 +18,7 @@ module.exports = [
   require('./listen'),
   require('./speed'),
   require('./echo'),
+  require('./rain'),
   require('./floor'),
   require('./bridge'),
   require('./koken'),

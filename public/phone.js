@@ -220,6 +220,7 @@ function render() {
   if (curQ) return; // the question screen draws itself
   if (st.phase === 'tiles') { drawCrossing(); return; }
   if (st.phase === 'cook') { drawKitchen(); return; }
+  if (st.phase === 'rain' && st.mini.rain) { drawRain(); return; }
   if (st.phase === 'echo' && st.mini.echo && !st.mini.echo.reveal) { drawEcho(); return; }
   const html = screen(p);
   if (html !== $('main').dataset.h) { $('main').innerHTML = html; $('main').dataset.h = html; }
@@ -383,6 +384,35 @@ function drawEcho() {
   document.querySelectorAll('#main [data-tile]').forEach(b => { b.disabled = !!done || built.includes(+b.dataset.tile); });
   $('eundo').disabled = $('eclear').disabled = !!done || !placed;
   $('estat').textContent = done ? t('ph.echoRight', { place: I18N.ordinal(done.place) }) : full ? t('ph.echoNotQuite') : '';
+}
+
+// ----- Woordregen: your topic and one big button -----
+let rainFlash = 0;
+function drawRain() {
+  const c = st.mini.rain, p = mine();
+  const tp = c.topics[p.id];
+  if (!tp) { $('main').dataset.rain = ''; $('main').innerHTML = `<h2>${esc(t('ph.listenTv'))}</h2>`; return; }
+  if ($('main').dataset.rain !== c.id) {
+    $('main').dataset.rain = c.id;
+    $('main').dataset.cross = ''; $('main').dataset.cook = ''; $('main').dataset.echo = '';
+    $('main').innerHTML = `<p class="ask">${esc(t('ph.rainTopic'))}</p><h2 class="rtopic">${esc(t('topic.' + tp))}</h2>
+      <button class="rtap" id="rtap" type="button">${esc(t('ph.rainTap'))}</button>
+      <p class="rfeed" id="rfeed" aria-live="polite"></p><p class="ask" id="rscore"></p>`;
+    announce(t('ph.rainTopic') + ' ' + t('topic.' + tp));
+    // pointerdown, not click: in a fast game every millisecond counts.
+    $('rtap').addEventListener('pointerdown', e => { e.preventDefault(); if (!c.over) sock.emit('p:tile', { id: c.id }); });
+    $('rtap').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); sock.emit('p:tile', { id: c.id }); } });
+  }
+  const last = c.last[p.id];
+  if (last && last.at !== rainFlash) {
+    rainFlash = last.at;
+    const f = $('rfeed');
+    f.textContent = last.ok ? '✓ ' + last.text : '✗ ' + t('ph.rainMiss');
+    f.className = 'rfeed ' + (last.ok ? 'ok' : 'no');
+    const b = $('rtap'); b.classList.remove('ok', 'no'); void b.offsetWidth; b.classList.add(last.ok ? 'ok' : 'no');
+  }
+  $('rtap').disabled = !!c.over;
+  $('rscore').textContent = t('ph.score', { n: st.mini.scores[p.id] || 0 });
 }
 
 // ----- Koken: this phone's ingredients -----

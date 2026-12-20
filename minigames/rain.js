@@ -1,0 +1,131 @@
+'use strict';
+// Woordregen (word rain): words in the learning language fall down the TV. Each player has a topic
+// ("Food!", "Animals!"), shown on their phone, and taps when a word from their topic is falling.
+// A right tap catches the word (+1); a tap with nothing of your topic on screen costs a point.
+//
+// Topics come from the word list's "tags". Each player gets a different topic where possible, chosen
+// for their level: one player's words are everyone else's decoys. Fair for mixed levels, and loud.
+
+const path = require('path');
+const fs = require('fs');
+const { normalizeWords } = require('../lib/data');
+
+// The built-in words, for topics a family's own word list doesn't have yet.
+let builtIn = null;
+const defaults = () => builtIn || (builtIn = normalizeWords(JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'words.default.json'), 'utf8'))).words);
+
+const SECONDS = 50;
+const FALL_MS = 7000;     // how long a word takes to fall from top to bottom
+const EVERY_MS = 1150;    // a new word this often
+const CATCH_FROM = 0.06;  // a word can be caught once it's this far down (so it's readable)…
+const CATCH_TO = 0.97;    // …until it's this far
+const MIN_WORDS = 6;      // a topic needs at least this many words to be someone's target
+
+// Topics that make good targets, easiest first. Players at higher levels get the later ones.
+const TOPICS = ['colours', 'animals', 'numbers', 'food', 'body', 'home', 'nature', 'time', 'actions', 'describing'];
+
+module.exports = {
+  id: 'rain',
+  msg: 'msg.miniRain',
+  roles: { prompt: 'learning', answers: 'own', shared: true },
+  music: 'mini',
+
+  async run(g) {
+    const { r, alive } = g;
+    const learn = g.roomLearning();
+    const words = r.words.filter(w => w[learn] && w[learn].length <= 16);
+    // A word's topics: its own tags, or the built-in list's for the same word.
+    const known = new Map(defaults().map(w => [w.id, w.tags || []]));
+    const tagsOf = w => (w.tags && w.tags.length ? w.tags : known.get(w.id) || []);
+    const of = topic => words.filter(w => tagsOf(w).includes(topic));
+    const usable = TOPICS.filter(tp => of(tp).length >= MIN_WORDS);
+    if (!usable.length) return { scores: r.mini.scores };
+
+    // Each player's topic: one that suits their level, different from the others' where possible.
+    const players = g.players();
+    const taken = new Set();
+    const topic = {};
+    for (const p of g.shuffle(players.slice()).sort((a, b) => a.level - b.level)) {
+      // Level 1 picks from the first few topics, level 5 from the later ones.
+      const lo = Math.max(0, Math.round((p.level - 1) * (usable.length - 3) / 4));
+      const fit = usable.slice(lo, lo + 4);
+      const free = fit.filter(tp => !taken.has(tp));
+      topic[p.id] = g.pick(free.length ? free : fit);
+      taken.add(topic[p.id]);
+    }
+
+    const more = Math.max(0, ...players.map(p => p.more || 0));
+    const fall = (FALL_MS * (1 + more / 200)) / g.SPEED; // more time: words fall a bit slower
+    const end = g.clock() + (SECONDS * 1000) / g.SPEED;
+    const rain = r.mini.rain = { id: g.id(4), topics: topic, drops: [], fallMs: Math.round(fall), last: {} };
+    r.phase = 'rain';
+    r.msg = g.M('msg.rainGo');
+    r.mini.left = Math.ceil((end - g.clock()) / 1000);
+
+    // The TV draws the drops from their age, so every update says what the game clock reads now.
+    const push = () => { rain.now = g.clock(); g.push(); };
+
+    // The next word: about half the time one of somebody's topic (taking turns), otherwise any word.
+    let turn = 0, n = 0, lastX = 50;
+    const targets = [...new Set(Object.values(topic))];
+    function nextWord() {
+      const recent = new Set(rain.drops.map(d => d.wid));
+      let pool;
+      if (Math.random() < 0.5) pool = of(targets[turn++ % targets.length]);
+      else pool = words;
+      pool = pool.filter(w => !recent.has(w.id));
+      return g.pick(pool.length ? pool : words);
+    }
+    function drop() {
+      const w = nextWord();
+      let x;
+      do { x = 8 + Math.random() * 84; } while (Math.abs(x - lastX) < 18);
+      lastX = x;
+      rain.drops.push({ id: ++n, wid: w.id, text: w[learn], tags: tagsOf(w), x: Math.round(x), born: g.clock(), caught: [] });
+      // Only words still on screen (and a moment after) are kept.
+      rain.drops = rain.drops.filter(d => g.clock() - d.born < fall + 1500);
+      push();
+    }
+    // Where a drop is: 0 at the top, 1 at the bottom.
+    const pos = d => (g.clock() - d.born) / fall;
+
+    let nextDrop = g.clock();
+    await new Promise(resolve => {
+      let over = false;
+      const stop = () => { if (!over) { over = true; clearInterval(watch); r.tap = null; resolve(); } };
+      const watch = setInterval(() => {
+        if (!alive() || g.clock() >= end) return stop();
+        if (r.paused) return;
+        const left = Math.max(0, Math.ceil((end - g.clock()) / 1000));
+        if (left !== r.mini.left) { r.mini.left = left; if (left <= 3 && left > 0) g.tv({ s: 'tick' }); push(); }
+        if (g.clock() >= nextDrop && g.clock() < end - fall * 0.35) { drop(); nextDrop = g.clock() + EVERY_MS / g.SPEED; }
+      }, 50);
+      r.tap = (p, o) => {
+        if (over || !o || o.id !== rain.id || !topic[p.id] || r.paused) return;
+        // The word of this player's topic that's lowest on screen and not yet caught by them.
+        const mine = rain.drops
+          .filter(d => d.tags.includes(topic[p.id]) && !d.caught.includes(p.id) && pos(d) >= CATCH_FROM && pos(d) <= CATCH_TO)
+          .sort((a, b) => pos(b) - pos(a))[0];
+        if (mine) {
+          mine.caught.push(p.id);
+          r.mini.scores[p.id] = (r.mini.scores[p.id] || 0) + 1;
+          rain.last[p.id] = { ok: true, text: mine.text, at: Date.now() };
+          g.fx(p, 'coin');
+        } else {
+          r.mini.scores[p.id] = Math.max(0, (r.mini.scores[p.id] || 0) - 1);
+          rain.last[p.id] = { ok: false, at: Date.now() };
+          g.fx(p, 'wrong');
+        }
+        push();
+      };
+    });
+    if (!alive()) return null;
+    g.tv({ s: 'whistle' });
+    rain.over = true;
+    push();
+    await g.sleep(1500);
+    return { scores: r.mini.scores };
+  },
+};
+
+module.exports.TOPICS = TOPICS;
