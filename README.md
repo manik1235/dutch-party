@@ -39,6 +39,7 @@ npm start
   - **Snel, snel!** 30 seconds of questions, each at your own level.
   - **De tegelvloer** (team game): cross a river from island to island. For each stretch, the TV shows a clue like "tree", and the team spells the Dutch word (*boom*) one letter at a time, left to right. "ij" is one letter.
   - **De zinnenbrug** (team game): the same crossing, but each stretch is a sentence like "We eat bread.", built word by word (*Wij eten brood*).
+  - **Koken** (team game): cook as many dishes as you can. The TV shows a recipe in Dutch and reads it out (*twee eieren, melk, boter*). The ingredients are spread over the phones as pictures, with a few that aren't in the recipe. Whoever has an ingredient taps it into the pot, as many times as the recipe says. Three wrong ones and the dish burns, and a new recipe comes up. Phones at levels 1 and 2 also show each ingredient's name in your own language; higher levels see only the picture. Everyone gets 3 coins per dish, up to 12.
 
   Choose which minigames to play with the **Minigames** field in the lobby, which opens a checklist. In **Random order** (the default) they're dealt like a shuffled deck: each one comes up once before any repeats, and never twice in a row. **In order** takes turns. The TV remembers these choices.
 
@@ -75,6 +76,19 @@ Levels belong to each player, not to an age. They adjust as you play:
 - **Saved progress:** levels are saved by name in `data/players.json`, so you start where you left off next time. You can also change your level on your phone before a game starts.
 
 Everyone answers questions at their own level, so a mixed group can compete fairly.
+
+## Learning progress
+
+The game remembers how each player does on every word, and uses that to choose the next question. It works like a box of flashcards (spaced repetition):
+
+- **Missed words come back soon,** a few questions later in the same game, until you get them right.
+- **Words you know come back less often:** after a day, then a few days, then weeks. A word only moves up when you get it right after that wait, so "known" means you still remembered it on another day.
+- **New words are mixed in slowly.** When you're missing a lot of words, the game practises those before adding new ones.
+- **Core words** are the basics (numbers, family, *zijn*, *hebben*, *ja*, *nee*…). They come first among new words, and keep coming back even at higher levels until you know them well.
+- **My words:** the book button at the top of your phone shows how many words you know, are practising and haven't met yet, your core words, your tricky words and your streak (days played in a row).
+- **End of the game:** your phone shows how many you got right, any words you now know, and the words to practise. The TV shows each player's score too.
+
+Progress is saved per player and per learning language in `data/players.json`. Levels still move with "3 right in a row" for now.
 
 ## Sounds
 
@@ -144,9 +158,11 @@ The word list is `data/words.json`, created on first start. Edit it and the next
 - **`id`:** a permanent name for the word. It lets the game track progress per word, so don't change it once it's in use. New words can leave it out, and the game gives them one.
 - **`lvl`:** a level from 1 to 5.
 - **Language forms:** the word in each language, keyed by language code. A word can have more than two (for example `"de": "gemütlich"`).
-- **Optional extras:** `"core": true` for foundational words, `"tags": ["food"]` and `"note": "de hond"`.
+- **Optional extras:** `"core": true` for foundational words (`"core": false` to say a word isn't one), `"img": "🐶"` for a picture (an emoji for now), `"tags": ["food"]` and `"note": "de hond"`.
 
 Keep each meaning unique within a language, or two right-looking answers can appear in one question. The game needs at least 20 valid words, and falls back to the built-in list if the file is broken.
+
+When a new version of the game comes with new words or core words, bring your list up to date with `npm run update-words`. It adds words from the built-in list that yours doesn't have, marks core words and adds pictures, without changing anything you've edited. Your old file is kept as a backup. Words you deleted come back, so check the list it prints.
 
 Word lists in the old format (`{"nl": …, "en": …, "lvl": …}` with no `id`) are converted automatically when the game starts. The original is kept as `words.before-<date>.json`. The same happens to `players.json`, whose single level became a level per learning language.
 
@@ -203,7 +219,7 @@ npm test
 
 To try one minigame, choose only that one under **Minigames** in the lobby. (`DP_MINIGAMES=floor,bridge` sets which minigames new rooms start with, for testing.)
 
-`npm test` first checks the translation files (every key the code uses exists, and every language has the same keys and placeholders as English). Then it starts its own server on a spare port with a temporary data folder and plays a whole game with bot players. It checks that every phase is reached, pausing freezes the game, a late player can join, and the game returns to the lobby. It never touches `data/` or a game that's running. Options: `node scripts/bots.js --players 5 --rounds 6`.
+`npm test` first checks the translation files (every key the code uses exists, and every language has the same keys and placeholders as English). Then it checks the spaced repetition with a simulated learner (`scripts/test-progress.js`). Then it starts its own server on a spare port with a temporary data folder and plays a whole game with bot players. It checks that every phase is reached, pausing freezes the game, a late player can join, progress is saved, and the game returns to the lobby. It never touches `data/` or a game that's running. Options: `node scripts/bots.js --players 5 --rounds 6`.
 
 ## How it's built
 

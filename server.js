@@ -37,6 +37,7 @@ if (!fs.existsSync(WORDS_FILE)) fs.copyFileSync(DEFAULT_WORDS, WORDS_FILE);
 // ---------- words and saved players ----------
 // See lib/data.js for the file formats. Old-format files are converted (with a backup) when read.
 
+const Progress = require('./lib/progress');
 const { loadWords: readWords, loadSentences: readSentences, loadProfiles, languageCounts, isLang } = require('./lib/data');
 const loadWords = () => readWords(WORDS_FILE, DEFAULT_WORDS);
 const loadSentences = () => readSentences(SENTENCES_FILE, DEFAULT_SENTENCES);
@@ -54,11 +55,15 @@ function saveProfiles() {
 const nameKey = n => String(n).trim().toLowerCase();
 function profile(name) {
   const k = nameKey(name);
-  return profiles[k] || (profiles[k] = { name: String(name).trim(), levels: {}, answered: 0, correct: 0 });
+  return profiles[k] || (profiles[k] = { name: String(name).trim(), levels: {}, answered: 0, correct: 0, progress: {} });
 }
 // A player's level is kept per learning language.
 const savedLevel = (name, lang) => profile(name).levels[lang] || 1;
 function saveLevel(p) { profile(p.name).levels[p.learning] = p.level; saveProfiles(); }
+// Today in the server's local time, for streaks.
+const today = () => new Date().toLocaleDateString('sv-SE');
+// What a player has done this game, for the summary at the end.
+const newSession = () => ({ asked: 0, right: 0, learned: [], missed: [] });
 
 // ---------- game rules ----------
 
@@ -230,16 +235,16 @@ function makeQuestion(r, p, { word, dir, ctx, learn } = {}) {
   learn = learn || p.learning;
   const setting = DIRS.includes(r.settings.dir) ? r.settings.dir : 'mixed';
   dir = dir || (setting === 'mixed' ? pick(['meaning', 'say']) : setting);
-  let pool = r.words.filter(w => L.pools.includes(w.lvl) && w[learn]);
+  // Which word: spaced repetition from this player's progress (see lib/progress.js).
+  const stats = Progress.bank(profile(p.name), learn);
+  let pool = Progress.levelPool(r.words.filter(w => w[learn]), stats, L.pools);
   if (pool.length < L.opts) pool = r.words.filter(w => w[learn]);
   const own = ownLanguage(r, p, learn, pool, L.opts) || ownLanguage(r, p, learn, r.words, L.opts);
   pool = pool.filter(w => w[own]);
   let w = word && word[own] ? word : null;
-  if (!w) {
-    const fresh = pool.filter(x => !p.seen.has(x.id));
-    w = pick(fresh.length ? fresh : pool);
-  }
-  p.seen.add(w.id);
+  if (!w) w = Progress.choose(pool, stats, { recent: p.recent });
+  p.recent.push(w.id);
+  if (p.recent.length > 20) p.recent.shift();
   const from = dir === 'meaning' ? learn : own;
   const to = dir === 'meaning' ? own : learn;
   const answer = w[to];
@@ -278,6 +283,21 @@ function grade(r, p, correct) {
   saveLevel(p);
 }
 
+// Remembers how a player did on a word, for spaced repetition and the progress screen.
+function learnt(r, p, q, correct, ms) {
+  const w = r.words.find(x => x.id === q.wid);
+  if (!w) return;
+  const prof = profile(p.name);
+  Progress.markDay(prof, today());
+  const { learned } = Progress.record(Progress.bank(prof, q.learning), w, correct, ms);
+  const ses = p.session || (p.session = newSession());
+  ses.asked++;
+  if (correct) ses.right++;
+  else if (!ses.missed.includes(w.id)) ses.missed.push(w.id);
+  if (learned) { ses.learned.push(w.id); fx(p, 'yay', 'fx.learned', { word: w[q.learning] }); }
+  saveProfiles();
+}
+
 // Ask one player a question and wait for the answer.
 async function ask(r, p, q) {
   q.id = id(4); q.sent = clock(r);
@@ -287,7 +307,7 @@ async function ask(r, p, q) {
   p.q = null;
   const correct = !!(v && v.correct);
   // A question cut short by the end of a minigame, or asked while the phone was away, doesn't count against the level.
-  if (v || (!q.capped && p.sock)) grade(r, p, correct);
+  if (v || (!q.capped && p.sock)) { grade(r, p, correct); learnt(r, p, q, correct, v ? v.ms : Infinity); }
   if (p.sock) io.to(p.sock).emit('res', { id: q.id, correct, answer: q.answer, word: q.word, from: q.from, learning: q.learning, timeout: !v });
   return { correct, ms: v ? v.ms : Infinity };
 }
@@ -305,7 +325,7 @@ async function runGame(r) {
   const alive = () => r.gen === g;
   r.words = loadWords();
   r.sentences = loadSentences();
-  for (const p of r.players) { p.coins = 5; p.stars = 0; p.pos = 0; p.seen = new Set(); p.up = 0; p.down = 0; }
+  for (const p of r.players) { p.coins = 5; p.stars = 0; p.pos = 0; p.recent = []; p.session = newSession(); p.up = 0; p.down = 0; }
   r.ranking = null; r.mini = null;
   Object.assign(r, { paused: false, pausedAt: 0, pausedTotal: 0 });
   r.starAt = pickStar(r);
@@ -462,8 +482,8 @@ async function minigame(r, alive, mg) {
 
   if (out.team) {
     // Team games: everyone gets the same reward.
-    const { done, prize, crossed } = out.team;
-    r.mini.teamResult = { done, prize, crossed: !!crossed };
+    const { done, prize, crossed, unit } = out.team;
+    r.mini.teamResult = { done, prize, crossed: !!crossed, unit: unit || 'tv.teamIslands' };
     r.mini.result = r.players.map(p => {
       p.coins += prize;
       if (prize) fx(p, 'coin', 'fx.coins', { n: prize });
@@ -490,9 +510,19 @@ async function minigame(r, alive, mg) {
 
 function finish(r) {
   const order = r.players.slice().sort((a, b) => b.stars - a.stars || b.coins - a.coins);
-  r.ranking = order.map(p => ({
-    id: p.id, place: 1 + order.filter(o => o.stars > p.stars || (o.stars === p.stars && o.coins > p.coins)).length,
-  }));
+  r.ranking = order.map(p => {
+    const ses = p.session || newSession();
+    const show = id => { const w = r.words.find(x => x.id === id); return w ? { word: w[p.learning], meaning: w[p.speaks] || w.en || '' } : null; };
+    // Only words that are still known at the end count as learned, and those aren't "to practise".
+    const stats = Progress.bank(profile(p.name), p.learning);
+    const known = id => Progress.isKnown(stats[id], r.words.find(x => x.id === id));
+    return {
+      id: p.id, place: 1 + order.filter(o => o.stars > p.stars || (o.stars === p.stars && o.coins > p.coins)).length,
+      // What this player practised: shown on their phone and, briefly, on the TV.
+      asked: ses.asked, right: ses.right, learned: ses.learned.filter(known).map(show).filter(Boolean),
+      missed: ses.missed.filter(id => !known(id)).map(show).filter(Boolean).slice(0, 8), streak: Progress.currentStreak(profile(p.name), today()),
+    };
+  });
   Object.assign(r, { phase: 'end', turn: null, q: null, reveal: null, msg: M('msg.gameOver') });
   tv(r, { s: 'fanfare' });
   for (const x of r.ranking) {
@@ -627,7 +657,7 @@ io.on('connection', s => {
       // Players can also join a game that has started: they get the starting coins and play from the next turn.
       const late = r.phase !== 'lobby';
       const learning = LEARNABLE.includes(o.learning) ? o.learning : LEARNABLE[0];
-      p = { id: id(6), name, animal, level: savedLevel(name, learning), coins: late ? 5 : 0, stars: 0, pos: 0, seen: new Set(), sock: null, q: null, late, speaks: 'en', learning };
+      p = { id: id(6), name, animal, level: savedLevel(name, learning), coins: late ? 5 : 0, stars: 0, pos: 0, recent: [], session: newSession(), sock: null, q: null, late, speaks: 'en', learning };
       r.players.push(p);
       saveProfiles();
     }
@@ -667,6 +697,16 @@ io.on('connection', s => {
     p.q = null; p.answered = true;
     resolve(r, 'a:' + p.id, { correct: q.options[o.choice] === q.answer, ms: clock(r) - q.sent });
     if (q.ctx === 'listen') push(r);
+  });
+
+  // A player's learning progress, for the "My words" screen on their phone.
+  s.on('p:progress', (o, cb) => {
+    cb = reply(cb);
+    const [r, p] = me();
+    if (!p) return cb({ err: true });
+    const words = r.words && r.words.length ? r.words : loadWords();
+    const prof = profile(p.name);
+    cb({ ...Progress.summary(words, Progress.bank(prof, p.learning), p.learning, p.speaks), lang: p.learning, streak: Progress.currentStreak(prof, today()), best: (prof.streak && prof.streak.best) || 0 });
   });
 
   s.on('p:leave', () => {

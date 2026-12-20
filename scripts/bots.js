@@ -16,7 +16,7 @@ const { io } = require('socket.io-client');
 
 const arg = (name, def) => { const i = process.argv.indexOf('--' + name); return i > 0 ? +process.argv[i + 1] : def; };
 const PLAYERS = Math.min(7, Math.max(1, arg('players', 3)));
-const ROUNDS = arg('rounds', 4); // 4 rounds: every minigame once
+const ROUNDS = arg('rounds', 5); // 5 rounds: every minigame once
 const SPEED = arg('speed', 8);
 const LIMIT_MS = 4 * 60 * 1000;
 
@@ -53,6 +53,28 @@ function writeOldData() {
   fs.writeFileSync(path.join(dataDir, 'words.json'), JSON.stringify(words));
   fs.writeFileSync(path.join(dataDir, 'players.json'), JSON.stringify({ anna: { name: 'Anna', level: 3, answered: 10, correct: 7 } }));
 }
+// Learning progress: every answer is saved per word, the end screen has a summary, and phones can
+// ask for their progress.
+async function checkProgress(s, all) {
+  const bots = all.filter(b => s.players.some(p => p.id === b.pid)); // not the one removed by the TV
+  for (const b of bots) {
+    const r = s.ranking.find(x => x.id === b.pid);
+    if (b.questions && (!r || !(r.asked > 0))) fail(b.name + "'s end summary has no words practised");
+    if (r && r.right > r.asked) fail(b.name + ' has more right answers than questions in the summary');
+  }
+  await pause(800); // players.json is saved shortly after changes
+  const players = JSON.parse(fs.readFileSync(path.join(dataDir, 'players.json'), 'utf8'));
+  for (const b of bots) {
+    const prog = players[b.name.toLowerCase()] && players[b.name.toLowerCase()].progress;
+    const n = prog && prog.nl ? Object.keys(prog.nl).length : 0;
+    if (b.questions && !n) fail(b.name + ' has no word progress saved');
+    if (!(players[b.name.toLowerCase()].streak || {}).days) fail(b.name + ' has no streak saved');
+  }
+  const d = await new Promise(res => bots[0].s.emit('p:progress', null, res));
+  if (!d || d.err || d.known + d.learning + d.fresh !== d.total || !(d.learning + d.known > 0) || !(d.streak >= 1)) fail('the progress screen data looks wrong: ' + JSON.stringify(d && { ...d, tricky: d.tricky && d.tricky.length, recent: d.recent && d.recent.length }));
+  else log(`progress for ${bots[0].name}: ${d.known} known, ${d.learning} practising, ${d.fresh} new, ${d.tricky.length} tricky, streak ${d.streak}`);
+}
+
 function checkConvertedData() {
   const files = fs.readdirSync(dataDir);
   const words = JSON.parse(fs.readFileSync(path.join(dataDir, 'words.json'), 'utf8'));
@@ -74,7 +96,7 @@ function startServer() {
     server.stdout.on('data', d => { if (/running on port/.test(String(d))) resolve(); });
     server.stderr.on('data', d => { serverErr += d; });
     server.on('exit', c => reject(new Error('server exited with code ' + c)));
-    setTimeout(() => reject(new Error('server did not start')), 10000);
+    setTimeout(() => reject(new Error('server did not start')), 30000); // slow disks can take a while
   });
 }
 
@@ -104,6 +126,19 @@ function bot(code, name) {
   // then switch to what most of them picked. Agreeing on a wrong piece tests damage and falls.
   me.tapper = setInterval(() => {
     const st = me.lastState;
+    // Koken: tap an ingredient the recipe still needs (usually), then wait to see what happened.
+    const k = st && st.phase === 'cook' && !st.paused && st.mini.cook;
+    if (k) {
+      const hand = k.hands[me.pid] || [];
+      const at = k.event ? k.event.at : 0;
+      if (!hand.length || me.cookWait === k.deal + at || (k.event && ['done', 'burnt'].includes(k.event.type) && Date.now() - at < 2500)) return;
+      const need = hand.map((x, i) => [x, i]).filter(([x]) => k.lines.some(l => l.id === x.id && l.got < l.need));
+      if (!need.length && Math.random() < 0.9) return; // nothing for me: let the others cook
+      const pickOne = need.length && Math.random() < 0.85 ? need[Math.floor(Math.random() * need.length)] : [null, Math.floor(Math.random() * hand.length)];
+      me.cookWait = k.deal + at;
+      s.emit('p:tile', { id: k.deal, i: pickOne[1] });
+      return;
+    }
     const c = st && st.mini && st.mini.cross;
     if (!c || st.phase !== 'tiles' || st.paused || c.landing || !c.pieces.length) return;
     const open = c.pieces.filter(x => !x.sunk);
@@ -226,6 +261,13 @@ function bot(code, name) {
       log('pause and resume during the minigame: ok');
     }
 
+    if (s.phase === 'cook' && s.mini.cook) {
+      const c = s.mini.cook;
+      const dealt = Object.values(c.hands).flat();
+      for (const l of c.lines) if (l.got < l.need && !dealt.some(x => x.id === l.id)) fail('nobody has the ' + l.id + ' the recipe needs');
+      if (Object.keys(c.hands).length && Object.values(c.hands).some(h => !h.length)) fail('a phone got no ingredients');
+      if (c.lines.some(l => l.got > l.need)) fail('a recipe line has more than it needs');
+    }
     if (s.phase === 'tiles' && s.mini.cross) {
       const c = s.mini.cross;
       if (c.chances < 1 || c.chances > c.maxChances) fail('chances out of range: ' + c.chances);
@@ -235,7 +277,8 @@ function bot(code, name) {
     }
     if (s.phase === 'miniend' && s.mini.teamResult && !seenTeam.has(s.mini.type)) {
       seenTeam.add(s.mini.type);
-      log(`team game ${s.mini.type}: ${s.mini.teamResult.done} islands, ${s.mini.teamResult.crossed ? 'crossed' : 'not crossed'}, ${s.mini.cross ? s.mini.cross.falls : '?'} falls, +${s.mini.teamResult.prize} coins each`);
+      if (s.mini.type === 'koken') log(`team game koken: ${s.mini.teamResult.done} dishes, +${s.mini.teamResult.prize} coins each`);
+      else log(`team game ${s.mini.type}: ${s.mini.teamResult.done} islands, ${s.mini.teamResult.crossed ? 'crossed' : 'not crossed'}, ${s.mini.cross ? s.mini.cross.falls : '?'} falls, +${s.mini.teamResult.prize} coins each`);
       if (!s.mini.result.every(x => x.prize === s.mini.teamResult.prize)) fail('team game rewards are not the same for everyone');
     }
 
@@ -245,11 +288,12 @@ function bot(code, name) {
       const want = ['turn', 'moving', 'intro', 'listen', 'miniend', 'end'];
       if (ROUNDS >= 2) want.push('speed');
       if (ROUNDS >= 3) want.push('tiles');
-      if (ROUNDS >= 4 && !(seenTeam.has('floor') && seenTeam.has('bridge'))) fail('both team games should have run in 4 rounds');
+      if (ROUNDS >= 5 && !['floor', 'bridge', 'koken'].every(x => seenTeam.has(x))) fail('all three team games should have run in 5 rounds');
+      if (ROUNDS >= 5 && !seen.has('cook')) fail('Koken never reached its kitchen');
       // Random order deals every minigame once before any repeats.
-      const firstFour = minisPlayed.slice(0, 4).map(x => x.replace(/^\d+/, ''));
+      const firstFive = minisPlayed.slice(0, 5).map(x => x.replace(/^\d+/, ''));
       log('minigames played: ' + minisPlayed.map(x => x.replace(/^\d+/, '')).join(', '));
-      if (ROUNDS >= 4 && new Set(firstFour).size !== 4) fail('a minigame repeated before all four were played: ' + firstFour.join(', '));
+      if (ROUNDS >= 5 && new Set(firstFive).size !== 5) fail('a minigame repeated before all five were played: ' + firstFive.join(', '));
       for (const w of want) if (!seen.has(w)) fail('never reached phase "' + w + '"');
       if (!pauseTested && ROUNDS >= 2) fail('the speed minigame never ran, so pause was not tested');
       if (!readySeen) fail('minigame intros never waited for players to be ready');
@@ -268,6 +312,7 @@ function bot(code, name) {
         if (b !== late && b.questions === 0) fail(b.name + ' never got a question');
       }
       checkConvertedData();
+      await checkProgress(s, bots.concat(late ? [late] : []));
       // Back to the lobby must work and keep the players.
       host.emit('host:lobby');
       await pause(300);

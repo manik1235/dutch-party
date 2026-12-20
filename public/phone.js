@@ -177,6 +177,27 @@ $('o-more').onchange = () => {
 };
 $('leave').onclick = () => { sock.emit('p:leave'); me = null; tab.set('dp-me', null); st = null; $('sheet').hidden = true; showJoin(); };
 
+// ----- my words: learning progress -----
+const wordList = (list, missed) => `<ul class="wl">${list.map(w => `<li><b lang="${esc(learnLang())}">${esc(w.word)}</b><span>${esc(w.meaning)}${missed && w.w ? ` <em>${esc(t('ph.missed', { n: w.w }))}</em>` : ''}</span></li>`).join('')}</ul>`;
+const learnLang = () => { const p = mine(); return (p && p.learning) || 'nl'; };
+function showWords() {
+  $('wbody').innerHTML = '';
+  $('wsheet').hidden = false;
+  sock.emit('p:progress', null, d => {
+    if (!d || d.err) return;
+    const pct = d.core ? Math.round(d.coreKnown / d.core * 100) : 0;
+    $('wbody').innerHTML = `
+      <p class="streak">🔥 ${esc(t('ph.streak', { n: d.streak }))}${d.best > d.streak ? ` <small>${esc(t('ph.bestStreak', { n: d.best }))}</small>` : ''}</p>
+      <div class="counts"><div class="k"><b>${d.known}</b><small>${esc(t('ph.knownCount'))}</small></div><div class="l"><b>${d.learning}</b><small>${esc(t('ph.learningCount'))}</small></div><div><b>${d.fresh}</b><small>${esc(t('ph.newCount'))}</small></div></div>
+      ${d.core ? `<h4>${esc(t('ph.coreKnown', { n: d.coreKnown, total: d.core }))}</h4><div class="meter" role="img" aria-label="${pct}%"><i style="width:${pct}%"></i></div><p class="hint">${esc(t('ph.coreHint'))}</p>` : ''}
+      <h4>${esc(t('ph.tricky'))}</h4>${d.tricky.length ? wordList(d.tricky, true) : `<p class="hint">${esc(t('ph.noTricky'))}</p>`}
+      <h4>${esc(t('ph.recentLearned'))}</h4>${d.recent.length ? wordList(d.recent) : `<p class="hint">${esc(t('ph.noLearned'))}</p>`}`;
+  });
+}
+$('mywords').onclick = showWords;
+$('wclose').onclick = () => { $('wsheet').hidden = true; };
+$('wsheet').onclick = e => { if (e.target === $('wsheet')) $('wsheet').hidden = true; };
+
 // ----- game state -----
 sock.on('state', s => {
   const was = st;
@@ -198,6 +219,7 @@ function render() {
   $('nums').innerHTML = st.phase === 'lobby' ? '' : `<span class="s">★ ${p.stars}</span><span class="c">● ${p.coins}</span>`;
   if (curQ) return; // the question screen draws itself
   if (st.phase === 'tiles') { drawCrossing(); return; }
+  if (st.phase === 'cook') { drawKitchen(); return; }
   const html = screen(p);
   if (html !== $('main').dataset.h) { $('main').innerHTML = html; $('main').dataset.h = html; }
   const key = [st.phase, st.turn, !!st.reveal, st.paused].join('|');
@@ -251,14 +273,20 @@ function screen(p) {
     case 'miniend': {
       if (s.mini.teamResult) {
         const tr = s.mini.teamResult;
-        return `<p>${e('mini.' + s.mini.type + '.title')}</p><div class="place">${tr.done}</div><h2>${tr.crossed ? e('tv.teamCrossed') : e('tv.teamIslands', { n: tr.done })}</h2><p>${tr.prize ? e('ph.teamPrize', { n: tr.prize }) : e('ph.teamNone')}</p>`;
+        return `<p>${e('mini.' + s.mini.type + '.title')}</p><div class="place">${tr.done}</div><h2>${tr.crossed ? e('tv.teamCrossed') : e(tr.unit || 'tv.teamIslands', { n: tr.done })}</h2><p>${tr.prize ? e('ph.teamPrize', { n: tr.prize }) : e('ph.teamNone')}</p>`;
       }
       const r = s.mini.result.find(x => x.id === p.id);
       return r ? `<p>${e('mini.label')}</p><div class="place">${esc(I18N.ordinal(r.place))}</div><h2>${e('ph.points', { n: r.score })}</h2><p>${r.prize ? e('ph.prize', { n: r.prize }) : e('ph.noPrize')}</p>` : '';
     }
     case 'end': {
       const r = s.ranking.find(x => x.id === p.id);
-      return r ? `<p>${e('ph.gameOver')}</p><div class="place">${esc(I18N.ordinal(r.place))}</div><h2>${e(r.place === 1 ? 'ph.youWin' : 'ph.wellPlayed')}</h2><p>★ ${p.stars} · ● ${p.coins}</p>` : '';
+      if (!r) return '';
+      // What you practised this game, and what to practise next.
+      const sum = r.asked ? `<div class="sum"><p>${e('ph.practised', { n: r.asked, right: r.right })}</p>
+        ${r.streak ? `<p class="streak">🔥 ${e('ph.streak', { n: r.streak })}</p>` : ''}
+        ${r.learned.length ? `<h4>${e('ph.learnedNew')}</h4>${wordList(r.learned)}` : ''}
+        ${r.missed.length ? `<h4>${e('ph.practiseThese')}</h4>${wordList(r.missed)}` : ''}</div>` : '';
+      return `<p>${e('ph.gameOver')}</p><div class="place">${esc(I18N.ordinal(r.place))}</div><h2>${e(r.place === 1 ? 'ph.youWin' : 'ph.wellPlayed')}</h2><p>★ ${p.stars} · ● ${p.coins}</p>${sum}`;
     }
     default: return '';
   }
@@ -295,6 +323,7 @@ function drawCrossing() {
   const key = c.stepId + ':' + c.pieces.map(x => x.sunk ? 1 : 0).join('');
   if ($('main').dataset.cross !== key) {
     $('main').dataset.cross = key;
+    $('main').dataset.cook = '';
     $('main').dataset.h = '';
     $('main').innerHTML = `<p class="ask">${esc(t('tv.clue'))}</p><div class="prompt sm" id="tclue"></div><div class="tslots" id="tslots"></div>
       <p class="danger" id="tdanger" role="alert"></p>
@@ -319,7 +348,36 @@ function drawCrossing() {
     : c.picks[p.id] != null ? (waiting.length ? t('tv.waitingFor', { names: waiting.join(', ') }) : t('ph.yourPick'))
       : '';
 }
+// ----- Koken: this phone's ingredients -----
+// Pictures only from level 3; levels 1 and 2 also see the name in their own language.
+let cookFlash = 0;
+function drawKitchen() {
+  const c = st.mini.cook, p = mine();
+  const hand = (c && c.hands[p.id]) || [];
+  const named = p.level <= 2;
+  const key = c && c.deal + ':' + named;
+  if ($('main').dataset.cook !== key) {
+    $('main').dataset.cross = '';
+    $('main').dataset.cook = key || '';
+    $('main').innerHTML = `<p class="ask">${esc(t('ph.cookLook'))}</p>
+      <div class="hand">${hand.map((x, i) => { const name = x.names[p.speaks] || x.names.en || ''; return `<button class="ing" data-ing="${i}" aria-label="${esc(name)}"><span aria-hidden="true">${x.img}</span>${named ? `<small>${esc(name)}</small>` : ''}</button>`; }).join('')}</div>
+      <p class="xstat" id="kstat" aria-live="polite"></p>`;
+  }
+  // A flash on the button you just tapped: green into the pot, red for a mess.
+  const ev = c && c.event;
+  if (ev && ev.by === p.id && ev.at !== cookFlash && (ev.type === 'in' || ev.type === 'wrong')) {
+    cookFlash = ev.at;
+    const b = [...document.querySelectorAll('#main [data-ing]')].find(x => x.querySelector('span').textContent === ev.img);
+    if (b) { b.classList.remove('ok', 'no'); void b.offsetWidth; b.classList.add(ev.type === 'in' ? 'ok' : 'no'); }
+  }
+  const busy = ev && (ev.type === 'done' || ev.type === 'burnt') && Date.now() - ev.at < 2500;
+  document.querySelectorAll('#main [data-ing]').forEach(b => { b.disabled = !!busy; });
+  $('kstat').textContent = !ev ? '' : ev.type === 'done' ? t('tv.dishDone', { dish: ev.name }) : ev.type === 'burnt' ? t('tv.burnt') : ev.type === 'wrong' && ev.by === p.id ? t(ev.enough ? 'tv.tooMuch' : 'tv.mess') : '';
+}
+
 $('main').addEventListener('click', e => {
+  const k = e.target.closest('[data-ing]');
+  if (k && st && st.mini && st.mini.cook) { sock.emit('p:tile', { id: st.mini.cook.deal, i: +k.dataset.ing }); return; }
   const b = e.target.closest('[data-piece]');
   if (!b || !st || !st.mini || !st.mini.cross) return;
   sock.emit('p:tile', { id: st.mini.cross.stepId, i: +b.dataset.piece });

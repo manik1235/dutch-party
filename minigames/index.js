@@ -8,8 +8,8 @@
 //   music   TV music track while it runs ('mini' or null for silence)
 //   team    true when the whole room plays together and shares the reward
 //   run(g)  plays it. g is the game context from server.js (room, timing, questions, sounds…).
-//           Returns { scores: { playerId: points } } for a contest, or { team: { done, prize } } for a
-//           team game, or null if the game was stopped.
+//           Returns { scores: { playerId: points } } for a contest, or { team: { done, prize, unit } } for a
+//           team game (unit: locale key for what "done" counts, like tv.dishes), or null if it was stopped.
 //
 // To add one: write a file like these, add it to this list, add its texts to the locale files (title,
 // TV intro, phone intro), and give it a screen in tv.js and phone.js if it needs a new phase.
@@ -19,4 +19,5 @@ module.exports = [
   require('./speed'),
   require('./floor'),
   require('./bridge'),
+  require('./koken'),
 ];

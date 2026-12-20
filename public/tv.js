@@ -327,10 +327,12 @@ function renderGame() {
   $('pause').hidden = st.phase === 'end';
   $('pause').textContent = st.paused ? t('tv.resume') : t('tv.pause');
   // Minigame instructions and the team crossing replace the board with their own full-size screen.
-  const full = st.phase === 'tiles' || st.phase === 'intro';
+  const full = st.phase === 'tiles' || st.phase === 'intro' || st.phase === 'cook';
   $('board').hidden = full;
   $('crossing').hidden = !full;
-  if (full) $('crossing').innerHTML = st.phase === 'intro' ? introScreen(st) : crossingScreen(st);
+  if (full) $('crossing').innerHTML = st.phase === 'intro' ? introScreen(st) : st.phase === 'cook' ? cookScreen(st) : crossingScreen(st);
+  if (st.phase === 'tiles') afterCrossing();
+  if (st.phase === 'cook') fitLines($('crossing'));
   renderBoard();
   $('round').textContent = t('tv.round', { n: Math.min(st.round, st.rounds), total: st.rounds });
   $('msg').textContent = I18N.msg(st.msg);
@@ -378,6 +380,8 @@ function center() {
       return ''; // shown full size, see introScreen()
     case 'tiles':
       return ''; // the crossing has its own board, see crossingScreen()
+    case 'cook':
+      return ''; // the kitchen has its own board, see cookScreen()
     case 'listen': {
       const head = `<h3>${esc(t('tv.word', { i: s.mini.i, n: s.mini.n }))}</h3>`;
       if (s.reveal) {
@@ -394,15 +398,15 @@ function center() {
     case 'miniend':
       if (s.mini.teamResult) {
         const tr = s.mini.teamResult;
-        return `<h3>${esc(t('mini.' + s.mini.type + '.title'))}</h3><h2>${esc(t('tv.teamResult'))}</h2><div class="word">${esc(tr.crossed ? t('tv.teamCrossed') : t('tv.teamIslands', { n: tr.done }))}</div><p>${esc(tr.prize ? t('tv.teamPrize', { n: tr.prize }) : t('tv.teamNone'))}</p><div class="row">${s.players.map(x => `<div class="who">${face(x.animal, 64)}${esc(x.name)}</div>`).join('')}</div>`;
+        return `<h3>${esc(t('mini.' + s.mini.type + '.title'))}</h3><h2>${esc(t('tv.teamResult'))}</h2><div class="word">${esc(tr.crossed ? t('tv.teamCrossed') : t(tr.unit || 'tv.teamIslands', { n: tr.done }))}</div><p>${esc(tr.prize ? t('tv.teamPrize', { n: tr.prize }) : t('tv.teamNone'))}</p><div class="row">${s.players.map(x => `<div class="who">${face(x.animal, 64)}${esc(x.name)}</div>`).join('')}</div>`;
       }
       return `<h2>${esc(t('tv.miniResults'))}</h2><div class="results">${s.mini.result.map(r => { const x = player(r.id); return x ? `<div class="res"><span class="pl">${esc(I18N.ordinal(r.place))}</span>${face(x.animal, 44)}<span>${esc(x.name)} · ${esc(t('tv.points', { n: r.score }))}</span><em>${r.prize ? '+' + r.prize + ' ●' : ''}</em></div>` : ''; }).join('')}</div>`;
     case 'end': {
       const rk = s.ranking.map(r => ({ ...r, p: player(r.id) })).filter(r => r.p);
       const top = rk.slice(0, 3);
       const order = top.length === 3 ? [top[1], top[0], top[2]] : top.length === 2 ? [top[1], top[0]] : top;
-      const h = { 1: 22, 2: 15, 3: 10 };
-      return `<h2>${esc(t('tv.wins', { name: rk[0] ? rk[0].p.name : '' }))}</h2><div class="podium">${order.map(r => `<div class="pod">${face(r.p.animal, 90)}<b>${esc(r.p.name)}</b><small>★ ${r.p.stars} · ● ${r.p.coins}</small><div style="height:${h[r.place] || 8}vmin">${r.place}</div></div>`).join('')}</div>${rk.length > 3 ? `<p>${rk.slice(3).map(r => esc(I18N.ordinal(r.place)) + ' ' + esc(r.p.name)).join(' · ')}</p>` : ''}<button class="big" id="tolobby">${esc(t('tv.backToLobby'))}</button>`;
+      const h = { 1: 12, 2: 8, 3: 5 };
+      return `<h2 class="endh">${esc(t('tv.wins', { name: rk[0] ? rk[0].p.name : '' }))}</h2><div class="podium">${order.map(r => `<div class="pod">${face(r.p.animal, 60)}<b>${esc(r.p.name)}</b><small>★ ${r.p.stars} · ● ${r.p.coins}</small>${r.asked ? `<small class="lw">${esc(t('tv.rightOf', { right: r.right, asked: r.asked }))}${r.learned.length ? ` · <b>${esc(t('tv.learnedN', { n: r.learned.length }))}</b>` : ''}</small>` : ''}<div style="height:${h[r.place] || 8}vmin">${r.place}</div></div>`).join('')}</div>${rk.length > 3 ? `<p>${rk.slice(3).map(r => esc(I18N.ordinal(r.place)) + ' ' + esc(r.p.name) + (r.learned && r.learned.length ? ' (' + esc(t('tv.learnedN', { n: r.learned.length })) + ')' : '')).join(' · ')}</p>` : ''}<button class="big" id="tolobby">${esc(t('tv.backToLobby'))}</button>`;
     }
     default:
       return '';
@@ -421,16 +425,22 @@ function introScreen(s) {
 }
 
 // ----- the team crossing (tile floor, sentence bridge) -----
-// The whole board area becomes a river. Pieces (letters or words) float down it in lanes, each showing
-// the faces of the players who picked it. When everyone agrees, that piece drops into the bridge along
-// the bottom. The built part of the bridge wobbles when it's damaged.
+// A pond with pieces (letters or words) bobbing in place, and the bridge along the bottom. The team
+// stands at the end of the bridge built so far. Each player's fishing line goes out to the piece they
+// picked; when everyone agrees, that piece is reeled in to the gap next to them. Right builds the
+// bridge, wrong crashes into it.
 // The screen redraws every second for the countdown, so animations are timed from the clock (a
 // negative delay) to carry on smoothly instead of restarting.
-const DRIFT = 12; // seconds for a piece to float down its lane
 let lastEvent = 0, eventUntil = 0, landKey = '', landAt = 0;
 const since = (t0, period) => (((Date.now() - t0) / 1000) % period).toFixed(2);
-// Text size by length, so longer words still fit (see the roadmap for a better solution).
-const fit = (label, words) => ' len' + (words ? (label.length <= 4 ? 1 : label.length <= 7 ? 2 : label.length <= 10 ? 3 : 4) : 1);
+// Where pieces float in the pond (centre, in % of the pond), spread out so they never overlap.
+const SPOTS = [[20, 26], [52, 20], [82, 30], [32, 64], [66, 66], [86, 72]];
+function spotsFor(stepId, n) {
+  let h = 0; for (const ch of String(stepId)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const order = SPOTS.map((_, i) => i);
+  for (let i = order.length - 1; i > 0; i--) { h = (h * 1103515245 + 12345) >>> 0; const j = h % (i + 1); [order[i], order[j]] = [order[j], order[i]]; }
+  return order.slice(0, n).sort((x, y) => x - y).map(i => SPOTS[i]);
+}
 
 function crossingScreen(s) {
   const c = s.mini.cross;
@@ -442,31 +452,30 @@ function crossingScreen(s) {
   const recent = Date.now() < eventUntil;
   const danger = c.chances < c.maxChances;
   const shaky = danger ? (c.chances === 1 ? ' shaky2' : ' shaky') : '';
-  const faces = ids => ids.map(id => { const p = player(id); return p ? face(p.animal, 40) : ''; }).join('');
 
-  // The landing piece: when everyone agreed, it floats down and drops into the gap.
   const lk = c.landing ? c.stepId + ':' + c.landing.i : '';
   if (lk !== landKey) { landKey = lk; landAt = Date.now(); }
-  const landing = c.landing ? `animation-delay:-${since(landAt, 99)}s` : '';
 
-  // The river: one lane per piece that hasn't sunk.
-  const pickers = i => Object.keys(c.picks).filter(id => c.picks[id] === i);
-  const lanes = c.pieces.map(pc => {
-    if (pc.sunk) return `<div class="lane"><div class="ripple" style="animation-delay:-${since(0, 3)}s"></div></div>`;
-    const who = pickers(pc.i);
+  // The pond: every piece that hasn't sunk, bobbing in its own spot.
+  const spots = spotsFor(c.stepId, c.pieces.length);
+  const pond = c.pieces.map((pc, k) => {
+    if (pc.sunk) return '';
+    const [x, y] = spots[k];
     const going = c.landing && c.landing.i === pc.i;
-    const style = going ? landing : `animation-delay:-${since(0 - pc.i * 3100, DRIFT)}s`;
-    return `<div class="lane"><div class="piece${fit(pc.label, words)}${who.length ? ' picked' : ''}${going ? ' going' : ''}" style="${style}"><b>${show(pc.label)}</b><span class="pk">${faces(who)}</span></div></div>`;
+    const delay = going ? '' : `animation-delay:-${since(0 - k * 900, 3.2)}s;`;
+    const picked = Object.values(c.picks).includes(pc.i);
+    return `<div class="piece${going ? ' going' : ''}${picked ? ' picked' : ''}" data-i="${pc.i}" style="left:${x}%;top:${y}%;${delay}"><b class="fit">${show(pc.label)}</b></div>`;
   }).join('');
+  const crack = recent && (ev.type === 'wrong' || ev.type === 'fall');
 
-  // The bridge along the bottom: built planks, the gap being filled, and the gaps still to come.
-  const team = s.players.map(x => face(x.animal, 40)).join('');
+  // The bridge: built planks, the gap being filled now, and the gaps still to come. The team stands
+  // at the end of the built part, each with a fishing rod.
+  const team = `<div class="xteam">${s.players.map(x => `<span class="angler${x.on ? '' : ' off'}" data-pid="${x.id}">${face(x.animal, 40)}</span>`).join('')}</div>`;
   const here = c.step - 1;
   const planks = [];
   for (let i = 0; i < c.item.slots; i++) {
-    if (i < c.step) planks.push(`<div class="plank on${fit(c.item.filled[i], words)}${shaky}">${show(c.item.filled[i])}${i === here ? `<div class="xteam">${team}</div>` : ''}</div>`);
-    else if (i === c.step && c.landing) planks.push(`<div class="plank gap now"><div class="plank on drop${fit(c.landing.label, words)}" style="${landing}">${show(c.landing.label)}</div></div>`);
-    else planks.push(`<div class="plank gap${i === c.step ? ' now' : ''}">${i === c.step ? '?' : ''}</div>`);
+    if (i < c.step) planks.push(`<div class="plank on${i === here ? ' here' : ''}${shaky}${i === c.step - 1 && recent && ev.type === 'right' ? ' new" style="animation-delay:-' + ((Date.now() - eventUntil + 2600) / 1000).toFixed(2) + 's' : ''}">${i === here ? team : ''}<span class="fit">${show(c.item.filled[i])}</span></div>`);
+    else planks.push(`<div class="plank gap${i === c.step ? ' now' : ''}${i === c.step && crack ? ' crack' : ''}">${i === c.step ? (crack ? '💥' : '?') : ''}</div>`);
   }
 
   // What's happening, in words as well as on screen.
@@ -480,7 +489,7 @@ function crossingScreen(s) {
   else if (c.agreeing || c.landing) status = `<p class="xstat ok">${esc(t('tv.agree'))}</p>`;
   else if (waiting.length) status = `<p class="xstat">${esc(t('tv.waitingFor', { names: waiting.join(', ') }))}</p>`;
   else status = `<p class="xstat">${esc(t(words ? 'tv.pickWord' : 'tv.pickLetter'))}</p>`;
-  const caution = danger && !(recent && (ev.type === 'wrong' || ev.type === 'fall')) ? `<span class="caution">⚠ ${esc(t('tv.careful', { n: c.chances }))}</span>` : '';
+  const caution = danger && !crack ? `<span class="caution">⚠ ${esc(t('tv.careful', { n: c.chances }))}</span>` : '';
 
   const pips = Array.from({ length: c.maxChances }, (_, i) => `<span class="pip${i < c.chances ? ' on' : ''}" aria-hidden="true"></span>`).join('');
   const isl = Array.from({ length: c.islands }, (_, i) => `<span class="isl${i < c.reached ? ' on' : ''}${i === c.reached ? ' cur' : ''}" aria-hidden="true"></span>`).join('');
@@ -491,9 +500,138 @@ function crossingScreen(s) {
         <div class="xpips">${pips}<span>${esc(t('tv.chances', { n: c.chances }))}</span></div></div>
       <div class="count${s.mini.left <= 10 ? ' low' : ''}">${s.mini.left}</div>
     </div>
-    <div class="xflow" style="--flow:-${since(0, 4)}s">${lanes}</div>
-    <div class="xbridge"><div class="bank${here < 0 ? shaky : ''}">${here < 0 ? `<div class="xteam">${team}</div>` : ''}</div>${planks.join('')}<div class="bank far${c.reached + 1 >= c.islands ? ' shore' : ''}"></div></div>
-    <div class="xfoot">${status}${caution}</div>`;
+    <div class="xpond" style="--wave:-${since(0, 6)}s">${pond}</div>
+    <div class="xbridge"><div class="bank${here < 0 ? shaky : ''}">${here < 0 ? team : ''}</div>${planks.join('')}<div class="bank far${c.reached + 1 >= c.islands ? ' shore' : ''}"></div></div>
+    <div class="xfoot">${status}${caution}</div>
+    <svg class="xlines" aria-hidden="true"></svg>`;
+}
+
+// ----- Koken: the kitchen -----
+// The recipe on the left, in the learning language only: an ingredient's picture appears once it's in
+// the pot. The pot on the right: whatever a player taps drops in (or bounces off, if it's wrong).
+let cookEvent = 0, cookUntil = 0, cookAt = 0;
+function cookScreen(s) {
+  const c = s.mini.cook;
+  if (!c || !c.dish) return `<div class="xwait"><h2>${esc(t('mini.koken.title'))}</h2></div>`;
+  const ev = c.event || {};
+  if (ev.at !== cookEvent) { cookEvent = ev.at; cookAt = Date.now(); cookUntil = Date.now() + 2600; setTimeout(() => { if (st && st.phase === 'cook') renderGame(); }, 2700); }
+  const recent = Date.now() < cookUntil;
+  const ago = `animation-delay:-${((Date.now() - cookAt) / 1000).toFixed(2)}s`;
+  const who = id => { const p = player(id); return p ? face(p.animal, 40) : ''; };
+  const lines = c.lines.map(l => {
+    const done = l.got >= l.need;
+    const dots = l.need > 1 ? `<span class="kdots" aria-hidden="true">${Array.from({ length: l.need }, (_, i) => `<i class="${i < l.got ? 'on' : ''}"></i>`).join('')}</span>` : '';
+    return `<li class="${done ? 'done' : ''}"><span class="kimg" aria-hidden="true">${done ? l.img : ''}</span><span>${esc(l.text)}</span>${dots}${done ? '<b class="tick" aria-hidden="true">✓</b>' : ''}</li>`;
+  }).join('');
+  // The pot: what's in it floats in the soup; the latest drops in from above, or bounces off.
+  const soup = c.pot.slice(-8).map((img, i) => `<span style="left:${12 + (i * 37) % 70}%;animation-delay:-${(i * 0.7).toFixed(1)}s">${img}</span>`).join('');
+  let fly = '';
+  if (recent && ev.type === 'in') fly = `<div class="kfly in" style="${ago}">${ev.img}<span class="kby">${who(ev.by)}</span></div>`;
+  if (recent && ev.type === 'wrong') fly = `<div class="kfly out" style="${ago}">${ev.img}<span class="kby">${who(ev.by)}</span></div><div class="kpuff" style="${ago}">💨</div>`;
+  const burnt = recent && ev.type === 'burnt';
+  const ready = recent && ev.type === 'done';
+  const pips = Array.from({ length: c.maxMess }, (_, i) => `<span class="pip${i < c.maxMess - c.mess ? ' on' : ''}" aria-hidden="true"></span>`).join('');
+  let status;
+  if (ready) status = `<p class="xstat ok">${esc(t('tv.dishDone', { dish: ev.name }))}</p>`;
+  else if (burnt) status = `<p class="xstat bad">${esc(t('tv.burnt'))}</p>`;
+  else if (recent && ev.type === 'wrong') status = `<p class="xstat bad" role="alert">${esc(t(ev.enough ? 'tv.tooMuch' : 'tv.mess'))}</p>`;
+  else if (ev.type === 'time') status = `<p class="xstat bad">${esc(t('tv.cookTime'))}</p>`;
+  else status = `<p class="xstat">${esc(t('ph.cookLook'))}</p>`;
+  const trans = (c.dish.names && (c.dish.names[I18N.lang] || c.dish.names.en)) || '';
+  return `<div class="xhead">
+      <div class="xclue"><small>${esc(t('tv.recipe'))}</small><b lang="${esc(s.learning)}">${esc(c.dish.name)}</b>${trans && trans !== c.dish.name ? `<small class="ktrans">${esc(trans)}</small>` : ''}</div>
+      <div class="xinfo"><div class="xpips">${pips}<span>${esc(t('tv.messes', { n: c.maxMess - c.mess }))}</span></div>
+        <div class="kserved">🍽️ ${esc(t('tv.dishes', { n: c.dishes }))}</div></div>
+      <div class="count${s.mini.left <= 10 ? ' low' : ''}">${s.mini.left}</div>
+    </div>
+    <div class="kitchen">
+      <ul class="krecipe" lang="${esc(s.learning)}">${lines}</ul>
+      <div class="kstove">
+        ${fly}
+        <div class="kpot${burnt ? ' burnt' : ''}${ready ? ' ready' : ''}" style="${burnt || ready ? ago : ''}">
+          <div class="ksteam" aria-hidden="true"><i></i><i></i><i></i></div>
+          <div class="ksoup">${soup}</div>
+          ${ready ? `<div class="kdish" style="${ago}">${c.dish.img}</div>` : ''}${burnt ? `<div class="kdish" style="${ago}">🔥</div>` : ''}
+        </div>
+      </div>
+    </div>
+    <div class="xfoot">${status}</div>`;
+}
+
+// Recipe lines: shrink a whole line (word, dots and tick) until it fits on the card.
+function fitLines(root) {
+  root.querySelectorAll('.krecipe li').forEach(li => {
+    li.style.fontSize = '';
+    let size = parseFloat(getComputedStyle(li).fontSize);
+    while (li.scrollWidth > li.clientWidth + 1 && size > 12) { size *= 0.92; li.style.fontSize = size + 'px'; }
+  });
+}
+
+// Shrinks text that doesn't fit on one line, so long words never wrap.
+function fitText(root) {
+  root.querySelectorAll('.fit').forEach(el => {
+    const box = el.parentElement;
+    el.style.fontSize = '';
+    let size = parseFloat(getComputedStyle(el).fontSize);
+    const room = box.clientWidth - 8;
+    while (el.scrollWidth > room && size > 10) { size *= 0.92; el.style.fontSize = size + 'px'; }
+  });
+}
+
+// After each redraw: fit the text, start the reeling in, and keep the fishing lines on their pieces.
+let lineLoop = 0;
+function afterCrossing() {
+  const root = $('crossing');
+  fitText(root);
+  // The team stands on the plank (or bank) they've reached: when it's narrow, they huddle closer.
+  const team = root.querySelector('.xteam');
+  if (team) {
+    const room = team.parentElement.clientWidth - 8, faces = team.children;
+    if (team.scrollWidth > room && faces.length > 1) {
+      const w = faces[0].getBoundingClientRect().width;
+      team.style.gap = Math.max(-w * 0.55, (room - w * faces.length) / (faces.length - 1)) + 'px';
+    }
+  }
+  const c = st && st.mini && st.mini.cross;
+  const going = root.querySelector('.piece.going');
+  const gap = root.querySelector('.plank.gap.now');
+  if (going && gap && c) {
+    going.style.animation = 'none';
+    const a = going.getBoundingClientRect(), b = gap.getBoundingClientRect();
+    going.style.setProperty('--dx', (b.left + b.width / 2 - (a.left + a.width / 2)) + 'px');
+    going.style.setProperty('--dy', (b.top + b.height / 2 - (a.top + a.height / 2)) + 'px');
+    going.style.animation = '';
+    going.style.animationDuration = (c.landMs / 1000) + 's';
+    going.style.animationDelay = -Math.min((Date.now() - landAt) / 1000, c.landMs / 1000) + 's';
+  }
+  if (!lineLoop) lineLoop = requestAnimationFrame(drawLines);
+}
+// Each player's line runs from the rod over their head to the piece they picked. Redrawn every frame,
+// so it follows the bobbing and the reeling in.
+function drawLines() {
+  lineLoop = 0;
+  const root = $('crossing');
+  const svg = root.querySelector('.xlines');
+  const c = st && st.phase === 'tiles' && st.mini && st.mini.cross;
+  if (!svg || !c || root.hidden) return;
+  const box = svg.getBoundingClientRect();
+  const lines = [];
+  for (const [pid, i] of Object.entries(c.picks)) {
+    const who = root.querySelector(`.angler[data-pid="${pid}"]`);
+    const piece = root.querySelector(`.piece[data-i="${i}"]`);
+    const p = st.players.find(x => x.id === pid);
+    if (!who || !piece || !p) continue;
+    const a = who.getBoundingClientRect(), b = piece.getBoundingClientRect();
+    const x1 = a.left + a.width * 0.8 - box.left, y1 = a.top - a.height * 0.6 - box.top; // rod tip
+    const x2 = b.left + b.width / 2 - box.left, y2 = b.bottom - 4 - box.top;              // hook
+    const col = ANIMALS[p.animal].color;
+    const sag = Math.min(60, Math.abs(x2 - x1) * 0.15 + 20);
+    lines.push(`<path d="M${a.left + a.width * 0.45 - box.left} ${a.top + 4 - box.top} L${x1} ${y1}" stroke="#7a4d27" stroke-width="5" stroke-linecap="round"/>`,
+      `<path d="M${x1} ${y1} Q${(x1 + x2) / 2} ${(y1 + y2) / 2 + sag} ${x2} ${y2}" stroke="${col}" stroke-width="3.5" fill="none" stroke-linecap="round"/>`,
+      `<circle cx="${x2}" cy="${y2}" r="6" fill="${col}" stroke="#fff" stroke-width="2"/>`);
+  }
+  svg.innerHTML = lines.join('');
+  lineLoop = requestAnimationFrame(drawLines);
 }
 
 $('center').onclick = e => { if (e.target.closest('#tolobby')) sock.emit('host:lobby'); };

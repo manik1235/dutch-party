@@ -66,6 +66,7 @@ const SFX = (() => {
   const seq = (notes, step, dur, type, vol) => notes.forEach((f, i) => tone(f, i * step, dur, type, vol));
   const S = {
     coin: () => { tone(988, 0, 0.08); tone(1319, 0.08, 0.3); },
+    plop: () => { tone(420, 0, 0.12, 'sine', 0.3, 2.2); tone(260, 0.1, 0.18, 'sine', 0.15, 0.6); }, // into the pot
     bonus: () => { tone(1319, 0, 0.08); tone(1760, 0.08, 0.25); },
     correct: () => seq([523, 659, 784, 1047], 0.08, 0.2, 'triangle', 0.2),
     wrong: () => { tone(220, 0, 0.22, 'sawtooth', 0.09); tone(165, 0.2, 0.35, 'sawtooth', 0.09); },

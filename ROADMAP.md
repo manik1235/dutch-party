@@ -94,6 +94,19 @@ Ideas, grouped by theme, followed by the order to build them in. Tick items off 
   - Ordering words.
   - Matching pairs.
 
+- [ ] **New minigames.** Koken is built; Echo and Woordregen are next.
+  - **Echo** *(first)*: the TV says a word, and each player taps its letters in order on their phone. Spelling from sound, including "ij", "ui" and "eu".
+  - **Woordregen (word rain)** *(first)*: words fall on the TV, and you tap when one fits your category ("food!", "verbs!"). Each player can get a category at their own level.
+  - [x] **Koken (cooking)** *(team game)*: the TV shows and reads a recipe in Dutch; the ingredients are pictures spread over the phones, and the team taps the right ones into the pot, with counts (*twee eieren*). 12 recipes in `minigames/koken.js`. Ideas: more recipes, recipes in the word list so families can add their own, and quantities beyond three.
+  - **Wie zegt het? (Who says it?):** the TV says a short sentence, and everyone picks the matching picture or translation.
+  - **Snap!:** the TV flashes a Dutch word with a picture or translation. Tap fast only when they match; a wrong tap costs points.
+  - **Gatenkaas (fill the gaps)** *(team game)*: a sentence with gaps on the TV, and the team agrees on each missing word, like the pond.
+  - **Memory:** pairs on the TV, Dutch word and meaning, taking turns from the phones.
+  - **Raad het woord (guess the word):** one player sees a word and taps hints from a list (colour, animal, "it's big"), and the others guess in Dutch.
+  - **Tricky words duel:** two players each get words from the other's tricky list.
+  - **Herhaling (review round):** a short bonus round of only due words, with extra coins for words you used to miss.
+- [ ] **Pictures for words** (for Snap!, Wie zegt het? and younger-feeling screens): an optional `"img"` per word. *(Started: emoji on about 80 words, including 29 food words added for Koken.)* Next: later self-host an open emoji set (such as OpenMoji) so pictures look the same on every TV and phone and work without internet. Abstract words get no picture, and picture games only use words that have one.
+
 ### 6. Content
 
 - [ ] **Sentences and short phrases**, not just single words. *(36 starter sentences in `sentences.default.json`, used by the sentence bridge. Not yet used in board questions.)*
@@ -102,18 +115,17 @@ Ideas, grouped by theme, followed by the order to build them in. Tick items off 
 
 ### 7. Learning progress
 
-- [ ] **Track every answer per player and per word:**
-  - How often it was right and wrong, when it was last seen, and how fast the answer was.
-  - Saved with the player's profile, per learning language.
-  - Makes a much larger word bank possible without everyone drowning in new words.
-- [ ] **Pick words with repetition in mind:**
-  - Words a player keeps getting wrong come back more often.
-  - Words they know well come back less, but don't disappear: spaced repetition, a bit like flashcard apps.
-  - New words are mixed in slowly.
-- [ ] **Mark core words.** Important, foundational words (numbers, family, "zijn", "hebben") are flagged in the word list and keep coming back until a player knows them solidly, whatever level they're at.
-- [ ] **Base levels on known words.** A player's level can follow how many words they really know, instead of only the "3 right in a row" rule.
-- [ ] **A progress screen per player:** words learned, words to practise, and a streak. Possibly a "practise my tricky words" mode.
-- **Needs stable word ids first.** Today a word's id is its position in `words.json`, which changes when the list is edited. Step 5's concepts give every word a permanent id, so this comes after step 5.
+- [x] **Track every answer per player and per word:** right and wrong counts, a box (1-6), when it was last seen and when it's due again, and the answer speed. Saved with the player's profile, per learning language (`lib/progress.js`).
+- [x] **Pick words with repetition in mind:**
+  - Missed words come back a few questions later; known words after days, then weeks.
+  - A word only moves up a box when it's answered right after its wait, so "known" means remembered on another day.
+  - New words are mixed in slowly: they pause while a player has 6 or more missed words to practise.
+- [x] **Mark core words.** 53 foundational words are flagged in the word list (numbers, family, *zijn*, *hebben*, *ja*, *nee*…). They come first among new words and keep coming back at higher levels until known. `npm run update-words` brings an existing `data/words.json` up to date.
+- [x] **A progress screen per player:** "My words" on the phone (known, practising, new, core words, tricky words, streak), and a summary at the end of each game on the phone and TV.
+- [ ] **Base levels on known words.** A player's level could follow how many words they really know, instead of only the "3 right in a row" rule.
+- [ ] **A "practise my tricky words" mode,** for example a solo practice round from the phone.
+- [ ] **Use progress in the team games and the listening game:** the shared word could favour words the group is learning, and spelling a word could count as practising it.
+- [ ] **Play-test the pace:** check with the family whether new words come too fast or too slow, and tune the waits in `lib/progress.js`.
 
 ### 8. Infrastructure
 
@@ -158,5 +170,5 @@ Each step makes the next one easier. Steps 1 and 2 are small; the later ones are
 4. **Background music.** This uses the TV settings from step 3, and it's a nice visible win between two bigger steps.
 5. **Concepts and the three language roles.** See "Language design" above. Change the word data to concepts, save levels per learning language, let each phone have its own interface language, and let minigames declare which language goes where. This comes after step 2 (which already renders per screen) and before new content.
 6. **Minigame structure, then collaborative minigames.** Split the minigames into their own files, then build the tile floor and sentence bridge. These need the new answer types (spelling and ordering), translated text and the per-player languages.
-7. **Learning progress.** Per-player, per-word history and spaced repetition, with core words that keep coming back. This needs step 5's permanent word ids, and it's what makes a much bigger word list worthwhile.
+7. **Learning progress.** *(Done: per-word history, spaced repetition, core words, My words.)* Next: levels from known words, a tricky-words practice mode, and a much bigger word list.
 8. **Later, in any order:** co-op board mode, sentences and topics, flashcard decks as word lists, and the home lab move (whenever the hardware is ready, since it doesn't depend on the rest).

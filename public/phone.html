@@ -102,6 +102,16 @@ label{display:grid;gap:6px;font-weight:700;color:var(--soft)}
 .pieces .piece[aria-pressed=true]{outline:4px solid var(--gold);outline-offset:2px}
 .pieces .piece:disabled{opacity:.8}
 #main .xstat{color:var(--soft);font-weight:700;min-height:1.4em}
+.hand{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:8px 0}
+.hand .ing{min-height:118px;border-radius:20px;border:3px solid var(--line);background:var(--bg2);display:grid;justify-items:center;align-content:center;gap:4px;touch-action:manipulation;color:var(--ink)}
+.hand .ing span{font-size:58px;line-height:1}
+.hand .ing small{font-size:17px;font-weight:700;color:var(--soft)}
+.hand .ing:active{transform:scale(.95)}
+.hand .ing.ok{animation:okflash .6s}
+.hand .ing.no{animation:noflash .6s}
+@keyframes okflash{0%{background:#2e8b57;border-color:#5ee08f}100%{background:var(--bg2)}}
+@keyframes noflash{0%,40%{background:#8b2e3a;border-color:#ff8b8f;transform:translateX(-6px)}20%,60%{transform:translateX(6px)}100%{background:var(--bg2);transform:none}}
+body.hc .hand .ing{border-color:#fff}
 .danger{color:#ffb020;font-weight:800;min-height:1.4em;margin:0}
 body.hc .pieces .piece{border-color:#fff}
 .place{font-size:80px;font-weight:800;color:var(--gold);line-height:1}
@@ -118,20 +128,34 @@ body.paused .timer i{animation-play-state:paused}
   <div class="bar">
     <div class="who" id="who"></div>
     <div class="nums" id="nums"></div>
+    <button class="gear" id="mywords" data-i18n-aria="ph.myWords"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v15H6.5A2.5 2.5 0 0 0 4 20.5 2.5 2.5 0 0 0 6.5 23H19v-5"/><path d="M9 8h6M9 12h4"/></svg></button>
     <button class="gear" id="gear" data-i18n-aria="ph.settings"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
   </div>
   <section id="main"></section>
 </main>
 
 <style>
-#sheet{position:fixed;inset:0;background:rgba(3,8,22,.7);display:flex;align-items:flex-end;z-index:10}
-#sheet .in{background:var(--bg2);width:100%;max-width:520px;margin:0 auto;border-radius:22px 22px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom));display:grid;gap:10px;max-height:92vh;overflow-y:auto;overscroll-behavior:contain}
-#sheet h3{font-size:22px}
+#sheet,#wsheet{position:fixed;inset:0;background:rgba(3,8,22,.7);display:flex;align-items:flex-end;z-index:10}
+#sheet .in,#wsheet .in{background:var(--bg2);width:100%;max-width:520px;margin:0 auto;border-radius:22px 22px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom));display:grid;gap:10px;max-height:92vh;overflow-y:auto;overscroll-behavior:contain}
+#sheet h3,#wsheet h3{font-size:22px}
+#wsheet h4,.sum h4{font-size:18px;margin:10px 0 0;color:var(--gold)}
+.streak{display:flex;align-items:center;gap:10px;font-weight:800;font-size:20px}
+.streak small{color:var(--soft);font-weight:700;font-size:15px}
+.counts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.counts div{background:var(--bg);border:2px solid var(--line);border-radius:14px;padding:10px 6px;text-align:center}
+.counts b{display:block;font-size:28px}.counts small{color:var(--soft);font-weight:700}
+.counts .k b{color:#5ee08f}.counts .l b{color:var(--gold)}
+.meter{height:10px;border-radius:6px;background:var(--line);overflow:hidden}.meter i{display:block;height:100%;background:#5ee08f}
+.wl{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.wl li{display:flex;justify-content:space-between;gap:10px;align-items:baseline;background:var(--bg);border-radius:12px;padding:8px 12px}
+.wl b{font-size:18px}.wl span{color:var(--soft);text-align:right}.wl em{font-style:normal;color:#ff8b8f;font-size:13px;white-space:nowrap}
+.hint{color:var(--soft);font-size:14px;margin:0}
+.sum{display:grid;gap:8px;text-align:left;width:100%;max-width:420px;margin:10px auto 0}
 #sheet h4{font-size:18px;margin:12px 0 0;color:var(--gold)}
 /* Announcements for screen readers, not shown on screen. */
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 /* Player settings: large text, high contrast, less movement. */
-body.big #main,body.big .bar,body.big #sheet .in,body.big #join{zoom:1.22}
+body.big #main,body.big .bar,body.big #sheet .in,body.big #wsheet .in,body.big #join{zoom:1.22}
 body.hc{--bg:#000;--bg2:#0b1530;--ink:#fff;--soft:#e2e9ff;--line:#c4d2ff;--gold:#ffe066}
 body.hc .opt,body.hc input,body.hc select,body.hc .btn.sec{border-width:3px}
 body.hc .opt.right{background:#0b7a3e;border-color:#fff}
@@ -163,6 +187,13 @@ select{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:
     <label class="tg"><span><span data-i18n="ph.still"></span><small data-i18n="ph.stillHint"></small></span><input type="checkbox" id="o-still"></label>
     <button class="btn sec" id="leave" type="button" data-i18n="ph.leave"></button>
     <button class="btn" id="close" type="button" data-i18n="ph.done"></button>
+  </div>
+</div>
+<div id="wsheet" hidden>
+  <div class="in">
+    <h3 data-i18n="ph.myWords"></h3>
+    <div id="wbody"></div>
+    <button class="btn" id="wclose" type="button" data-i18n="ph.done"></button>
   </div>
 </div>
 <div id="sr" class="sr" role="status" aria-live="polite"></div>

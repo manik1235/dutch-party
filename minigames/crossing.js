@@ -22,7 +22,7 @@
 const CHANCES = 3;
 const PIECES = 4;     // pieces to choose from at each step
 const AGREE_MS = 1200; // everyone has to keep agreeing this long, so a last-second change still counts
-const LAND_MS = 1600;  // the agreed piece floats down and drops in
+const LAND_MS = 1800;  // the agreed piece is reeled in to the gap in the bridge
 const MAX_PRIZE = 12;  // the most coins a team game gives each player, so it doesn't outweigh the rest
 
 module.exports = async function runCrossing(g, { pickItem, decoys, kind, islands, seconds, perIsland, bonus }) {
@@ -38,6 +38,7 @@ module.exports = async function runCrossing(g, { pickItem, decoys, kind, islands
   const cross = r.mini.cross = {
     kind, islands, reached: 0, chances: CHANCES, maxChances: CHANCES, falls: 0,
     item: null, step: 0, stepId: null, pieces: [], picks: {}, agreeing: false, landing: null, event: null, crossed: false,
+    landMs: Math.round(LAND_MS / g.SPEED), // so the screens can time the reeling in
   };
   r.mini.left = Math.ceil((end - g.clock()) / 1000);
 
@@ -114,7 +115,7 @@ module.exports = async function runCrossing(g, { pickItem, decoys, kind, islands
       if (!alive()) return null;
       if (choice === 'time') break;
 
-      // The agreed piece floats down and drops into the bridge.
+      // The agreed piece is reeled in to the gap in the bridge.
       const piece = cross.pieces[choice];
       cross.landing = { i: choice, label: piece.label };
       g.tv({ s: 'step' });
