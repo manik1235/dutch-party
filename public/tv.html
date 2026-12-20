@@ -185,6 +185,41 @@ h1,h2,h3,p{margin:0}
 .count{font-size:7vmin;font-weight:800;line-height:1;color:var(--soft)}
 .count.low{color:#ff8b8f}
 .oops{font-size:3.2vmin;font-weight:800}
+/* The team crossing: a river from left to right. */
+.crossing{width:100%;height:100%;display:flex;flex-direction:column;gap:2vmin;padding:1vmin 0}
+.xhead{display:flex;align-items:center;gap:3vmin}
+.xclue{flex:1}
+.xclue small{display:block;color:var(--soft);font-size:2.6vmin;font-weight:700}
+.xclue b{font-size:6vmin;line-height:1.05;color:var(--gold)}
+.xinfo{display:grid;gap:1vmin;font-size:2.4vmin;color:var(--soft);font-weight:700}
+.xisls,.xpips{display:flex;align-items:center;gap:.8vmin}
+.xisls span:last-child,.xpips span:last-child{margin-left:1vmin}
+.isl{width:2.6vmin;height:2.6vmin;border-radius:50%;background:var(--line)}
+.isl.on{background:#3bbf6a}.isl.cur{box-shadow:0 0 0 .4vmin var(--gold)}
+.pip{width:2.4vmin;height:2.4vmin;border-radius:.6vmin;transform:rotate(45deg);background:var(--line)}
+.pip.on{background:#ff5e7a}
+.xriver{flex:1;min-height:0;display:flex;align-items:center;gap:1.2vmin;padding:2vmin;border-radius:2.4vmin;background:repeating-linear-gradient(170deg,#1d5fa8 0 2vmin,#1a56a0 2vmin 4vmin);overflow:hidden}
+.bank{flex:0 0 13vmin;align-self:stretch;border-radius:2vmin;background:linear-gradient(#4caf6a,#3a8f55);display:flex;align-items:center;justify-content:center;position:relative}
+.bank.far{background:linear-gradient(#3a8f55,#2e7346);opacity:.75}.bank.far.shore{opacity:1;box-shadow:inset 0 0 0 .5vmin var(--gold)}
+.xcol{flex:1 1 0;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:1.4vmin;align-self:stretch}
+.stone{position:relative;border-radius:45%/40%;background:#9aa7b8;color:#14213d;font-weight:800;display:grid;place-items:center;min-height:9vmin;font-size:5.4vmin;box-shadow:inset 0 -.8vmin 0 rgba(0,0,0,.2)}
+.xcol.now .stone{background:#e9eef5;font-size:5vmin;min-height:8vmin}
+.xcol.past .stone{background:#c9d3e0}
+.stone.up{min-height:11vmin}
+.water{height:8vmin;border-radius:45%/40%;border:.4vmin dashed rgba(255,255,255,.35)}
+.xteam{position:absolute;bottom:88%;left:50%;transform:translateX(-50%);display:flex;gap:.2vmin;white-space:nowrap}
+.xteam .face{width:5vmin;height:5vmin;filter:drop-shadow(0 .4vmin .3vmin rgba(0,0,0,.5))}
+.bank .xteam{position:static;transform:none;flex-wrap:wrap;justify-content:center}
+.stone.land .xteam{animation:hopin .35s}
+@keyframes hopin{0%{transform:translate(-120%,-40%)}100%{transform:translateX(-50%)}}
+.shaky{animation:wobble .5s infinite;outline:.5vmin dashed #ffb020;outline-offset:.4vmin}
+.shaky2{animation:wobble .25s infinite;outline:.6vmin dashed #ff5e7a;outline-offset:.4vmin}
+@keyframes wobble{0%,100%{transform:rotate(0)}25%{transform:rotate(-3deg)}75%{transform:rotate(3deg)}}
+.stone.splash{animation:splash .6s;background:#ff8b8f}
+@keyframes splash{0%{transform:none}40%{transform:translateY(1vmin) scale(.92)}100%{transform:none}}
+.xstat{font-size:3.4vmin;font-weight:800;text-align:center;margin:0}
+.xstat.ok{color:#5ee08f}.xstat.bad{color:#ff8b8f}.xstat.caution{color:#ffb020}
+.xwait{display:grid;place-items:center;height:100%}
 .ok{color:#5ee08f}.bad{color:#ff8b8f}
 .standings{display:flex;flex-direction:column;gap:1vh;min-height:0;overflow:auto}
 .st{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;align-items:center;background:var(--bg2);border:2px solid var(--line);border-radius:16px;padding:8px 12px}
@@ -223,7 +258,7 @@ body.paused .timer i,body.paused .dice.roll{animation-play-state:paused}
     <p class="msg" id="msg"></p>
     <div class="hostbtns"><button class="ghost" id="mute" data-i18n="tv.mute"></button><button class="ghost" id="setbtn2" data-i18n="tv.settings"></button><button class="ghost" id="joinbtn" data-i18n="tv.join"></button><button class="ghost" id="pause" data-i18n="tv.pause"></button><button class="ghost" id="skip" data-i18n="tv.skip"></button><button class="ghost" id="end" data-i18n="tv.end"></button></div>
   </div>
-  <div class="boardwrap"><div class="board" id="board"><div class="center" id="center"></div></div></div>
+  <div class="boardwrap"><div class="board" id="board"><div class="center" id="center"></div></div><div class="crossing" id="crossing" hidden></div></div>
   <aside class="standings" id="standings"></aside>
   <div id="joinov" hidden><div><div class="qr huge"><img id="qr2" data-i18n-alt="tv.qr.alt" alt=""></div><p class="jt"><span data-i18n="tv.joinScan"></span> <b id="code2"></b></p><p class="jt small" id="url2"></p><p class="jt small" data-i18n="tv.joinLate"></p><button class="big" id="joinclose" data-i18n="tv.close"></button></div></div>
   <div id="paused" hidden><div><h2 data-i18n="tv.paused"></h2><p data-i18n="tv.pausedText"></p><button class="big" id="resume" data-i18n="tv.resume"></button></div></div>

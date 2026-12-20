@@ -93,12 +93,14 @@ label{display:grid;gap:6px;font-weight:700;color:var(--soft)}
 .lvl small{color:var(--soft);font-size:14px;line-height:1.2;display:block}
 .prompt.sm{font-size:30px}
 .tslots{font-size:28px;font-weight:800;letter-spacing:.08em;color:var(--ink);min-height:1.3em;word-break:break-word}
-.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-.tiles.w{grid-template-columns:repeat(2,minmax(0,1fr))}
-.tile{min-height:76px;border-radius:16px;border:2px solid var(--line);background:var(--bg2);font-size:34px;font-weight:800;touch-action:manipulation}
-.tiles.w .tile{font-size:24px;min-height:64px}
-.tile.pressed{border-color:var(--gold);transform:scale(.96)}
-body.hc .tile{border-width:3px}
+.stones{display:grid;gap:10px}
+.stones .stone{min-height:68px;border-radius:40px;border:3px solid #c9d3e0;background:#e9eef5;color:#14213d;font-size:34px;font-weight:800;touch-action:manipulation}
+.stones.w .stone{font-size:24px}
+.stones .stone.other{background:transparent;border:2px dashed var(--line)}
+.stones .stone.pressed{border-color:var(--gold);transform:scale(.97)}
+.stones .stone:disabled{opacity:.7}
+.danger{color:#ffb020;font-weight:800;min-height:1.4em;margin:0}
+body.hc .stones .stone{border-color:#fff}
 .place{font-size:80px;font-weight:800;color:var(--gold);line-height:1}
 .toast{position:fixed;left:50%;top:16%;transform:translate(-50%,0);background:var(--gold);color:#1b1200;font-weight:800;font-size:28px;padding:10px 22px;border-radius:24px;box-shadow:0 8px 24px rgba(0,0,0,.4);animation:toast 1.8s forwards;pointer-events:none;width:max-content;max-width:88vw;text-align:center;line-height:1.15;z-index:9}
 #main .face{align-self:center}

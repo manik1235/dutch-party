@@ -236,7 +236,7 @@ function screen(p) {
     case 'miniend': {
       if (s.mini.teamResult) {
         const tr = s.mini.teamResult;
-        return `<p>${e('mini.' + s.mini.type + '.title')}</p><div class="place">${tr.done}</div><h2>${e(s.mini.kind === 'words' ? 'tv.teamSentences' : 'tv.teamWords', { n: tr.done })}</h2><p>${tr.prize ? e('ph.teamPrize', { n: tr.prize }) : e('ph.teamNone')}</p>`;
+        return `<p>${e('mini.' + s.mini.type + '.title')}</p><div class="place">${tr.done}</div><h2>${tr.crossed ? e('tv.teamCrossed') : e('tv.teamIslands', { n: tr.done })}</h2><p>${tr.prize ? e('ph.teamPrize', { n: tr.prize }) : e('ph.teamNone')}</p>`;
       }
       const r = s.mini.result.find(x => x.id === p.id);
       return r ? `<p>${e('mini.label')}</p><div class="place">${esc(I18N.ordinal(r.place))}</div><h2>${e('ph.points', { n: r.score })}</h2><p>${r.prize ? e('ph.prize', { n: r.prize }) : e('ph.noPrize')}</p>` : '';
@@ -276,26 +276,35 @@ sock.on('tiles', d => {
   if (st) render();
 });
 function drawTiles() {
-  const cur = st.mini.cur || { filled: [], slots: 0 };
+  const c = st.mini.cross || {};
   const words = myTiles.kind === 'words';
-  // Build the tile buttons once per deal, so they don't move or get replaced while someone taps.
-  const key = myTiles.id + ':' + myTiles.tiles.join('|');
+  const show = v => esc(words ? v : v.toUpperCase());
+  // The stones for this step, top to bottom in the same places as on the TV. Only this phone's stones
+  // have a label and can be tapped; teammates' places are empty outlines.
+  const key = myTiles.id;
   if ($('main').dataset.tiles !== key) {
     $('main').dataset.tiles = key;
     $('main').dataset.h = '';
+    const rows = Array.from({ length: myTiles.rows }, (_, row) => {
+      const mine = myTiles.mine.find(m => m.row === row);
+      return mine ? `<button class="stone" data-row="${row}">${show(mine.label)}</button>` : '<div class="stone other" aria-hidden="true"></div>';
+    }).join('');
     $('main').innerHTML = `<p class="ask">${esc(t('tv.clue'))}</p><div class="prompt sm" id="tclue"></div><div class="tslots" id="tslots"></div>
-      <p class="ask">${esc(t(words ? 'ph.yourWords' : 'ph.yourLetters'))}</p>
-      <div class="tiles${words ? ' w' : ''}">${myTiles.tiles.map((x, i) => `<button class="tile" data-tile="${i}">${esc(words ? x : x.toUpperCase())}</button>`).join('')}</div>`;
+      <p class="danger" id="tdanger" role="alert"></p>
+      <p class="ask">${esc(t('ph.yourStones'))}</p><div class="stones${words ? ' w' : ''}">${rows}</div>`;
   }
   $('tclue').textContent = myTiles.clue || '';
-  $('tslots').innerHTML = Array.from({ length: cur.slots }, (_, i) => `<span>${esc(cur.filled[i] != null ? (words ? cur.filled[i] : cur.filled[i].toUpperCase()) : '·')}</span>`).join(words ? ' ' : '');
+  const filled = (c.item && c.item.filled) || myTiles.filled || [];
+  $('tslots').innerHTML = Array.from({ length: myTiles.slots }, (_, i) => `<span>${filled[i] != null ? show(filled[i]) : '·'}</span>`).join(words ? ' ' : '');
+  const chances = c.chances != null ? c.chances : myTiles.chances;
+  $('tdanger').textContent = chances < (c.maxChances || 3) ? '⚠ ' + t('tv.careful', { n: chances }) : '';
 }
 $('main').addEventListener('click', e => {
-  const b = e.target.closest('[data-tile]');
+  const b = e.target.closest('[data-row]');
   if (!b || !myTiles) return;
   b.classList.add('pressed');
-  setTimeout(() => b.classList.remove('pressed'), 180);
-  sock.emit('p:tile', { id: myTiles.id, i: +b.dataset.tile });
+  b.disabled = true; // one tap per step; the next step brings new stones
+  sock.emit('p:tile', { id: myTiles.id, row: +b.dataset.row });
 });
 
 sock.on('q', q => {

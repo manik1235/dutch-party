@@ -313,6 +313,11 @@ function renderGame() {
   $('paused').hidden = !st.paused;
   $('pause').hidden = st.phase === 'end';
   $('pause').textContent = st.paused ? t('tv.resume') : t('tv.pause');
+  // The team crossing replaces the board with its own.
+  const crossing = st.phase === 'tiles';
+  $('board').hidden = crossing;
+  $('crossing').hidden = !crossing;
+  if (crossing) $('crossing').innerHTML = crossingScreen(st);
   renderBoard();
   $('round').textContent = t('tv.round', { n: Math.min(st.round, st.rounds), total: st.rounds });
   $('msg').textContent = I18N.msg(st.msg);
@@ -358,7 +363,7 @@ function center() {
       // Each minigame has a title (mini.<id>.title) and a TV intro (tv.<id>Intro) in the locale files.
       return `<h3>${esc(t('mini.label'))}</h3><h2>${esc(t('mini.' + s.mini.type + '.title'))}</h2><p>${esc(t('tv.' + s.mini.type + 'Intro', { lang: lang(s.learning) }))}</p>${s.mini.team ? `<div class="row">${s.players.map(x => `<div class="who">${face(x.animal, 64)}${esc(x.name)}</div>`).join('')}</div>` : ''}`;
     case 'tiles':
-      return tilesScreen(s);
+      return ''; // the crossing has its own board, see crossingScreen()
     case 'listen': {
       const head = `<h3>${esc(t('tv.word', { i: s.mini.i, n: s.mini.n }))}</h3>`;
       if (s.reveal) {
@@ -375,7 +380,7 @@ function center() {
     case 'miniend':
       if (s.mini.teamResult) {
         const tr = s.mini.teamResult;
-        return `<h3>${esc(t('mini.' + s.mini.type + '.title'))}</h3><h2>${esc(t('tv.teamResult'))}</h2><div class="word">${esc(t(s.mini.kind === 'words' ? 'tv.teamSentences' : 'tv.teamWords', { n: tr.done }))}</div><p>${esc(tr.prize ? t('tv.teamPrize', { n: tr.prize }) : t('tv.teamNone'))}</p><div class="row">${s.players.map(x => `<div class="who">${face(x.animal, 64)}${esc(x.name)}</div>`).join('')}</div>`;
+        return `<h3>${esc(t('mini.' + s.mini.type + '.title'))}</h3><h2>${esc(t('tv.teamResult'))}</h2><div class="word">${esc(tr.crossed ? t('tv.teamCrossed') : t('tv.teamIslands', { n: tr.done }))}</div><p>${esc(tr.prize ? t('tv.teamPrize', { n: tr.prize }) : t('tv.teamNone'))}</p><div class="row">${s.players.map(x => `<div class="who">${face(x.animal, 64)}${esc(x.name)}</div>`).join('')}</div>`;
       }
       return `<h2>${esc(t('tv.miniResults'))}</h2><div class="results">${s.mini.result.map(r => { const x = player(r.id); return x ? `<div class="res"><span class="pl">${esc(I18N.ordinal(r.place))}</span>${face(x.animal, 44)}<span>${esc(x.name)} · ${esc(t('tv.points', { n: r.score }))}</span><em>${r.prize ? '+' + r.prize + ' ●' : ''}</em></div>` : ''; }).join('')}</div>`;
     case 'end': {
@@ -389,30 +394,50 @@ function center() {
       return '';
   }
 }
-// The team games: a clue, the slots the team is filling, a countdown and how many are done.
-let lastWrong = 0, wrongUntil = 0, lastFilled = '';
-function tilesScreen(s) {
-  const cur = s.mini.cur;
-  // Only the tile that was just placed pops in; the screen redraws every second for the countdown.
-  const filledKey = cur ? cur.slots + ':' + cur.clue + ':' + cur.filled.length : '';
-  const fresh = filledKey !== lastFilled && cur && cur.filled.length ? cur.filled.length - 1 : -1;
-  lastFilled = filledKey;
-  if (!cur) return `<h2>${esc(t('mini.' + s.mini.type + '.title'))}</h2>`;
-  if (cur.wrongAt !== lastWrong) { lastWrong = cur.wrongAt; wrongUntil = Date.now() + 1600; setTimeout(() => { if (st && st.phase === 'tiles') renderGame(); }, 1700); }
-  const words = cur.kind === 'words';
-  const answer = cur.answer ? (words ? cur.answer.replace(/[.,!?;:]/g, ' ').split(/\s+/).filter(Boolean) : null) : null;
-  const slots = [];
-  for (let i = 0; i < cur.slots; i++) {
-    const v = cur.filled[i];
-    const shown = v != null ? v : (cur.answer ? (words ? answer[i] : null) : null);
-    const letter = !words && cur.answer && v == null ? null : shown;
-    slots.push(`<span class="slot${words ? ' w' : ''}${v != null ? ' on' : ''}${i === fresh ? ' new' : ''}${cur.complete ? ' done' : ''}${cur.answer && v == null ? ' miss' : ''}">${esc(letter != null ? (words ? letter : letter.toUpperCase()) : '')}</span>`);
+// ----- the team crossing (tile floor, sentence bridge) -----
+// It gets the whole board area: a river crossed from left to right. Past steps show the stones the team
+// chose, the current step shows its stones (top to bottom, in the same places as on the phones), future
+// steps are open water. The team stands on its last stone and wobbles when it's in danger.
+let lastEvent = 0, eventUntil = 0;
+function crossingScreen(s) {
+  const c = s.mini.cross;
+  if (!c || !c.item) return `<div class="xwait"><h2>${esc(t('mini.' + s.mini.type + '.title'))}</h2></div>`;
+  const words = c.kind === 'words';
+  const show = v => esc(words ? v : v.toUpperCase());
+  const ev = c.event || {};
+  if (ev.at !== lastEvent) { lastEvent = ev.at; eventUntil = Date.now() + 2400; setTimeout(() => { if (st && st.phase === 'tiles') renderGame(); }, 2500); }
+  const recent = Date.now() < eventUntil;
+  const danger = c.chances < c.maxChances;
+  const shaky = danger ? (c.chances === 1 ? ' shaky2' : ' shaky') : '';
+  const team = s.players.map(x => face(x.animal, 44)).join('');
+  const here = c.step - 1; // the column the team stands on (-1 = the island)
+  const cols = [];
+  for (let i = 0; i < c.item.slots; i++) {
+    if (i < c.step) {
+      cols.push(`<div class="xcol past"><div class="stone up${i === here ? shaky : ''}${i === here && recent && ev.type === 'right' ? ' land' : ''}">${show(c.item.filled[i])}${i === here ? `<div class="xteam">${team}</div>` : ''}</div></div>`);
+    } else if (i === c.step && c.stones.length) {
+      cols.push(`<div class="xcol now">${c.stones.map(st0 => `<div class="stone opt${recent && ev.type === 'wrong' && ev.row === st0.row ? ' splash' : ''}">${show(st0.label)}</div>`).join('')}</div>`);
+    } else {
+      cols.push(`<div class="xcol"><div class="water"></div></div>`);
+    }
   }
-  const clue = (cur.clues && cur.clues[I18N.lang]) || cur.clue;
-  const done = t(words ? 'tv.teamSentences' : 'tv.teamWords', { n: s.mini.done });
-  const reveal = cur.answer ? `<p class="${cur.complete ? 'ok' : 'bad'}">${esc(cur.answer)}</p>` : '';
-  const oops = Date.now() < wrongUntil && cur.wrongBy ? `<p class="bad oops">${esc(t('tv.wrongTile', { name: cur.wrongBy }))}</p>` : '';
-  return `<h3>${esc(t('tv.clue'))} · ${esc(done)}</h3><div class="clue">${esc(clue)}</div><div class="slots">${slots.join('')}</div>${reveal}${oops}<div class="count${s.mini.left <= 5 ? ' low' : ''}">${s.mini.left}</div>`;
+  const pips = Array.from({ length: c.maxChances }, (_, i) => `<span class="pip${i < c.chances ? ' on' : ''}" aria-hidden="true"></span>`).join('');
+  const isl = Array.from({ length: c.islands }, (_, i) => `<span class="isl${i < c.reached ? ' on' : ''}${i === c.reached ? ' cur' : ''}" aria-hidden="true"></span>`).join('');
+  let status = '';
+  if (recent && ev.type === 'fall') status = `<p class="xstat bad">${esc(t('tv.fell'))} ${ev.answer ? '· ' + esc(ev.answer) : ''}</p>`;
+  else if (recent && ev.type === 'island') status = `<p class="xstat ok">${esc(t('tv.islandReached'))} · ${esc(ev.answer || '')}</p>`;
+  else if (ev.type === 'shore') status = `<p class="xstat ok">${esc(t('tv.shore'))} · ${esc(ev.answer || '')}</p>`;
+  else if (ev.type === 'time') status = `<p class="xstat bad">${esc(t('tv.timeUp'))}</p>`;
+  else if (danger) status = `<p class="xstat caution" role="alert">⚠ ${esc(t('tv.careful', { n: c.chances }))}</p>`;
+  const clue = (c.item.clues && c.item.clues[I18N.lang]) || c.item.clue;
+  return `<div class="xhead">
+      <div class="xclue"><small>${esc(t('tv.clue'))}</small><b>${esc(clue)}</b></div>
+      <div class="xinfo"><div class="xisls" title="${esc(t('tv.islandOf', { i: Math.min(c.reached + 1, c.islands), n: c.islands }))}">${isl}<span>${esc(t('tv.islandOf', { i: Math.min(c.reached + 1, c.islands), n: c.islands }))}</span></div>
+        <div class="xpips">${pips}<span>${esc(t('tv.chances', { n: c.chances }))}</span></div></div>
+      <div class="count${s.mini.left <= 10 ? ' low' : ''}">${s.mini.left}</div>
+    </div>
+    <div class="xriver"><div class="bank${here < 0 ? shaky : ''}">${here < 0 ? `<div class="xteam">${team}</div>` : ''}</div>${cols.join('')}<div class="bank far${c.reached + 1 >= c.islands ? ' shore' : ''}"></div></div>
+    ${status}`;
 }
 
 $('center').onclick = e => { if (e.target.closest('#tolobby')) sock.emit('host:lobby'); };

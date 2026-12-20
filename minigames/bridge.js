@@ -1,10 +1,11 @@
 'use strict';
-// De zinnenbrug (the sentence bridge): a team game. The TV shows a sentence in the common language, and
-// the team builds it in the learning language from word tiles spread over everyone's phones.
+// De zinnenbrug (the sentence bridge): a team crossing. For each stretch, the TV shows a sentence in the
+// common language and the team builds it in the learning language, word by word from left to right,
+// choosing the right stone at each step. See crossing.js.
 
-const runTiles = require('./tiles');
+const runCrossing = require('./crossing');
 
-// "Ik heb een hond." → ['Ik', 'heb', 'een', 'hond'] (punctuation is shown, not tapped).
+// "Ik heb een hond." → ['Ik', 'heb', 'een', 'hond'] (punctuation is shown, not chosen).
 const words = s => s.replace(/[.,!?;:"“”„]/g, ' ').split(/\s+/).filter(Boolean);
 
 module.exports = {
@@ -18,19 +19,21 @@ module.exports = {
     const { r } = g;
     const learn = g.roomLearning();
     const lvl = g.teamLevel();
-    const ok = s => s[learn] && words(s[learn]).length >= 3 && words(s[learn]).length <= 9;
+    // Short sentences: three of them make a crossing.
+    const ok = s => s[learn] && words(s[learn]).length >= 3 && words(s[learn]).length <= 6;
     let pool = r.sentences.filter(s => ok(s) && s.lvl <= lvl);
-    if (pool.length < 4) pool = r.sentences.filter(ok);
-    const items = g.shuffle(pool).slice(0, 10).map(s => ({
-      tokens: words(s[learn]), clue: g.meanings(s, learn), spoken: s[learn], show: s[learn], lang: learn,
-    }));
-    // Decoys are words from other sentences that aren't in this one.
+    if (pool.length < 5) pool = r.sentences.filter(ok);
+    // Decoys are words from other sentences.
     const spare = [...new Set(r.sentences.filter(s => s[learn]).flatMap(s => words(s[learn])))];
-    return runTiles(g, {
-      items, kind: 'words', perPhone: 4, seconds: 75, prize: 3,
-      decoy: (item, hand) => {
-        const lower = new Set(item.tokens.map(t => t.toLowerCase()));
-        return g.pick(spare.filter(w => !lower.has(w.toLowerCase()) && !hand.includes(w)));
+    return runCrossing(g, {
+      kind: 'words', islands: 3, seconds: 110, perIsland: 3, bonus: 4,
+      pickItem: used => {
+        const s = g.pick(pool.filter(x => !used.has(x.id))) || g.pick(pool);
+        return s && { id: s.id, tokens: words(s[learn]), clue: g.meanings(s, learn), spoken: s[learn], show: s[learn], lang: learn };
+      },
+      decoys: (item, step, n) => {
+        const right = item.tokens[step].toLowerCase();
+        return g.shuffle(spare.filter(w => w.toLowerCase() !== right)).slice(0, n);
       },
     });
   },

@@ -438,8 +438,8 @@ async function minigame(r, alive, mg) {
 
   if (out.team) {
     // Team games: everyone gets the same reward.
-    const { done, prize } = out.team;
-    r.mini.teamResult = { done, prize };
+    const { done, prize, crossed } = out.team;
+    r.mini.teamResult = { done, prize, crossed: !!crossed };
     r.mini.result = r.players.map(p => {
       p.coins += prize;
       if (prize) fx(p, 'coin', 'fx.coins', { n: prize });

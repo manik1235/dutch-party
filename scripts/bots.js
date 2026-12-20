@@ -103,10 +103,12 @@ function bot(code, name) {
   s.on('tiles', d => { me.tiles = d; });
   me.tapper = setInterval(() => {
     const st = me.lastState;
-    if (!me.tiles || !st || st.phase !== 'tiles' || st.paused || !st.mini.cur) return;
-    const i = me.tiles.tiles.indexOf(st.mini.cur.next);
-    if (i >= 0 && Math.random() < 0.8) s.emit('p:tile', { id: me.tiles.id, i });
-    else if (Math.random() < 0.15) s.emit('p:tile', { id: me.tiles.id, i: Math.floor(Math.random() * me.tiles.tiles.length) });
+    if (!me.tiles || !st || st.phase !== 'tiles' || st.paused || !st.mini.cross || me.tapped === me.tiles.id) return;
+    const mine = me.tiles.mine;
+    const right = mine.find(m => m.label === st.mini.cross.next);
+    // Usually pick the right stone if this phone has it; sometimes a wrong one, to test mistakes and falls.
+    const pickStone = right && Math.random() < 0.85 ? right : (Math.random() < 0.35 ? mine.find(m => m !== right) : null);
+    if (pickStone) { me.tapped = me.tiles.id; s.emit('p:tile', { id: me.tiles.id, row: pickStone.row }); }
   }, 120);
   tappers.push(me.tapper);
   s.on('fx', o => checkMsg('fx to ' + name, o.m));
@@ -210,9 +212,15 @@ function bot(code, name) {
       log('pause and resume during the minigame: ok');
     }
 
+    if (s.phase === 'tiles' && s.mini.cross) {
+      const c = s.mini.cross;
+      if (c.chances < 1 || c.chances > c.maxChances) fail('chances out of range: ' + c.chances);
+      if (c.item && c.item.filled.length > c.item.slots) fail('more steps filled than the item has');
+      if (c.stones.length && !c.stones.some(x => x.label === c.next)) fail('no stone at this step has the right tile');
+    }
     if (s.phase === 'miniend' && s.mini.teamResult && !seenTeam.has(s.mini.type)) {
       seenTeam.add(s.mini.type);
-      log(`team game ${s.mini.type}: ${s.mini.teamResult.done} done, +${s.mini.teamResult.prize} coins each`);
+      log(`team game ${s.mini.type}: ${s.mini.teamResult.done} islands, ${s.mini.teamResult.crossed ? 'crossed' : 'not crossed'}, ${s.mini.cross ? s.mini.cross.falls : '?'} falls, +${s.mini.teamResult.prize} coins each`);
       if (!s.mini.result.every(x => x.prize === s.mini.teamResult.prize)) fail('team game rewards are not the same for everyone');
     }
 

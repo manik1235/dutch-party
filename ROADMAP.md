@@ -7,6 +7,7 @@ Ideas, grouped by theme, followed by the order to build them in. Tick items off 
 - [x] First playable version: board, questions per level, adaptive levels, two minigames, stars, phone and TV sounds.
 - [x] Pause and resume from the TV.
 - [x] The TV can remove a player whose phone disconnected, even mid-game (tap × twice), and the Join screen pauses the game while it's open.
+- [x] Team games v2: a river crossing on its own TV board, left to right, island by island. Stones are mirrored on the phones, wrong stones make the team shaky, 3 chances, fall back to the last island, and a bonus for making it across.
 - [x] Minigame chooser in the lobby, and random order dealt like a shuffled deck (no repeats until every chosen game has been played).
 - [x] Step 6: minigames in their own files (`minigames/`), and two team games, De tegelvloer (spell a word with letter tiles spread over the phones) and De zinnenbrug (build a sentence from word tiles), plus a first sentence list.
 - [x] Step 5: words are concepts with permanent ids, levels are saved per learning language, questions use the three language roles (learning, own, common), the TV's language is the room's common language, and minigames declare their language roles. Old data files convert automatically, with backups.
@@ -67,7 +68,7 @@ Ideas, grouped by theme, followed by the order to build them in. Tick items off 
   - **Tile floor ("De tegelvloer"):** two players cross a grid of letter tiles together by spelling a word. One hears or sees the clue, the other steps on the tiles, so they have to talk to each other.
   - **Sentence bridge:** the words of a sentence are split across players' phones, and the team builds the sentence in order to cross.
   - Rewards go to the whole team, so mixed levels help each other.
-- [ ] **Team games, second version** (feedback after the first try; needs play-testing with the family):
+- [x] **Team games, second version** (feedback after the first try; needs play-testing with the family):
   - **A crossing on the TV:** each team game gets its own board, a gap or river crossed from left to right.
     - **Moving forward:** the gap is a row of steps. At each step there are a few stones side by side, one tile each: the right next letter or word, plus decoys. Choosing the right one moves the team's characters forward onto it.
     - **Direction:** spelling runs left to right (for left-to-right languages), never around the board like Boggle.
@@ -80,10 +81,10 @@ Ideas, grouped by theme, followed by the order to build them in. Tick items off 
   - **Islands are checkpoints:** finishing a word or sentence reaches an island, and the team never falls back further than the last island they reached.
   - **Gaps of different lengths:** a long gap is crossed with several short items (letters or short sentences), a short gap with one longer one.
   - **Variants as minigames of their own:** for example letters across a river, or short sentences across a canyon.
-  - **Still to decide:**
-    - Do phones also show teammates' tiles, dimmed and not tappable, to help coordination? Or only their own?
-    - How many chances before falling back: 2 or 3?
-    - Does the game end on time, or when the team reaches the far side?
+  - **Decided:**
+    - Phones show their own stones, with teammates' places as empty outlines. Revisit after play-testing.
+    - 3 chances, with a right answer after a mistake giving one back.
+    - Reaching the far side before time gives a bonus; if time runs out, the team keeps what it earned.
   - **Play-test the collaboration:** check whether "every tile on one phone" leads to talking, or to chaos, at different player counts.
 - [ ] **Co-op board mode:** the whole family plays against the game, for example to reach the finish before the timer.
 - [ ] **New answer types:** *(Spelling and ordering now exist as team games; not yet as single-player questions on the board.)*

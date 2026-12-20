@@ -37,13 +37,22 @@ npm start
 - **Minigames:** after every round there's a minigame, taking turns between four:
   - **Luister goed!** The TV says a Dutch word and everyone picks its meaning. A right answer is a point, and the fastest right answer gets a bonus point.
   - **Snel, snel!** 30 seconds of questions, each at your own level.
-  - **De tegelvloer** (team game): the TV shows a clue like "tree", and the team spells the Dutch word (*boom*) with letter tiles spread over everyone's phones. "ij" is one tile.
-  - **De zinnenbrug** (team game): the TV shows a sentence like "We eat bread.", and the team taps the Dutch words in order (*Wij eten brood*) from tiles spread over everyone's phones.
+  - **De tegelvloer** (team game): cross a river from island to island. For each stretch, the TV shows a clue like "tree", and the team spells the Dutch word (*boom*) one letter at a time, left to right. "ij" is one letter.
+  - **De zinnenbrug** (team game): the same crossing, but each stretch is a sentence like "We eat bread.", built word by word (*Wij eten brood*).
 
   Choose which minigames to play under **Minigames** in the lobby. In **Random order** (the default) they're dealt like a shuffled deck: each one comes up once before any repeats, and never twice in a row. **In order** takes turns. The TV remembers these choices.
 
-  In the team games, every needed tile is on one phone only, so you have to talk to each other. A wrong tile costs 2 seconds, and every finished word or sentence gives everyone coins.
-- **Prizes:** 10 coins for 1st place, 5 for 2nd and 3 for 3rd. In team games, everyone gets 2 coins per word or 3 per sentence (up to 12).
+  How the team games work:
+
+  - **Choosing stones:** at each step there are a few stones: the right next letter or word, and decoys.
+  - **Phones mirror the TV:** the stones are spread over the phones, and each phone shows its own stones in the same places as on the TV. Teammates' places are empty outlines, so you have to talk ("the third one, who has it?").
+  - **Mistakes:**
+    - A wrong stone makes the team's stones shaky. The TV shows "Careful! 2 chances left", and phones buzz.
+    - A right one steadies them again.
+    - After 3 mistakes the team falls back to the last island with a new word.
+  - **Islands** are checkpoints.
+  - **Rewards:** coins for each island reached, plus a bonus for reaching the far side before time runs out. If time runs out first, you keep what you earned.
+- **Prizes:** 10 coins for 1st place, 5 for 2nd and 3 for 3rd. In team games, everyone gets 2 coins per island (3 in the sentence bridge), plus 4 for making it across, up to 12.
 - **Winning:** most stars wins, and coins break a tie.
 - **Pausing:** press **Pause** on the TV (or P / the space bar). Dice, questions and minigame timers all freeze, and the phones show a pause screen until you resume.
 
