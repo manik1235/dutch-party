@@ -407,7 +407,7 @@ function drawRain() {
   if (last && last.at !== rainFlash) {
     rainFlash = last.at;
     const f = $('rfeed');
-    f.textContent = last.ok ? '✓ ' + last.text : '✗ ' + t('ph.rainMiss');
+    f.textContent = last.ok ? '✓ ' + last.text + (last.meaning && last.meaning !== last.text ? ' = ' + last.meaning : '') : '✗ ' + t('ph.rainMiss');
     f.className = 'rfeed ' + (last.ok ? 'ok' : 'no');
     const b = $('rtap'); b.classList.remove('ok', 'no'); void b.offsetWidth; b.classList.add(last.ok ? 'ok' : 'no');
   }

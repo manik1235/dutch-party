@@ -109,7 +109,10 @@ module.exports = {
         if (mine) {
           mine.caught.push(p.id);
           r.mini.scores[p.id] = (r.mini.scores[p.id] || 0) + 1;
-          rain.last[p.id] = { ok: true, text: mine.text, at: Date.now() };
+          // The phone shows what the word means, in the player's own language.
+          const w = words.find(x => x.id === mine.wid);
+          const means = w ? g.meanings(w, learn) : {};
+          rain.last[p.id] = { ok: true, text: mine.text, meaning: means[p.speaks] || means.en || '', at: Date.now() };
           g.fx(p, 'coin');
         } else {
           r.mini.scores[p.id] = Math.max(0, (r.mini.scores[p.id] || 0) - 1);
