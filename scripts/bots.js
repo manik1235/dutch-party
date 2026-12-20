@@ -81,7 +81,7 @@ function bot(code, name) {
   s.on('fx', o => checkMsg('fx to ' + name, o.m));
   s.on('q', q => { if (!q.from || !q.to || !q.learning) fail('question without from/to/learning languages'); });
   me.join = async () => {
-    const r = await emit(s, 'p:join', { code, name });
+    const r = await emit(s, 'p:join', { code, name, speaks: name === 'Bram' ? 'nl' : 'en', learning: 'nl' });
     if (!r || r.err) throw new Error(name + ' could not join: ' + (r && r.err));
     me.pid = r.pid;
   };
@@ -153,6 +153,8 @@ function bot(code, name) {
       for (const p of s.players) {
         if (!(p.coins >= 0) || !(p.stars >= 0)) fail(p.name + ' ended with coins ' + p.coins + ', stars ' + p.stars);
         if (p.level < 1 || p.level > 5) fail(p.name + ' has level ' + p.level);
+        if (!p.speaks || p.learning !== 'nl') fail(p.name + ' is missing languages: speaks ' + p.speaks + ', learning ' + p.learning);
+        if (p.name === 'Bram' && p.speaks !== 'nl') fail('Bram said he speaks Dutch but the server has ' + p.speaks);
       }
       for (const b of bots.concat(late ? [late] : [])) {
         const p = s.players.find(x => x.id === b.pid);

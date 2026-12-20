@@ -22,17 +22,39 @@ const params = new URLSearchParams(location.search);
 // ----- language of this phone -----
 // Each phone shows the game in its own player's language.
 let textReady = false;
+// Two separate choices: the language this player speaks (used for this phone's menus and, later, for
+// meanings) and the language they're learning. Both are sent to the server.
+let learning = store.get('dp-learn', 'nl');
+let learnable = ['nl'];
+function fillLearning() {
+  if (!learnable.includes(learning)) learning = learnable[0];
+  const html = learnable.map(c => `<option value="${c}"${c === learning ? ' selected' : ''}>${esc(t('lang.' + c))}</option>`).join('');
+  ['jlearn', 'o-learn'].forEach(id => { $(id).innerHTML = html; });
+}
+const langPrefs = () => ({ speaks: I18N.lang, learning });
 I18N.init(store.get('dp-lang', 'en')).then(code => {
   textReady = true;
   ['jlang', 'o-lang'].forEach(id => { $(id).innerHTML = I18N.options(code); });
+  fillLearning();
   applyStatic();
   if (st) render();
 });
+fetch('/config.json').then(r => r.json()).then(c => { if (Array.isArray(c.learning) && c.learning.length) { learnable = c.learning; if (textReady) fillLearning(); } }).catch(() => {});
+function setLearning(code) {
+  learning = code;
+  store.set('dp-learn', code);
+  ['jlearn', 'o-learn'].forEach(id => { $(id).value = code; });
+  if (me) sock.emit('p:update', langPrefs());
+}
+$('jlearn').onchange = () => setLearning($('jlearn').value);
+$('o-learn').onchange = () => setLearning($('o-learn').value);
 function setLang(code) {
   store.set('dp-lang', code);
   I18N.use(code).then(() => {
     ['jlang', 'o-lang'].forEach(id => { $(id).value = code; });
+    fillLearning();
     applyStatic();
+    if (me) sock.emit('p:update', langPrefs());
     if (curQ) { const a = document.querySelector('#main .ask'); if (a) a.textContent = askText(curQ); }
     if (st) render();
   });
@@ -62,7 +84,7 @@ $('jf').onsubmit = e => {
   $('jbtn').disabled = true;
   store.set('dp-name', name);
   const old = me && me.code === code ? me.pid : null;
-  sock.emit('p:join', { code, name, pid: old, animal: store.get('dp-animal', '') }, r => {
+  sock.emit('p:join', Object.assign({ code, name, pid: old, animal: store.get('dp-animal', '') }, langPrefs()), r => {
     $('jbtn').disabled = false;
     if (!r || r.err) { $('jerr').textContent = I18N.msg((r && r.err) || { k: 'err.cantJoin' }); return; }
     me = { code: r.code, pid: r.pid, name };
@@ -74,7 +96,7 @@ $('jf').onsubmit = e => {
 function rejoin() {
   if (!me) return showJoin();
   if (params.get('room') && params.get('room').toUpperCase() !== me.code) return showJoin();
-  sock.emit('p:join', { code: me.code, pid: me.pid, name: me.name }, r => {
+  sock.emit('p:join', Object.assign({ code: me.code, pid: me.pid, name: me.name }, langPrefs()), r => {
     if (!r || r.err) { me = null; store.set('dp-me', null); showJoin(r && r.err); return; }
     $('join').hidden = true; $('play').hidden = false;
   });

@@ -62,6 +62,13 @@ const LEVELS = {
 const UP_AFTER = 3;   // correct answers in a row to go up a level
 const DOWN_AFTER = 2; // wrong answers in a row to go down a level
 const STAR_COST = 10;
+// Languages a player can say they speak (the interface locales) and can learn (word lists that exist).
+const SPEAKS = Object.keys(JSON.parse(fs.readFileSync(path.join(__dirname, 'public', 'locales', 'index.json'), 'utf8')));
+const LEARNABLE = ['nl'];
+function setLangs(p, o) {
+  if (SPEAKS.includes(o.speaks)) p.speaks = o.speaks;
+  if (LEARNABLE.includes(o.learning)) p.learning = o.learning;
+}
 const BOARD = ['start', 'blue', 'q', 'blue', 'red', 'q', 'blue', 'blue', 'q', 'blue', 'red', 'q',
   'blue', 'q', 'blue', 'red', 'blue', 'q', 'blue', 'blue', 'q', 'red', 'blue', 'q'];
 
@@ -94,7 +101,7 @@ app.get('/qr.svg', async (req, res) => {
     res.type('image/svg+xml').send(svg);
   } catch (e) { res.status(400).end(); }
 });
-app.get('/config.json', (req, res) => res.json({ publicUrl: process.env.PUBLIC_URL || '' }));
+app.get('/config.json', (req, res) => res.json({ publicUrl: process.env.PUBLIC_URL || '', learning: LEARNABLE }));
 app.get('/health', (req, res) => res.json({ ok: true, rooms: rooms.size }));
 app.use(express.static(path.join(__dirname, 'public')));
 
@@ -127,7 +134,7 @@ function publicState(r) {
     mini: r.mini, ranking: r.ranking, paused: r.paused,
     players: r.players.map(p => ({
       id: p.id, name: p.name, animal: p.animal, level: p.level, coins: p.coins, stars: p.stars,
-      pos: p.pos, on: !!p.sock, answered: !!p.answered,
+      pos: p.pos, on: !!p.sock, answered: !!p.answered, speaks: p.speaks, learning: p.learning,
     })),
   };
 }
@@ -537,11 +544,12 @@ io.on('connection', s => {
       const prof = profile(name);
       // Players can also join a game that has started: they get the starting coins and play from the next turn.
       const late = r.phase !== 'lobby';
-      p = { id: id(6), name, animal, level: prof.level, coins: late ? 5 : 0, stars: 0, pos: 0, seen: new Set(), sock: null, q: null, late };
+      p = { id: id(6), name, animal, level: prof.level, coins: late ? 5 : 0, stars: 0, pos: 0, seen: new Set(), sock: null, q: null, late, speaks: 'en', learning: 'nl' };
       r.players.push(p);
       saveProfiles();
     }
     if (p.sock && p.sock !== s.id) { const old = io.sockets.sockets.get(p.sock); if (old) old.leave(r.code); }
+    setLangs(p, o);
     p.sock = s.id;
     s.join(r.code);
     s.data = { code: r.code, pid: p.id };
@@ -553,7 +561,9 @@ io.on('connection', s => {
 
   s.on('p:update', o => {
     const [r, p] = me();
-    if (!r || r.phase !== 'lobby' || !o) return;
+    if (!r || !o) return;
+    setLangs(p, o); // languages can change at any time
+    if (r.phase !== 'lobby') return push(r);
     if (ANIMALS.includes(o.animal) && !r.players.some(x => x !== p && x.animal === o.animal)) p.animal = o.animal;
     if (+o.level >= 1 && +o.level <= 5) { p.level = +o.level; profile(p.name).level = p.level; saveProfiles(); }
     push(r);

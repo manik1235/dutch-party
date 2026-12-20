@@ -47,7 +47,10 @@ label{display:grid;gap:6px;font-weight:700;color:var(--soft)}
     <button class="btn" id="jbtn" type="submit" data-i18n="ph.join"></button>
     <p class="err" id="jerr" aria-live="polite"></p>
   </form>
-  <label class="jl"><span data-i18n="ph.language"></span><select id="jlang"></select></label>
+  <div class="langs">
+    <label class="jl"><span data-i18n="ph.speaks"></span><select id="jlang"></select></label>
+    <label class="jl"><span data-i18n="ph.learning"></span><select id="jlearn"></select></label>
+  </div>
 </main>
 
 <style>
@@ -112,7 +115,9 @@ body.paused .timer i{animation-play-state:paused}
 .tg small{display:block;color:var(--soft);font-weight:400;font-size:13px}
 .tg input{width:52px;min-height:0;height:30px;accent-color:var(--or)}
 select{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:2px solid var(--line);border-radius:12px;min-height:44px;padding:0 10px}
-.jl{grid-template-columns:auto 1fr;align-items:center;gap:10px;margin-top:8px}
+.langs{display:grid;gap:8px;margin-top:8px}
+.tg select{flex:none;min-width:9.5em;margin-left:12px}
+.jl{grid-template-columns:7.5em 1fr;align-items:center;gap:10px}
 </style>
 <div id="sheet" hidden>
   <div class="in">
@@ -120,7 +125,8 @@ select{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:
     <label class="tg"><span><span data-i18n="ph.sounds"></span><small data-i18n="ph.soundsHint"></small></span><input type="checkbox" id="o-snd"></label>
     <label class="tg" id="vibrow"><span><span data-i18n="ph.vibrate"></span><small data-i18n="ph.vibrateHint"></small></span><input type="checkbox" id="o-vib"></label>
     <label class="tg"><span><span id="o-say-l"></span><small id="o-say-h"></small></span><input type="checkbox" id="o-say"></label>
-    <label class="tg"><span data-i18n="ph.language"></span><select id="o-lang"></select></label>
+    <label class="tg"><span><span data-i18n="ph.speaks"></span><small data-i18n="ph.speaksHint"></small></span><select id="o-lang"></select></label>
+    <label class="tg"><span><span data-i18n="ph.learning"></span><small data-i18n="ph.learningHint"></small></span><select id="o-learn"></select></label>
     <button class="btn sec" id="leave" type="button" data-i18n="ph.leave"></button>
     <button class="btn" id="close" type="button" data-i18n="ph.done"></button>
   </div>
