@@ -98,6 +98,7 @@ h1,h2,h3,p{margin:0}
     <div class="settings">
       <label><span data-i18n="tv.rounds"></span><select id="rounds"><option>3</option><option>5</option><option>8</option><option>10</option><option>15</option></select></label>
       <label><span data-i18n="tv.questions"></span><select id="dir"></select></label>
+      <label><span data-i18n="tv.board"></span><select id="boardsel"></select></label>
       <label class="wide"><span data-i18n="tv.minigames"></span><button class="selectlike" id="minibtn" type="button" aria-haspopup="dialog"></button></label>
     </div>
     <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
@@ -308,6 +309,49 @@ body.paused .drop{animation-play-state:paused}
 .rp b{display:block;font-size:2.6vmin}.rp small{display:block;font-size:2.4vmin;color:var(--gold);font-weight:700}
 .rp .rscore{margin-left:auto;font-size:4vmin;font-weight:800}
 .rp.ok{border-color:#5ee08f}.rp.no{border-color:#ff8b8f}
+.boardwrap{position:relative;overflow:hidden}
+.board{transform-origin:0 0;transition:transform .7s ease}
+/* Zoomed in on a moving player, the message panel steps aside (the top bar says who rolled what). */
+.board .center{transition:opacity .4s}
+.board.zoomed .center{opacity:0;pointer-events:none}
+/* Day to night: the classic tiles dim a little; the canal board gets a night sky over its water. */
+.board.grid .sp{filter:brightness(calc(1 - var(--night,0) * .22))}
+.skyicon{position:absolute;top:.4vmin;font-size:3.4vmin;transform:translateX(-50%);transition:left 1.5s ease;z-index:6;pointer-events:none;filter:drop-shadow(0 0 1vmin rgba(255,220,120,.6))}
+/* De grachten: a free board on canal water. */
+.board.free{display:block;position:relative;border-radius:2.4vmin;overflow:hidden;background:repeating-linear-gradient(170deg,rgba(255,255,255,.05) 0 1.2vmin,transparent 1.2vmin 3vmin),linear-gradient(#3b82c8,#2563a6)}
+.board.free::before{content:'';position:absolute;inset:0;background:#06102c;opacity:calc(var(--night,0) * .5);z-index:1;pointer-events:none;transition:opacity 2s}
+.board.free .center{position:absolute;left:27%;right:27%;top:21%;bottom:21%;margin:0;z-index:5}
+.fscene{position:absolute;inset:0;z-index:0}
+.quays{position:absolute;inset:0;width:100%;height:100%}
+.quays line{stroke:#a0522d;stroke-width:5.2;stroke-linecap:round;opacity:.9}
+.drift{position:absolute;font-size:3.6vmin;animation:drift 38s linear infinite}
+.boat1{top:80%}.duck1{top:18%;animation-duration:52s;animation-delay:-20s;font-size:2.6vmin}.duck2{top:76%;animation-duration:61s;animation-delay:-40s;font-size:2.4vmin}
+@keyframes drift{from{left:-6%}to{left:106%}}
+.tree{position:absolute;transform:translate(-50%,-50%);font-size:3.4vmin}
+.lm{position:absolute;transform:translate(-50%,-50%);display:grid;justify-items:center;z-index:3;pointer-events:none;transition:transform .4s}
+.lm .lmi{font-size:4.4vmin;line-height:1}
+.lm .lmt{font-size:1.7vmin;font-weight:800;background:rgba(255,248,231,.92);color:#3a2a12;padding:.1vmin .8vmin;border-radius:1vmin;white-space:nowrap;text-align:center}
+.lm .lmt small{display:block;font-weight:700;color:#6b5634}
+.lm.lit .lmi{filter:drop-shadow(0 0 calc(var(--night,0) * 1.6vmin) rgba(255,210,90,calc(var(--night,0))))}
+.lm.say{transform:translate(-50%,-50%) scale(1.5);z-index:7}
+.lm.say .lmt{background:var(--gold);color:#1b1200}
+.sp.f{position:absolute;width:7.4%;height:9.8%;transform:translate(-50%,-50%);z-index:2;border-radius:1.2vmin}
+.sp.f .lbl{font-size:2.4vmin}
+.sp.f.start .lbl{font-size:1.4vmin;align-self:center;margin:0}
+#ftoks{position:absolute;inset:0;z-index:4;pointer-events:none}
+.ftok{position:absolute;width:5.4%;transform:translate(-50%,-72%);transition:left .3s ease,top .3s ease}
+.ftok .face{width:100%;height:auto;filter:drop-shadow(0 .5vmin .3vmin rgba(0,0,0,.55))}
+.ftok.hop .face{animation:fhop .3s ease-out}
+@keyframes fhop{0%{transform:translateY(0)}45%{transform:translateY(-45%)}100%{transform:translateY(0)}}
+.ftok.me{z-index:2}
+/* A fork: the ways glow, with their names. */
+.sp.way{outline:.5vmin solid var(--gold);outline-offset:.3vmin;animation:waypulse .8s infinite alternate}
+@keyframes waypulse{to{outline-color:#fff}}
+.wayname{position:absolute;bottom:110%;left:50%;transform:translateX(-50%);white-space:nowrap;background:var(--gold);color:#1b1200;font-size:1.8vmin;font-weight:800;padding:.2vmin .8vmin;border-radius:1vmin;z-index:8}
+.ways{display:flex;gap:2vmin;justify-content:center;flex-wrap:wrap}
+.wayopt{display:grid;justify-items:center;gap:.4vmin;background:var(--bg2);border:2px solid var(--gold);border-radius:1.6vmin;padding:1vmin 2vmin}
+.wayopt b{font-size:3.4vmin;color:var(--gold)}.wayopt span{font-size:3vmin;font-weight:800}.wayopt small{font-size:2.2vmin;color:var(--soft)}
+@media (prefers-reduced-motion:reduce){.drift{animation:none}.board{transition:none}}
 .xwait{display:grid;place-items:center;height:100%}
 .xintro{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2.4vmin;text-align:center;border-radius:2.4vmin;background:rgba(5,14,36,.85);border:2px solid var(--line);padding:3vmin 5vmin}
 .xintro h3{font-size:3vmin;color:var(--soft);font-weight:700;margin:0}

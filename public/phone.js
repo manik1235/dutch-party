@@ -250,6 +250,12 @@ function screen(p) {
       return `${who ? face(who.animal, 110) : ''}<h2>${e('turn.of', { name: who ? who.name : '' })}</h2><p>${e('ph.watchTv')}</p>`;
     case 'moving':
       return `<div class="dice">${s.dice}</div><h2>${mineTurn ? e('ph.youRolled', { n: s.dice }) : e('msg.rolled', { name: who ? who.name : '', n: s.dice })}</h2>`;
+    case 'fork': {
+      // Choosing a way: big buttons with the way's Dutch name and what it means.
+      const f = s.fork;
+      if (!f || f.pid !== p.id) return `<h2>${e('msg.fork', { name: who ? who.name : '' })}</h2>`;
+      return `<h2>${e('ph.chooseWay')}</h2>${f.options.map((o, k) => `<button class="btn way" data-way="${o.to}"><span lang="nl">${k + 1}. ${esc(o.nl)}</span><small>${esc(o[p.speaks] || o.en)}</small></button>`).join('')}`;
+    }
     case 'star':
       if (mineTurn) return `<div class="dice">★</div><h2>${e('ph.buyStarQ', { n: s.starCost })}</h2><button class="btn" id="buy">${e('ph.buyStar')}</button><button class="btn sec" id="nobuy">${e('ph.notNow')}</button>`;
       return `<div class="dice">★</div><h2>${e('star.reached', { name: who ? who.name : '' })}</h2>`;
@@ -304,6 +310,7 @@ $('main').onclick = e => {
   if (b.id === 'roll') { rolled = true; b.disabled = true; sock.emit('p:roll'); return; }
   if (b.id === 'buy') { b.disabled = true; sock.emit('p:star', true); return; }
   if (b.id === 'nobuy') { b.disabled = true; sock.emit('p:star', false); return; }
+  if (b.dataset.way) { document.querySelectorAll('[data-way]').forEach(x => { x.disabled = true; }); sock.emit('p:fork', +b.dataset.way); return; }
   if (b.dataset.animal) { store.set('dp-animal', b.dataset.animal); sock.emit('p:update', { animal: b.dataset.animal }); return; }
   if (b.dataset.lvl) { const p = mine(); sock.emit('p:update', { level: p.level + +b.dataset.lvl }); return; }
   if (b.dataset.opt != null && curQ && curQ.chosen == null) {

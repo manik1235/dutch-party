@@ -301,5 +301,14 @@
   "topic.clothes": "Clothes",
   "topic.transport": "Getting around",
   "topic.places": "Places",
-  "topic.questions": "Question words"
+  "topic.questions": "Question words",
+  "tv.board": "Board",
+  "board.classic": "Classic",
+  "board.grachten": "De grachten (the canals)",
+  "board.random": "Random",
+  "msg.fork": "{name} is choosing a way",
+  "msg.wentWay": "{name} goes {way}",
+  "fx.chooseWay": "Choose a way!",
+  "tv.forkChoose": "Which way, {name}?",
+  "ph.chooseWay": "Which way?"
 }

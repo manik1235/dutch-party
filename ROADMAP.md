@@ -89,6 +89,10 @@ Ideas, grouped by theme, followed by the order to build them in. Tick items off 
   - **Choosing together (third version):** every phone shows every piece, and the team has to agree. Pieces float down the river on the TV; once everyone has picked the same one, it drops into the bridge, right or wrong for everyone. A wrong piece damages the bridge (same 3 chances). Replaces the mirrored stones spread over the phones.
   - **Play-test the collaboration:** check whether choosing together leads to talking, or to one person deciding, at different player counts.
 - [ ] **Long words and sentences on pieces:** long words may not fit on a floating piece or a bridge plank. For now the text shrinks to fit; find a better solution (wider pieces, wrapping, or fewer pieces at a time for long items).
+- [x] **Boards** (`lib/boards.js`): boards are maps of spaces that say where they lead, so a space can be a fork. Classic (the original ring) and De grachten (canals, two forks, Dutch-named landmarks), chosen in the lobby or at random. The TV zooms in on the moving player, characters hop, and it goes from day to night over the rounds.
+- [ ] **More boards:** het platteland (windmills, tulip fields, cows), het strand (beach, dunes, lighthouse), winter / Sinterklaas (a frozen canal, snow, pepernoten).
+- [ ] **Board events:** shortcuts that cost coins (a ferry), a drawbridge that opens some rounds, a windmill space that spins you somewhere, weather (rain sends everyone back a space).
+- [ ] **New kinds of space:** a duel (1-on-1 question), a team space (everyone answers for a shared bonus), a shop (items like a double dice), a Dutch fun-fact space.
 - [ ] **Co-op board mode:** the whole family plays against the game, for example to reach the finish before the timer.
 - [ ] **New answer types:** *(Spelling and ordering now exist as team games; not yet as single-player questions on the board.)*
   - Typing or spelling a word (on-screen letter tiles rather than the phone keyboard, so it works for all levels).

@@ -143,6 +143,7 @@ function setGame(o) {
   sock.emit('host:settings', o);
 }
 $('rounds').onchange = () => setGame({ rounds: +$('rounds').value });
+$('boardsel').onchange = () => setGame({ board: $('boardsel').value });
 $('dir').onchange = () => setGame({ dir: $('dir').value });
 $('order').onchange = () => setGame({ order: $('order').value });
 // Minigame chooser: a panel with a checklist, opened from the Minigames field in the lobby.
@@ -270,6 +271,7 @@ function renderLobby() {
   const minis = st.minigames.map(m => `<button class="mrow" data-mini="${esc(m.id)}" aria-pressed="${st.settings.minigames.includes(m.id)}"><span class="box" aria-hidden="true"></span>${esc(t('mini.' + m.id + '.title'))}${m.team ? `<small>${esc(t('tv.team'))}</small>` : ''}</button>`).join('');
   $('minibtn').textContent = t('tv.minisChosen', { n: st.settings.minigames.length, total: st.minigames.length }) + ' · ' + t('tv.order.' + st.settings.order);
   if ($('minis').dataset.h !== minis) { $('minis').innerHTML = minis; $('minis').dataset.h = minis; }
+  $('boardsel').innerHTML = st.boards.concat('random').map(b => `<option value="${b}"${b === st.settings.board ? ' selected' : ''}>${esc(t('board.' + b))}</option>`).join('');
   $('order').innerHTML = ['shuffle', 'inorder'].map(o => `<option value="${o}"${o === st.settings.order ? ' selected' : ''}>${esc(t('tv.order.' + o))}</option>`).join('');
   $('dir').innerHTML = ['mixed', 'meaning', 'say'].map(d => `<option value="${d}"${d === st.settings.dir ? ' selected' : ''}>${esc(dirLabel(d))}</option>`).join('');
   $('start').disabled = !st.players.length;
@@ -283,24 +285,53 @@ function cellOf(i) {
   if (i < 20) return [8 - (i - 12), 6];
   return [1, 6 - (i - 19)];
 }
-let built = false;
+// Each board is drawn once (and again when the board changes). Classic: tiles in a grid, with the
+// players inside them. Free boards (De grachten): scenery, quays, landmarks with Dutch names, and the
+// players on a layer of their own, so they can hop smoothly from space to space.
+let builtBoard = '';
+const spaceLabel = type => type === 'blue' ? '+3' : type === 'red' ? '−3' : type === 'q' ? '?' : `<span data-i18n="space.start">${esc(t('space.start'))}</span>`;
+// Where a space is, in percent of the board: used for the camera and the players' layer.
+function spaceXY(i) {
+  const sp = st.board.spaces[i];
+  if (st.board.layout === 'free') return [sp.x, sp.y];
+  const [c, r] = cellOf(i);
+  return [(c - 0.5) / 8 * 100, (r - 0.5) / 6 * 100];
+}
 function buildBoard() {
-  $('board').insertAdjacentHTML('afterbegin', st.board.map((type, i) => {
-    const [c, r] = cellOf(i);
-    const lbl = type === 'blue' ? '+3' : type === 'red' ? '−3' : type === 'q' ? '?' : `<span data-i18n="space.start">${esc(t('space.start'))}</span>`;
-    return `<div class="sp ${type}" id="sp${i}" style="grid-column:${c};grid-row:${r}"><span class="lbl">${lbl}</span><div class="toks"></div></div>`;
-  }).join(''));
-  built = true;
+  const b = st.board, el = $('board');
+  el.querySelectorAll('.sp, .fscene, #ftoks, .lm').forEach(x => x.remove());
+  el.classList.toggle('free', b.layout === 'free');
+  el.classList.toggle('grid', b.layout !== 'free');
+  if (b.layout === 'free') {
+    // Quays between the spaces, then the scenery, then the spaces and landmarks, then the players.
+    const lines = b.spaces.flatMap((sp, i) => sp.next.map(j => `<line x1="${sp.x}" y1="${sp.y * 0.75}" x2="${b.spaces[j].x}" y2="${b.spaces[j].y * 0.75}"/>`)).join('');
+    el.insertAdjacentHTML('afterbegin', `<div class="fscene" aria-hidden="true">
+        <svg class="quays" viewBox="0 0 100 75" preserveAspectRatio="none">${lines}</svg>
+        <span class="drift boat1">🚤</span><span class="drift duck1">🦆</span><span class="drift duck2">🦆</span>
+        <span class="tree" style="left:3%;top:90%">🌳</span><span class="tree" style="left:97%;top:4%">🌳</span><span class="tree" style="left:30%;top:20%">🌷</span><span class="tree" style="left:70%;top:20%">🌷</span>
+      </div>` +
+      b.landmarks.map((l, k) => `<div class="lm${/grachtenpand|café|kerk|museum/.test(l.nl) ? ' lit' : ''}" id="lm${k}" style="left:${l.x}%;top:${l.y}%"><span class="lmi">${l.img}</span><span class="lmt" lang="nl">${esc(l.nl)}</span></div>`).join('') +
+      b.spaces.map((sp, i) => `<div class="sp f ${sp.type}" id="sp${i}" style="left:${sp.x}%;top:${sp.y}%"><span class="lbl">${spaceLabel(sp.type)}</span></div>`).join('') +
+      `<div id="ftoks" aria-hidden="true"></div>`);
+  } else {
+    el.insertAdjacentHTML('afterbegin', b.spaces.map((sp, i) => {
+      const [c, r] = cellOf(i);
+      return `<div class="sp ${sp.type}" id="sp${i}" style="grid-column:${c};grid-row:${r}"><span class="lbl">${spaceLabel(sp.type)}</span><div class="toks"></div></div>`;
+    }).join(''));
+  }
+  builtBoard = b.id;
 }
 function renderBoard() {
-  if (!built) buildBoard();
-  st.board.forEach((type, i) => {
-    const sp = $('sp' + i);
-    const has = sp.querySelector('.star');
-    if (i === st.starAt && !has) sp.insertAdjacentHTML('afterbegin', '<span class="star"></span>');
+  if (builtBoard !== st.board.id) buildBoard();
+  const b = st.board, free = b.layout === 'free';
+  b.spaces.forEach((sp, i) => {
+    const el = $('sp' + i);
+    const has = el.querySelector('.star');
+    if (i === st.starAt && !has) el.insertAdjacentHTML('afterbegin', '<span class="star"></span>');
     if (i !== st.starAt && has) has.remove();
+    if (free) return;
     const here = st.players.filter(p => p.pos === i);
-    const box = sp.querySelector('.toks');
+    const box = el.querySelector('.toks');
     const key = here.map(p => p.id).join(',');
     if (box.dataset.k !== key) {
       box.dataset.k = key;
@@ -308,6 +339,74 @@ function renderBoard() {
       box.innerHTML = here.map(p => face(p.animal, 40)).join('');
     }
   });
+  if (free) {
+    // Players on their own layer: each one slides (and hops) to its space; several on one space
+    // stand side by side.
+    const layer = $('ftoks');
+    for (const p of st.players) {
+      let tok = layer.querySelector(`[data-pid="${p.id}"]`);
+      if (!tok) { layer.insertAdjacentHTML('beforeend', `<div class="ftok" data-pid="${p.id}">${face(p.animal, 40)}</div>`); tok = layer.lastElementChild; }
+      const mates = st.players.filter(x => x.pos === p.pos);
+      const k = mates.indexOf(p), n = mates.length;
+      const [x, y] = spaceXY(p.pos);
+      const dx = n > 1 ? (k - (n - 1) / 2) * 2.6 : 0;
+      if (tok.dataset.pos !== String(p.pos)) {
+        tok.dataset.pos = p.pos;
+        tok.classList.remove('hop'); void tok.offsetWidth; tok.classList.add('hop');
+      }
+      tok.style.left = (x + dx) + '%';
+      tok.style.top = y + '%';
+      tok.classList.toggle('me', p.id === st.turn);
+    }
+    layer.querySelectorAll('.ftok').forEach(tk => { if (!st.players.some(p => p.id === tk.dataset.pid)) tk.remove(); });
+    // A landmark just named: it pops, and shows its meaning too.
+    const lm = st.landmark && Date.now() - st.landmark.at < 3500 ? st.landmark.i : -1;
+    b.landmarks.forEach((l, k) => {
+      const el = $('lm' + k);
+      const on = k === lm;
+      if (on !== el.classList.contains('say')) {
+        el.classList.toggle('say', on);
+        el.querySelector('.lmt').innerHTML = esc(l.nl) + (on ? `<small>= ${esc(l[I18N.lang] || l.en)}</small>` : '');
+      }
+    });
+    if (lm >= 0) setTimeout(() => { if (st && st.phase !== 'lobby') renderBoard(); }, 3600);
+  }
+  // At a fork: the ways to choose from glow, with their names.
+  document.querySelectorAll('#board .sp.way').forEach(x => { x.classList.remove('way'); const tg = x.querySelector('.wayname'); if (tg) tg.remove(); });
+  if (st.phase === 'fork' && st.fork) st.fork.options.forEach((o, k) => {
+    const el = $('sp' + o.to);
+    if (!el) return;
+    el.classList.add('way');
+    el.insertAdjacentHTML('beforeend', `<span class="wayname" lang="nl">${k + 1}. ${esc(o.nl)}</span>`);
+  });
+  camera();
+  dayNight();
+}
+
+// The camera: while someone moves (or chooses a way), the board zooms in around them.
+function camera() {
+  const el = $('board');
+  const p = st.players.find(x => x.id === st.turn);
+  const on = p && ['moving', 'fork'].includes(st.phase) && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!on) { el.style.transform = ''; el.classList.remove('zoomed'); return; }
+  const z = 1.6;
+  const [x, y] = spaceXY(p.pos);
+  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+  const tx = clamp(50 - x * z, 100 - 100 * z, 0), ty = clamp(50 - y * z, 100 - 100 * z, 0);
+  el.style.transform = `translate(${tx}%, ${ty}%) scale(${z})`;
+  el.classList.add('zoomed');
+}
+
+// Day to night: the sky darkens as the rounds go by, and windows light up on the canal board.
+function dayNight() {
+  const total = Math.max(1, st.rounds - 1);
+  const night = Math.min(1, Math.max(0, (Math.min(st.round, st.rounds) - 1) / total));
+  const wrap = $('board').parentElement;
+  wrap.style.setProperty('--night', night.toFixed(2));
+  let sky = wrap.querySelector('.skyicon');
+  if (!sky) { wrap.insertAdjacentHTML('beforeend', '<span class="skyicon" aria-hidden="true"></span>'); sky = wrap.querySelector('.skyicon'); }
+  sky.textContent = night < 0.45 ? '☀️' : night < 0.8 ? '🌇' : '🌙';
+  sky.style.left = (6 + night * 88) + '%';
 }
 
 function name(pid) { const p = st.players.find(x => x.id === pid); return p ? p.name : ''; }
@@ -342,7 +441,7 @@ function renderGame() {
   renderBoard();
   $('round').textContent = t('tv.round', { n: Math.min(st.round, st.rounds), total: st.rounds });
   $('msg').textContent = I18N.msg(st.msg);
-  $('skip').hidden = !['turn', 'star'].includes(st.phase) && !(st.phase === 'intro' && st.mini.ready);
+  $('skip').hidden = !['turn', 'star', 'fork'].includes(st.phase) && !(st.phase === 'intro' && st.mini.ready);
   $('skip').textContent = st.phase === 'intro' ? t('tv.startNow') : t('tv.skip');
   const standings = st.players.map(p => {
     // A player whose phone has disconnected can be removed, with a second tap to confirm.
@@ -367,6 +466,10 @@ function center() {
       return `${face(p.animal, 120)}<h2>${esc(t('turn.of', { name: p.name }))}</h2><p>${esc(t('tv.rollOnPhone'))}</p>`;
     case 'moving':
       return `<div class="dice">${s.dice}</div><h3>${esc(t('tv.moves', { name: p.name, n: s.dice }))}</h3>`;
+    case 'fork': {
+      const ways = (s.fork ? s.fork.options : []).map((o, k) => `<div class="wayopt"><b>${k + 1}</b><span lang="nl">${esc(o.nl)}</span><small>${esc(o[I18N.lang] || o.en)}</small></div>`).join('');
+      return `<h2>${esc(t('tv.forkChoose', { name: p.name }))}</h2><div class="ways">${ways}</div>`;
+    }
     case 'star':
       return `<div class="word">★</div><h2>${esc(t('star.reached', { name: p.name }))}</h2><p>${esc(t('tv.starBuy', { n: s.starCost }))}</p>`;
     case 'question': {

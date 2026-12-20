@@ -301,5 +301,14 @@
   "topic.clothes": "Kleding",
   "topic.transport": "Vervoer",
   "topic.places": "Plaatsen",
-  "topic.questions": "Vraagwoorden"
+  "topic.questions": "Vraagwoorden",
+  "tv.board": "Bord",
+  "board.classic": "Klassiek",
+  "board.grachten": "De grachten",
+  "board.random": "Willekeurig",
+  "msg.fork": "{name} kiest een weg",
+  "msg.wentWay": "{name} gaat {way}",
+  "fx.chooseWay": "Kies een weg!",
+  "tv.forkChoose": "Welke kant op, {name}?",
+  "ph.chooseWay": "Welke kant op?"
 }

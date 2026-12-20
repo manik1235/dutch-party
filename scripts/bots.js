@@ -3,7 +3,7 @@
 // Plays whole games against a fresh server with bot players, to check that nothing is broken.
 //
 //   npm test                         3 bots, 3 rounds
-//   node scripts/bots.js --players 5 --rounds 4
+//   node scripts/bots.js --players 5 --rounds 4 --board classic
 //
 // It starts its own server on a spare port with a temporary data folder, so it never touches
 // the real data/ folder or a game that's running. Exit code 0 means every check passed.
@@ -14,8 +14,9 @@ const os = require('os');
 const path = require('path');
 const { io } = require('socket.io-client');
 
-const arg = (name, def) => { const i = process.argv.indexOf('--' + name); return i > 0 ? +process.argv[i + 1] : def; };
+const arg = (name, def) => { const i = process.argv.indexOf('--' + name); return i > 0 ? (typeof def === 'number' ? +process.argv[i + 1] : process.argv[i + 1]) : def; };
 const PLAYERS = Math.min(7, Math.max(1, arg('players', 3)));
+const BOARD = arg('board', 'grachten'); // the canal board has forks and landmarks to test
 const ROUNDS = arg('rounds', 8); // 8 rounds: every minigame at least once
 const SPEED = arg('speed', 8);
 const LIMIT_MS = 4 * 60 * 1000;
@@ -114,6 +115,11 @@ function bot(code, name) {
     if (st.paused) return;
     if (st.phase === 'turn' && st.turn === me.pid) setTimeout(() => s.emit('p:roll'), 30);
     if (st.phase === 'star' && st.turn === me.pid) setTimeout(() => s.emit('p:star', true), 30);
+    if (st.phase === 'fork' && st.fork && st.fork.pid === me.pid && me.forkAt !== st.fork.at + ':' + st.round + ':' + st.turn) {
+      me.forkAt = st.fork.at + ':' + st.round + ':' + st.turn;
+      const o = st.fork.options[Math.floor(Math.random() * st.fork.options.length)];
+      setTimeout(() => s.emit('p:fork', o.to), 40);
+    }
     if (st.phase === 'intro' && st.mini.ready && !st.mini.ready[me.pid]) setTimeout(() => s.emit('p:ready'), 50 + Math.random() * 300);
   });
   s.on('q', q => {
@@ -235,7 +241,7 @@ function bot(code, name) {
   if (!d.err) fail('a second player with the same name was allowed in');
   else checkMsg('join error', d.err);
 
-  host.emit('host:settings', { rounds: ROUNDS, dir: 'mixed' });
+  host.emit('host:settings', { rounds: ROUNDS, dir: 'mixed', board: BOARD });
   await pause(100);
 
   const seen = new Set();
@@ -245,11 +251,27 @@ function bot(code, name) {
   let kickTested = false;
   const seenTeam = new Set();
   let seenEcho = false, seenRain = false, rainCaught = false;
+  const lastPos = {}; let forksSeen = 0, badStep = null; const landmarksSeen = new Set();
   let readySeen = false;
   const minisPlayed = [];
   let ended = false;
   host.on('state', async s => {
     st = s;
+    // Board checks first, before anything below waits (a later update can arrive meanwhile).
+    if (s.board && s.phase !== 'lobby') {
+      if (s.board.id !== BOARD && BOARD !== 'random') fail('the game is on board ' + s.board.id + ', not ' + BOARD);
+      for (const p of s.players) {
+        const was = lastPos[p.id];
+        if (was != null && was !== p.pos && s.phase === 'moving') {
+          // One step at a time, along the map.
+          if (!s.board.spaces[was].next.includes(p.pos)) badStep = `${p.name} went from ${was} to ${p.pos}`;
+        }
+        lastPos[p.id] = p.pos;
+      }
+      if (s.phase === 'fork') forksSeen++;
+      if (s.landmark) landmarksSeen.add(s.landmark.i);
+    }
+
     checkMsg('state', s.msg);
     if (s.phase === 'intro' && s.mini && s.mini.ready && Object.keys(s.mini.ready).length) readySeen = true;
     if (s.phase === 'listen' && s.reveal && !(s.reveal.word && s.reveal.meanings && s.reveal.meanings.en)) fail('listening game reveal is missing the word or its meanings');
@@ -343,6 +365,12 @@ function bot(code, name) {
       if (ROUNDS >= 5 && !seen.has('cook')) fail('Koken never reached its kitchen');
       if (ROUNDS >= 6 && !seenEcho) fail('Echo never ran');
       if (ROUNDS >= 7 && !seenRain) fail('Woordregen never ran');
+      if (badStep) fail('a move skipped along the map: ' + badStep);
+      if (BOARD === 'grachten') {
+        log(`board ${BOARD}: ${forksSeen} fork updates, landmarks named: ${landmarksSeen.size}`);
+        if (!forksSeen) fail('nobody reached a fork on De grachten');
+        if (!landmarksSeen.size) fail('no landmark was ever named');
+      }
       if (seenRain && !rainCaught) fail('Woordregen: nobody caught a single word');
       // Random order deals every minigame once before any repeats.
       const firstSeven = minisPlayed.slice(0, 7).map(x => x.replace(/^\d+/, ''));
