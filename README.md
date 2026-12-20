@@ -68,6 +68,18 @@ Everyone answers questions at their own level, so a mixed group can compete fair
 - **The TV** plays the shared sounds (dice, steps, minigames, results) and speaks every Dutch word.
   - Choose the TV voice in the lobby. Edge's "Natural" Dutch voices sound best.
 
+## Music
+
+The TV plays background music that's made in the browser, with no audio files:
+
+- **Lobby:** a calm track while people join.
+- **Board:** a cheerful one while players take turns.
+- **Minigames:** a faster one for the intro and the speed round.
+
+There's no music during the listening game, so the spoken word stays clear, or over the results and the end, which have their own fanfare. The music dips whenever the TV speaks and stops while the game is paused. Set its volume in **TV settings → Music**, or turn everything off with **Mute**.
+
+The tracks are in `public/music.js`. Each one is a short loop of chords, bass, arpeggio, melody and drums, so they're easy to change.
+
 ## Accessibility
 
 Each player sets these on their own phone (⚙ → Accessibility), and the phone remembers them:
@@ -83,7 +95,7 @@ The game also works without relying on colour or sound alone:
 - Every sound a phone makes also shows a message.
 - Screen readers (VoiceOver, TalkBack) announce your turn, each question and each result.
 
-On the TV, **TV settings** (in the lobby and during a game) has the voice, the screen language and volume sliders for **Effects** and **Voice**. The game also has a **Mute** button (or press M). Opening TV settings or Join during a game pauses it until you close them.
+On the TV, **TV settings** (in the lobby and during a game) has the voice, the screen language and volume sliders for **Music**, **Effects** and **Voice**. The game also has a **Mute** button (or press M). Opening TV settings or Join during a game pauses it until you close them.
 
 ## Screen languages
 

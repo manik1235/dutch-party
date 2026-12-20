@@ -7,6 +7,7 @@ Ideas, grouped by theme, followed by the order to build them in. Tick items off 
 - [x] First playable version: board, questions per level, adaptive levels, two minigames, stars, phone and TV sounds.
 - [x] Pause and resume from the TV.
 - [x] The TV can remove a player whose phone disconnected, even mid-game (tap × twice), and the Join screen pauses the game while it's open.
+- [x] Step 4: background music on the TV (lobby, board and minigame tracks made with Web Audio), silent during listening, dips under speech, stops on pause, Music slider.
 - [x] Step 3: accessibility. Phone settings (more time, show words in listening games, large text, high contrast, less movement), screen-reader announcements, ✓/✗ and patterned board spaces, TV volume sliders and Mute.
 - [x] Step 2: interface text in locale files (English and a Dutch draft), the server sends message keys, the TV and each phone pick their own language, `npm test` checks the translations.
 - [x] Step 1: bigger QR code and an in-game Join screen (players can now join mid-game), readable voice picker, bot test script (`npm test`).
@@ -35,11 +36,11 @@ Ideas, grouped by theme, followed by the order to build them in. Tick items off 
 
 ### 3. Audio
 
-- [ ] **Background music on the TV:**
+- [x] **Background music on the TV:**
   - A calm loop on the board.
   - A faster one for minigames.
   - A short sting for results.
-- [ ] **Volume controls on the TV:** separate settings for music, effects and voice, with a mute option. The music quietly dips while the TV speaks a word. *(Effects and voice volume and Mute are done; the music slider comes with the music.)*
+- [x] **Volume controls on the TV:** separate settings for music, effects and voice, with a mute option. The music quietly dips while the TV speaks a word.
 - **Music source:** generate it in the browser with Web Audio, like the sound effects (no files, no licensing). Alternatively use royalty-free tracks with a clear licence, stored in `public/audio/`.
 
 ### 4. Languages

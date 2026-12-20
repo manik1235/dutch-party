@@ -18,6 +18,7 @@ A Mario Party-style language-learning game for a family. The board runs on a TV 
   - **`r.gen` changes when a game ends or returns to the lobby.** Long-running game code checks `alive()` after every `await`.
 - **`public/tv.html` and `tv.js`:** the board, standings, shared (community) sounds and the Dutch voice.
 - **`public/phone.html` and `phone.js`:** the controller. Each player's own sounds and vibration play here.
+- **`public/music.js`:** background music for the TV (a small Web Audio sequencer with lobby, board and minigame tracks). `MUSIC` in `tv.js` picks the track for each phase. Keep it silent during anything that depends on hearing a word.
 - **`public/common.js`:** shared characters (SVG faces), level names, sound effects (Web Audio, no files) and the `Voice` helper.
 - **Messages:** the server sends `state` (the whole public state, to everyone in a room), `q`/`res` (a question and its result, to one phone), `fx` (a sound, vibration and toast, to one phone) and `tv` (a sound or word to speak, to the TV).
 - **Saved data in `data/`** (not in git):

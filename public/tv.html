@@ -65,7 +65,7 @@ h1,h2,h3,p{margin:0}
 .settings .wide{grid-column:1/-1}
 .settings select{min-height:52px;border-radius:12px;border:2px solid var(--line);background:var(--bg2);padding:0 12px;font-size:20px;width:100%}
 .vrow{display:flex;gap:10px}
-.vol{border:0;padding:0;margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 16px}
+.vol{border:0;padding:0;margin:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 16px}
 .vol legend{color:var(--soft);font-size:16px;padding:0;margin-bottom:4px}
 .vol label{grid-template-columns:auto 1fr;align-items:center;gap:10px;color:var(--ink);font-size:18px}
 .vol input{accent-color:var(--or);min-height:44px;width:100%}
@@ -109,6 +109,7 @@ h1,h2,h3,p{margin:0}
       <label class="wide"><span data-i18n="tv.voice"></span><span class="vrow"><select id="voice"></select><button class="ghost" id="testv" type="button" data-i18n="tv.voiceTest"></button></span></label>
       <label class="wide"><span data-i18n="tv.language"></span><select id="uilang"></select></label>
       <fieldset class="wide vol"><legend data-i18n="tv.sound"></legend>
+        <label><span data-i18n="tv.music"></span><input type="range" id="vol-music" min="0" max="100" step="5"></label>
         <label><span data-i18n="tv.effects"></span><input type="range" id="vol-fx" min="0" max="100" step="5"></label>
         <label><span data-i18n="tv.voiceVol"></span><input type="range" id="vol-voice" min="0" max="100" step="5"></label>
       </fieldset>
@@ -210,6 +211,7 @@ body.paused .timer i,body.paused .dice.roll{animation-play-state:paused}
 <script src="/socket.io/socket.io.js"></script>
 <script src="/common.js"></script>
 <script src="/i18n.js"></script>
+<script src="/music.js"></script>
 <script src="/tv.js"></script>
 </body>
 </html>

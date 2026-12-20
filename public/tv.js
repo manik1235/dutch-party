@@ -44,6 +44,7 @@ function join() {
 }
 $('go').onclick = () => {
   SFX.unlock();
+  Music.init();
   try { speechSynthesis.speak(new SpeechSynthesisUtterance(' ')); } catch (e) { /* */ }
   $('gate').hidden = true;
   started = true;
@@ -57,8 +58,10 @@ let sayToken = 0;
 async function say(text, repeat) {
   const n = ++sayToken;
   Voice.stop();
+  Music.duck(true); // the music dips while the TV speaks
   await Voice.say(text);
   if (repeat && n === sayToken) { await new Promise(r => setTimeout(r, 1400)); if (n === sayToken) await Voice.say(text, 0.7); }
+  if (n === sayToken) setTimeout(() => { if (n === sayToken) Music.duck(false); }, 400);
 }
 sock.on('tv', o => {
   if (!started) return;
@@ -94,10 +97,12 @@ $('testv').onclick = () => say('Hallo! Welkom bij het spel.');
 
 // ----- volume -----
 // Effects and voice volume, plus mute, kept on this TV.
-let sound = { fx: 80, voice: 100, mute: false };
+let sound = { music: 50, fx: 80, voice: 100, mute: false };
 try { sound = Object.assign(sound, JSON.parse(localStorage.getItem('dp-tv-sound') || '{}')); } catch (e) { /* */ }
 function applySound() {
   SFX.volume = sound.mute ? 0 : sound.fx / 100;
+  Music.volume = sound.mute ? 0 : sound.music / 100;
+  $('vol-music').value = sound.music;
   Voice.volume = sound.mute ? 0 : sound.voice / 100;
   $('vol-fx').value = sound.fx;
   $('vol-voice').value = sound.voice;
@@ -105,6 +110,7 @@ function applySound() {
   $('mute').setAttribute('aria-pressed', sound.mute);
   try { localStorage.setItem('dp-tv-sound', JSON.stringify(sound)); } catch (e) { /* */ }
 }
+$('vol-music').oninput = () => { sound.music = +$('vol-music').value; applySound(); };
 $('vol-fx').oninput = () => { sound.fx = +$('vol-fx').value; applySound(); };
 $('vol-fx').onchange = () => SFX.play('coin');
 $('vol-voice').oninput = () => { sound.voice = +$('vol-voice').value; applySound(); };
@@ -135,8 +141,13 @@ $('end').onclick = () => {
 
 sock.on('state', s => { st = s; render(); });
 
+// Which music fits each part of the game. None during the listening game (the spoken word must be
+// clear) or over the results and the end, which have their own fanfare.
+const MUSIC = { lobby: 'lobby', turn: 'board', moving: 'board', star: 'board', question: 'board', intro: 'mini', speed: 'mini' };
+
 function render() {
   if (!st || !textReady) return;
+  if (started) { Music.play(MUSIC[st.phase] || null); Music.pause(!!st.paused); }
   const lobby = st.phase === 'lobby';
   $('lobby').hidden = !lobby;
   if (lobby) { showJoin(false); $('paused').hidden = true; document.body.classList.remove('paused'); tvPausedAt = 0; }
