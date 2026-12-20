@@ -74,14 +74,41 @@ Ideas, grouped by theme, followed by the order to build them in. Tick items off 
 - [ ] **Move to the home lab** with Docker. Tailscale with https also lets phones keep their screens awake.
 - [ ] **A remote for the git repo** (GitHub or self-hosted), as a backup.
 
+## Language design (open questions)
+
+Not decided yet. These are notes to keep the code flexible until we are.
+
+**Three language roles**, never one fixed pair:
+
+- **Learning language:** what a player is practising.
+- **Personal language:** what a player reads comfortably. Used on their own phone for the interface, hints and answer options.
+- **Common language:** what the whole room shares on the TV, for instructions, clues and shared prompts.
+
+**Each minigame declares which role goes where.** For example, Luister goed: the TV speaks the learning language and the phones show options in each player's personal language. The game then only picks minigames that work for the people in the room.
+
+**Keeping our options open:**
+
+1. **Words are stored as concepts, not pairs.** Each entry is one meaning with its form in each language, plus a level and extras like the Dutch article: `{ id: "dog", nl: "hond", en: "dog", lvl: 1 }`. Any language can then be the prompt, the answer or the common one.
+2. **Each screen renders its own language.** The server sends message keys and concept ids, never finished sentences. The TV renders in the common language and each phone in its player's personal language.
+3. **Levels are saved per player per learning language** (for example "Anna, Dutch: 3"), not per player.
+4. **Nothing assumes one learning language per room.**
+
+**Open questions:**
+
+- **Players without a shared learning language:** minigames with a prompt for each player? Or "both directions" games, like kids practising English while parents practise Dutch, using the same concepts?
+- **What the TV shows** when the room has no common language.
+- **Where translations come from** for languages beyond Dutch and English, and who checks them.
+
+**Our household now:** everyone is learning Dutch and everyone's personal and common language is English. Build for that first, without closing off the rest.
+
 ## Order to build in
 
 Each step makes the next one easier. Steps 1 and 2 are small; the later ones are bigger.
 
 1. **Quick wins and safety net.** Bigger QR code and a "Join" screen, a readable voice picker, and the bot test script. Small, visible improvements, plus a quick way to check that later changes don't break a game.
-2. **Locale files.** Do this before adding more features. Every new feature adds text, and moving the strings now, while the game is small, is far cheaper than later. Start with English and Dutch for the interface.
+2. **Locale files.** Each screen renders its own language from message keys (see "Language design"). Do this before adding more features. Every new feature adds text, and moving the strings now, while the game is small, is far cheaper than later. Start with English and Dutch for the interface.
 3. **Accessibility baseline.** Step 2 touches every screen anyway, so fix labels, captions and colour cues in the same pass. Add the phone settings (large text, more time, show words in listening games) and the TV volume and mute settings.
 4. **Background music.** This uses the TV settings from step 3, and it's a nice visible win between two bigger steps.
-5. **Languages for players and content.** Per-phone interface language, answers in each player's own language, and word packs that support other learning languages. This changes the word data format, so it comes after step 2 and before new content.
+5. **Concepts and the three language roles.** See "Language design" above. Change the word data to concepts, save levels per learning language, let each phone have its own interface language, and let minigames declare which language goes where. This comes after step 2 (which already renders per screen) and before new content.
 6. **Minigame structure, then collaborative minigames.** Split the minigames into their own files, then build the tile floor and sentence bridge. These need the new answer types (spelling and ordering), translated text and the per-player languages.
 7. **Later, in any order:** co-op board mode, sentences and topics, flashcard decks as word lists, and the home lab move (whenever the hardware is ready, since it doesn't depend on the rest).
