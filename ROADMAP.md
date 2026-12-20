@@ -7,6 +7,7 @@ Ideas, grouped by theme, followed by the order to build them in. Tick items off 
 - [x] First playable version: board, questions per level, adaptive levels, two minigames, stars, phone and TV sounds.
 - [x] Pause and resume from the TV.
 - [x] The TV can remove a player whose phone disconnected, even mid-game (tap × twice), and the Join screen pauses the game while it's open.
+- [x] Step 6: minigames in their own files (`minigames/`), and two team games, De tegelvloer (spell a word with letter tiles spread over the phones) and De zinnenbrug (build a sentence from word tiles), plus a first sentence list.
 - [x] Step 5: words are concepts with permanent ids, levels are saved per learning language, questions use the three language roles (learning, own, common), the TV's language is the room's common language, and minigames declare their language roles. Old data files convert automatically, with backups.
 - [x] Step 4: background music on the TV (lobby, board and minigame tracks made with Web Audio), silent during listening, dips under speech, stops on pause, Music slider.
 - [x] Step 3: accessibility. Phone settings (more time, show words in listening games, large text, high contrast, less movement), screen-reader announcements, ✓/✗ and patterned board spaces, TV volume sliders and Mute.
@@ -60,20 +61,20 @@ Ideas, grouped by theme, followed by the order to build them in. Tick items off 
 
 ### 5. Game modes and minigames
 
-- [ ] **Minigame structure.** Give each minigame its own file with intro text, how it runs and how it scores, so adding one doesn't mean editing the main game loop.
-- [ ] **Collaborative minigames:**
+- [x] **Minigame structure.** Give each minigame its own file with intro text, how it runs and how it scores, so adding one doesn't mean editing the main game loop.
+- [x] **Collaborative minigames:** *(Built as tiles spread over the phones, so the team has to talk. The idea of one player hearing the clue while another taps is still open.)*
   - **Tile floor ("De tegelvloer"):** two players cross a grid of letter tiles together by spelling a word. One hears or sees the clue, the other steps on the tiles, so they have to talk to each other.
   - **Sentence bridge:** the words of a sentence are split across players' phones, and the team builds the sentence in order to cross.
   - Rewards go to the whole team, so mixed levels help each other.
 - [ ] **Co-op board mode:** the whole family plays against the game, for example to reach the finish before the timer.
-- [ ] **New answer types:**
+- [ ] **New answer types:** *(Spelling and ordering now exist as team games; not yet as single-player questions on the board.)*
   - Typing or spelling a word (on-screen letter tiles rather than the phone keyboard, so it works for all levels).
   - Ordering words.
   - Matching pairs.
 
 ### 6. Content
 
-- [ ] **Sentences and short phrases**, not just single words.
+- [ ] **Sentences and short phrases**, not just single words. *(36 starter sentences in `sentences.default.json`, used by the sentence bridge. Not yet used in board questions.)*
 - [ ] **The flashcard decks as extra word lists:** the alphabet, vowels and combinations, plus everyone's own cards.
 - [ ] **Word topics** (food, home, family…), so a game can focus on one.
 

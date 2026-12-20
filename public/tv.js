@@ -148,7 +148,7 @@ sock.on('state', s => { st = s; render(); });
 
 // Which music fits each part of the game. None during the listening game (the spoken word must be
 // clear) or over the results and the end, which have their own fanfare.
-const MUSIC = { lobby: 'lobby', turn: 'board', moving: 'board', star: 'board', question: 'board', intro: 'mini', speed: 'mini' };
+const MUSIC = { lobby: 'lobby', turn: 'board', moving: 'board', star: 'board', question: 'board', intro: 'mini', speed: 'mini', tiles: 'mini' };
 
 function render() {
   if (!st || !textReady) return;
@@ -335,9 +335,10 @@ function center() {
       return `<h3>${esc(name(q.pid))} · ${esc(label)}</h3><div class="word">${esc(q.prompt)}</div><div class="timer"><i style="animation-duration:${q.time}s;animation-delay:-${gone}s"></i></div><p>${esc(t('tv.choicesOn', { n: q.n, name: name(q.pid) }))}</p>`;
     }
     case 'intro':
-      return s.mini.type === 'listen'
-        ? `<h3>${esc(t('mini.label'))}</h3><h2>${esc(t('mini.listen.title'))}</h2><p>${esc(t('tv.listenIntro', { lang: lang(s.learning) }))}</p>`
-        : `<h3>${esc(t('mini.label'))}</h3><h2>${esc(t('mini.speed.title'))}</h2><p>${esc(t('tv.speedIntro'))}</p>`;
+      // Each minigame has a title (mini.<id>.title) and a TV intro (tv.<id>Intro) in the locale files.
+      return `<h3>${esc(t('mini.label'))}</h3><h2>${esc(t('mini.' + s.mini.type + '.title'))}</h2><p>${esc(t('tv.' + s.mini.type + 'Intro', { lang: lang(s.learning) }))}</p>${s.mini.team ? `<div class="row">${s.players.map(x => `<div class="who">${face(x.animal, 64)}${esc(x.name)}</div>`).join('')}</div>` : ''}`;
+    case 'tiles':
+      return tilesScreen(s);
     case 'listen': {
       const head = `<h3>${esc(t('tv.word', { i: s.mini.i, n: s.mini.n }))}</h3>`;
       if (s.reveal) {
@@ -352,6 +353,10 @@ function center() {
       return `<h3>${esc(t('mini.speed.title'))}</h3><div class="word">${s.mini.left}</div><div class="bars">${s.players.map(x => `<div class="bar">${face(x.animal, 40)}<span><i style="width:${(s.mini.scores[x.id] || 0) / max * 100}%;background:${ANIMALS[x.animal].color}"></i></span><b>${s.mini.scores[x.id] || 0}</b></div>`).join('')}</div>`;
     }
     case 'miniend':
+      if (s.mini.teamResult) {
+        const tr = s.mini.teamResult;
+        return `<h3>${esc(t('mini.' + s.mini.type + '.title'))}</h3><h2>${esc(t('tv.teamResult'))}</h2><div class="word">${esc(t(s.mini.kind === 'words' ? 'tv.teamSentences' : 'tv.teamWords', { n: tr.done }))}</div><p>${esc(tr.prize ? t('tv.teamPrize', { n: tr.prize }) : t('tv.teamNone'))}</p><div class="row">${s.players.map(x => `<div class="who">${face(x.animal, 64)}${esc(x.name)}</div>`).join('')}</div>`;
+      }
       return `<h2>${esc(t('tv.miniResults'))}</h2><div class="results">${s.mini.result.map(r => { const x = player(r.id); return x ? `<div class="res"><span class="pl">${esc(I18N.ordinal(r.place))}</span>${face(x.animal, 44)}<span>${esc(x.name)} · ${esc(t('tv.points', { n: r.score }))}</span><em>${r.prize ? '+' + r.prize + ' ●' : ''}</em></div>` : ''; }).join('')}</div>`;
     case 'end': {
       const rk = s.ranking.map(r => ({ ...r, p: player(r.id) })).filter(r => r.p);
@@ -364,5 +369,31 @@ function center() {
       return '';
   }
 }
+// The team games: a clue, the slots the team is filling, a countdown and how many are done.
+let lastWrong = 0, wrongUntil = 0, lastFilled = '';
+function tilesScreen(s) {
+  const cur = s.mini.cur;
+  // Only the tile that was just placed pops in; the screen redraws every second for the countdown.
+  const filledKey = cur ? cur.slots + ':' + cur.clue + ':' + cur.filled.length : '';
+  const fresh = filledKey !== lastFilled && cur && cur.filled.length ? cur.filled.length - 1 : -1;
+  lastFilled = filledKey;
+  if (!cur) return `<h2>${esc(t('mini.' + s.mini.type + '.title'))}</h2>`;
+  if (cur.wrongAt !== lastWrong) { lastWrong = cur.wrongAt; wrongUntil = Date.now() + 1600; setTimeout(() => { if (st && st.phase === 'tiles') renderGame(); }, 1700); }
+  const words = cur.kind === 'words';
+  const answer = cur.answer ? (words ? cur.answer.replace(/[.,!?;:]/g, ' ').split(/\s+/).filter(Boolean) : null) : null;
+  const slots = [];
+  for (let i = 0; i < cur.slots; i++) {
+    const v = cur.filled[i];
+    const shown = v != null ? v : (cur.answer ? (words ? answer[i] : null) : null);
+    const letter = !words && cur.answer && v == null ? null : shown;
+    slots.push(`<span class="slot${words ? ' w' : ''}${v != null ? ' on' : ''}${i === fresh ? ' new' : ''}${cur.complete ? ' done' : ''}${cur.answer && v == null ? ' miss' : ''}">${esc(letter != null ? (words ? letter : letter.toUpperCase()) : '')}</span>`);
+  }
+  const clue = (cur.clues && cur.clues[I18N.lang]) || cur.clue;
+  const done = t(words ? 'tv.teamSentences' : 'tv.teamWords', { n: s.mini.done });
+  const reveal = cur.answer ? `<p class="${cur.complete ? 'ok' : 'bad'}">${esc(cur.answer)}</p>` : '';
+  const oops = Date.now() < wrongUntil && cur.wrongBy ? `<p class="bad oops">${esc(t('tv.wrongTile', { name: cur.wrongBy }))}</p>` : '';
+  return `<h3>${esc(t('tv.clue'))} · ${esc(done)}</h3><div class="clue">${esc(clue)}</div><div class="slots">${slots.join('')}</div>${reveal}${oops}<div class="count${s.mini.left <= 5 ? ' low' : ''}">${s.mini.left}</div>`;
+}
+
 $('center').onclick = e => { if (e.target.closest('#tolobby')) sock.emit('host:lobby'); };
 }

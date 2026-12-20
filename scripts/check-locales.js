@@ -37,12 +37,14 @@ for (const [code, dict] of Object.entries(locales)) {
 }
 
 // Every key the code uses exists.
-const files = ['server.js', ...fs.readdirSync(path.join(root, 'public')).filter(f => /\.(js|html)$/.test(f)).map(f => 'public/' + f)];
+const files = ['server.js', ...fs.readdirSync(path.join(root, 'public')).filter(f => /\.(js|html)$/.test(f)).map(f => 'public/' + f),
+  ...fs.readdirSync(path.join(root, 'minigames')).filter(f => f.endsWith('.js')).map(f => 'minigames/' + f)];
 const used = new Set();
 const patterns = [
   /\b(?:t|M|I18N\.t|e)\(\s*'([a-z][\w.]*)'/g,
   /\bfx\([^)]*?'([a-z]+\.[\w.]+)'/g,
   /\bk:\s*'([a-z]+\.[\w.]+)'/g,
+  /\bmsg:\s*'([a-z]+\.[\w.]+)'/g,
   /data-i18n(?:-\w+)?="([^"]+)"/g,
   /\?\s*'([a-z]+\.[A-Za-z][\w.]*)'\s*:\s*'([a-z]+\.[A-Za-z][\w.]*)'/g,
 ];
@@ -59,7 +61,7 @@ for (const f of files) {
   }
 }
 
-const dynamic = /^(level\.|lang\.)/;
+const dynamic = /^(level\.|lang\.|mini\.\w+\.title$|tv\.\w+Intro$|ph\.\w+Intro$)/; // keys built from a level, language code or minigame id
 const unused = Object.keys(en).filter(k => !used.has(k) && !dynamic.test(k) && k !== 'ordinal');
 if (unused.length) console.log('Not found in the code (fine if built at run time):\n  ' + unused.join('\n  '));
 

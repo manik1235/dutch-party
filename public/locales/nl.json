@@ -193,5 +193,27 @@
   "tv.voiceVol": "Stem",
   "tv.mute": "Geluid uit",
   "tv.unmute": "Geluid aan",
-  "tv.turnNow": "Aan de beurt"
+  "tv.turnNow": "Aan de beurt",
+
+  "mini.floor.title": "De tegelvloer",
+  "mini.bridge.title": "De zinnenbrug",
+  "msg.miniFloor": "Minispel: De tegelvloer!",
+  "msg.miniBridge": "Minispel: De zinnenbrug!",
+  "msg.tilesGo": "Samenwerken!",
+  "tv.floorIntro": "Teamspel! Spel het woord in het {lang} bij de hint. De letters staan verdeeld over jullie telefoons, dus zeg tegen elkaar wat je nodig hebt. Een verkeerde tegel kost 2 seconden.",
+  "tv.bridgeIntro": "Teamspel! Zet de zin in het {lang} in de goede volgorde. De woorden staan verdeeld over jullie telefoons, dus overleg met elkaar. Een verkeerd woord kost 2 seconden.",
+  "tv.clue": "Hint",
+  "tv.teamWords": {"one": "{n} woord af", "other": "{n} woorden af"},
+  "tv.teamSentences": {"one": "{n} zin af", "other": "{n} zinnen af"},
+  "tv.wrongTile": "Oeps, {name}! −2 seconden",
+  "tv.teamResult": "Teamresultaat",
+  "tv.teamPrize": "Iedereen krijgt +{n} ●",
+  "tv.teamNone": "Deze keer geen munten. Volgende ronde beter!",
+  "ph.floorIntro": "Spel het woord samen. Jouw telefoon heeft een paar letters: tik erop als ze aan de beurt zijn.",
+  "ph.bridgeIntro": "Bouw de zin samen. Jouw telefoon heeft een paar woorden: tik erop als ze aan de beurt zijn.",
+  "ph.yourLetters": "Jouw letters",
+  "ph.yourWords": "Jouw woorden",
+  "ph.teamPrize": {"one": "Team: +{n} munt per persoon", "other": "Team: +{n} munten per persoon"},
+  "ph.teamNone": "Deze keer geen teammunten",
+  "ph.waitTiles": "Maak je klaar…"
 }

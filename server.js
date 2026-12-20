@@ -15,6 +15,8 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const WORDS_FILE = path.join(DATA, 'words.json');
 const PROFILES_FILE = path.join(DATA, 'players.json');
 const DEFAULT_WORDS = path.join(__dirname, 'words.default.json');
+const SENTENCES_FILE = path.join(DATA, 'sentences.json');
+const DEFAULT_SENTENCES = path.join(__dirname, 'sentences.default.json');
 
 fs.mkdirSync(DATA, { recursive: true });
 if (!fs.existsSync(WORDS_FILE)) fs.copyFileSync(DEFAULT_WORDS, WORDS_FILE);
@@ -22,9 +24,11 @@ if (!fs.existsSync(WORDS_FILE)) fs.copyFileSync(DEFAULT_WORDS, WORDS_FILE);
 // ---------- words and saved players ----------
 // See lib/data.js for the file formats. Old-format files are converted (with a backup) when read.
 
-const { loadWords: readWords, loadProfiles, languageCounts } = require('./lib/data');
+const { loadWords: readWords, loadSentences: readSentences, loadProfiles, languageCounts, isLang } = require('./lib/data');
 const loadWords = () => readWords(WORDS_FILE, DEFAULT_WORDS);
-loadWords(); // convert the word list now, so the conversion message shows at start-up
+const loadSentences = () => readSentences(SENTENCES_FILE, DEFAULT_SENTENCES);
+loadWords(); // convert the lists now, so any conversion message shows at start-up
+loadSentences();
 
 const profiles = loadProfiles(PROFILES_FILE);
 let saveTimer = null;
@@ -77,13 +81,11 @@ function setPrefs(p, o) {
   if (MORE_TIME.includes(o.more)) p.more = o.more;
 }
 
-// Minigames say which language goes where, so the game can work with any mix of players.
-//   prompt: 'learning' (the TV speaks the learning language) or 'setting' (follows the Questions setting)
-//   answers: 'own' (each player's own language) or 'setting'
-const MINIGAMES = {
-  listen: { prompt: 'learning', answers: 'own', shared: true },
-  speed: { prompt: 'setting', answers: 'setting', shared: false },
-};
+// Minigames live in minigames/ (one file each); see minigames/index.js. Each declares its language roles.
+const MINIGAMES = require('./minigames');
+// DP_MINIGAMES=floor,bridge plays only those, in that order (handy for trying one out).
+const minigameOrder = (process.env.DP_MINIGAMES || '').split(',').map(x => MINIGAMES.find(m => m.id === x.trim())).filter(Boolean);
+if (!minigameOrder.length) minigameOrder.push(...MINIGAMES);
 
 // The learning language most players in the room share, for shared prompts like the listening game.
 function roomLearning(r) {
@@ -271,6 +273,7 @@ async function runGame(r) {
   const g = ++r.gen;
   const alive = () => r.gen === g;
   r.words = loadWords();
+  r.sentences = loadSentences();
   for (const p of r.players) { p.coins = 5; p.stars = 0; p.pos = 0; p.seen = new Set(); p.up = 0; p.down = 0; }
   r.ranking = null; r.mini = null;
   Object.assign(r, { paused: false, pausedAt: 0, pausedTotal: 0 });
@@ -284,7 +287,7 @@ async function runGame(r) {
       await turn(r, p, alive);
     }
     if (!alive()) return;
-    await minigame(r, alive, r.round % 2 ? 'listen' : 'speed');
+    await minigame(r, alive, minigameOrder[(r.round - 1) % minigameOrder.length]);
     if (!alive()) return;
     r.round++;
   }
@@ -380,88 +383,62 @@ async function starStop(r, p, alive) { // alive also checks the player is still 
   await sleep(r, 1800);
 }
 
-async function minigame(r, alive, type) {
+// What a minigame can use: the room, timing that respects pause, questions, sounds and messages.
+function gameContext(r, alive) {
+  return {
+    r, alive, M, pick, shuffle, id, SPEED,
+    players: () => r.players.slice(),
+    clock: () => clock(r),
+    sleep: ms => sleep(r, ms),
+    push: () => push(r),
+    tv: o => tv(r, o),
+    fx,
+    ask: (p, q) => ask(r, p, q),
+    makeQuestion: (p, o) => makeQuestion(r, p, o),
+    roomLearning: () => roomLearning(r),
+    // The team's level for shared games: the rounded average of everyone's level.
+    teamLevel: () => Math.max(1, Math.round(r.players.reduce((n, p) => n + p.level, 0) / Math.max(1, r.players.length))),
+    // An entry's forms in every language except the one being learned: { en: 'dog', … }.
+    meanings: (w, learn) => Object.fromEntries(Object.entries(w).filter(([k, v]) => k !== learn && isLang(k) && typeof v === 'string')),
+    sendTiles: p => { if (p.sock) io.to(p.sock).emit('tiles', p.tiles || null); },
+  };
+}
+
+async function minigame(r, alive, mg) {
   Object.assign(r, {
     phase: 'intro', turn: null, q: null, reveal: null,
-    mini: { type, scores: Object.fromEntries(r.players.map(p => [p.id, 0])), i: 0, n: 4, left: 30, result: null },
-    msg: type === 'listen' ? M('msg.miniListen') : M('msg.miniSpeed'),
+    mini: { type: mg.id, team: !!mg.team, music: mg.music, scores: Object.fromEntries(r.players.map(p => [p.id, 0])), i: 0, n: 0, left: 0, result: null },
+    msg: M(mg.msg),
   });
   tv(r, { s: 'mini' });
   push(r);
-  await sleep(r, 5000);
+  await sleep(r, 6000);
   if (!alive()) return;
+  const out = await mg.run(gameContext(r, alive));
+  if (!alive() || !out) return;
 
-  if (type === 'listen') {
-    // Everyone hears the same word from the TV, in the room's learning language (MINIGAMES.listen), and
-    // picks its meaning in their own language. Choices and time depend on each player's level.
-    const base = Math.min(...r.players.map(p => p.level));
-    const learn = roomLearning(r);
-    for (let i = 0; i < 4; i++) {
-      if (!alive()) return;
-      const pool = r.words.filter(w => w.lvl <= Math.min(5, base + 1) && w[learn]);
-      const w = pick(pool);
-      Object.assign(r, { phase: 'listen', reveal: null, msg: M('msg.word', { i: i + 1, n: 4 }) });
-      r.mini.i = i + 1;
-      r.players.forEach(p => { p.answered = false; });
-      push(r);
-      tv(r, { say: w[learn], lang: learn, repeat: true });
-      await sleep(r, 900);
-      const results = await Promise.all(r.players.map(async p => [p, await ask(r, p, makeQuestion(r, p, { word: w, learn, dir: 'meaning', ctx: 'listen' }))]));
-      if (!alive()) return;
-      let best = null;
-      for (const [p, res] of results) {
-        if (!res.correct) continue;
-        r.mini.scores[p.id]++;
-        if (!best || res.ms < best[1].ms) best = [p, res];
-      }
-      if (best) { r.mini.scores[best[0].id]++; fx(best[0], 'bonus', 'fx.fastest'); }
-      // The meaning in every language the word has, so each screen can show its own.
-      const meanings = Object.fromEntries(Object.entries(w).filter(([k, v]) => k !== learn && /^[a-z]{2,3}$/.test(k) && typeof v === 'string'));
-      const common = meanings[r.common] || meanings.en || Object.values(meanings)[0];
-      r.reveal = { word: w[learn], learning: learn, answer: common, meanings, fastest: best ? best[0].name : null };
-      r.msg = M('msg.means', { word: w[learn], meaning: common });
-      tv(r, { s: 'reveal', say: w[learn], lang: learn, delay: 500 });
-      push(r);
-      await sleep(r, 3400);
-    }
+  if (out.team) {
+    // Team games: everyone gets the same reward.
+    const { done, prize } = out.team;
+    r.mini.teamResult = { done, prize };
+    r.mini.result = r.players.map(p => {
+      p.coins += prize;
+      if (prize) fx(p, 'coin', 'fx.coins', { n: prize });
+      return { id: p.id, place: 1, score: done, prize };
+    });
   } else {
-    // Everyone answers their own questions, at their own level, for 30 seconds.
-    const end = clock(r) + 30000 / SPEED;
-    r.phase = 'speed'; r.mini.left = 30; r.msg = M('msg.speedGo');
-    push(r);
-    const tick = setInterval(() => {
-      if (r.paused) return;
-      r.mini.left = Math.max(0, Math.ceil((end - clock(r)) / 1000));
-      if (r.mini.left <= 5 && r.mini.left > 0) tv(r, { s: 'tick' });
-      push(r);
-    }, 1000);
-    await Promise.all(r.players.map(async p => {
-      while (alive() && r.players.includes(p) && clock(r) < end - 300) {
-        const q = makeQuestion(r, p, { ctx: 'speed' });
-        const left = (end - clock(r)) / 1000;
-        if (left < q.time) { q.time = Math.max(1, left); q.capped = true; }
-        const res = await ask(r, p, q);
-        if (res.correct) { r.mini.scores[p.id]++; push(r); }
-        if (!p.sock) await sleep(r, 1000);
-        else await sleep(r, 450);
-      }
-    }));
-    clearInterval(tick);
-    if (!alive()) return;
-    tv(r, { s: 'whistle' });
+    const sc = out.scores;
+    r.players.forEach(p => { if (sc[p.id] == null) sc[p.id] = 0; }); // anyone who joined during the minigame
+    const order = r.players.slice().sort((a, b) => sc[b.id] - sc[a.id]);
+    const prizes = [10, 5, 3];
+    r.mini.result = order.map(p => {
+      const place = 1 + order.filter(o => sc[o.id] > sc[p.id]).length;
+      const prize = sc[p.id] > 0 ? (prizes[place - 1] || 0) : 0;
+      p.coins += prize;
+      if (prize) fx(p, 'coin', 'fx.coins', { n: prize });
+      return { id: p.id, place, score: sc[p.id], prize };
+    });
   }
-
-  const sc = r.mini.scores;
-  r.players.forEach(p => { if (sc[p.id] == null) sc[p.id] = 0; }); // anyone who joined during the minigame
-  const order = r.players.slice().sort((a, b) => sc[b.id] - sc[a.id]);
-  const prizes = [10, 5, 3];
-  r.mini.result = order.map(p => {
-    const place = 1 + order.filter(o => sc[o.id] > sc[p.id]).length;
-    const prize = sc[p.id] > 0 ? (prizes[place - 1] || 0) : 0;
-    p.coins += prize;
-    if (prize) fx(p, 'coin', 'fx.coins', { n: prize });
-    return { id: p.id, place, score: sc[p.id], prize };
-  });
   Object.assign(r, { phase: 'miniend', msg: M('msg.miniResults') });
   tv(r, { s: 'fanfare' });
   push(r);
@@ -484,6 +461,8 @@ function finish(r) {
 
 function toLobby(r) {
   r.gen++;
+  r.tap = null;
+  r.onLeave = null;
   cancelAll(r);
   Object.assign(r, { phase: 'lobby', turn: null, dice: null, q: null, reveal: null, mini: null, ranking: null, msg: null, round: 0, paused: false, pausedAt: 0 });
   r.players = r.players.filter(p => p.sock);
@@ -568,6 +547,7 @@ io.on('connection', s => {
     if (!p || (r.phase !== 'lobby' && p.sock)) return;
     if (p.sock) io.to(p.sock).emit('kicked');
     r.players = r.players.filter(x => x !== p);
+    if (r.onLeave) r.onLeave(p); // a team game hands their tiles to someone else
     // Stop anything the game was waiting for from this player.
     ['roll:', 'star:', 'a:'].forEach(k => resolve(r, k + p.id, null));
     p.q = null;
@@ -610,6 +590,7 @@ io.on('connection', s => {
     if (p.late) { p.late = false; r.msg = M('msg.joined', { name: p.name }); tv(r, { s: 'yay' }); setTimeout(() => fx(p, 'yourturn', 'fx.welcome'), 600); }
     push(r);
     if (p.q) sendQuestion(r, p);
+    if (p.tiles) io.to(p.sock).emit('tiles', p.tiles);
   });
 
   s.on('p:update', o => {
@@ -622,6 +603,7 @@ io.on('connection', s => {
     push(r);
   });
 
+  s.on('p:tile', o => { const [r, p] = me(); if (r && !r.paused && r.tap) r.tap(p, o); });
   s.on('p:roll', () => { const [r, p] = me(); if (r && !r.paused && r.phase === 'turn' && r.turn === p.id) resolve(r, 'roll:' + p.id, true); });
   s.on('p:star', buy => { const [r, p] = me(); if (r && !r.paused && r.phase === 'star' && r.turn === p.id) resolve(r, 'star:' + p.id, !!buy); });
 

@@ -164,6 +164,18 @@ h1,h2,h3,p{margin:0}
 .res{display:grid;grid-template-columns:6vmin 6vmin minmax(0,1fr) auto;align-items:center;gap:1.4vmin;font-size:3vmin;background:var(--bg2);border-radius:1.6vmin;padding:.6vmin 1.6vmin;text-align:left}
 .res .pl{font-weight:800;color:var(--gold)}
 .res em{font-style:normal;color:var(--gold);font-weight:800}
+.clue{font-size:6.4vmin;font-weight:800;line-height:1.05;color:var(--gold);max-width:90%}
+.slots{display:flex;gap:1vmin;flex-wrap:wrap;justify-content:center;max-width:96%}
+.slot{min-width:7.5vmin;height:9.5vmin;padding:0 .6vmin;border-radius:1.2vmin;background:var(--bg2);border:.45vmin dashed var(--line);display:grid;place-items:center;font-size:6vmin;font-weight:800;color:var(--ink)}
+.slot.w{font-size:3.8vmin;padding:0 1.6vmin;min-width:11vmin;height:7.5vmin}
+.slot.on{border-style:solid;border-color:var(--gold)}
+.slot.new{animation:pop .25s}
+.center .ok{color:#5ee08f}.center .bad{color:#ff8b8f}
+.slot.done{background:#1f8a4c;border-color:#5ee08f}
+.slot.miss{color:var(--soft);border-style:solid}
+.count{font-size:7vmin;font-weight:800;line-height:1;color:var(--soft)}
+.count.low{color:#ff8b8f}
+.oops{font-size:3.2vmin;font-weight:800}
 .ok{color:#5ee08f}.bad{color:#ff8b8f}
 .standings{display:flex;flex-direction:column;gap:1vh;min-height:0;overflow:auto}
 .st{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;align-items:center;background:var(--bg2);border:2px solid var(--line);border-radius:16px;padding:8px 12px}

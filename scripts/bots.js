@@ -16,7 +16,7 @@ const { io } = require('socket.io-client');
 
 const arg = (name, def) => { const i = process.argv.indexOf('--' + name); return i > 0 ? +process.argv[i + 1] : def; };
 const PLAYERS = Math.min(7, Math.max(1, arg('players', 3)));
-const ROUNDS = arg('rounds', 3);
+const ROUNDS = arg('rounds', 4); // 4 rounds: every minigame once
 const SPEED = arg('speed', 8);
 const LIMIT_MS = 4 * 60 * 1000;
 
@@ -35,9 +35,11 @@ const fail = msg => { problems.push(msg); log('PROBLEM: ' + msg); };
 let server;
 let serverErr = '';
 const sockets = [];
+const tappers = [];
 
 function finish(code) {
   sockets.forEach(s => s.close());
+  for (const t of tappers) clearInterval(t);
   if (server) server.kill();
   try { fs.rmSync(dataDir, { recursive: true, force: true }); } catch (e) { /* */ }
   if (serverErr.trim()) { console.log('\nServer errors:\n' + serverErr); code = 1; }
@@ -66,7 +68,7 @@ function checkConvertedData() {
 function startServer() {
   return new Promise((resolve, reject) => {
     server = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], {
-      env: { ...process.env, PORT: String(PORT), DATA_DIR: dataDir, GAME_SPEED: String(SPEED), PUBLIC_URL: '' },
+      env: { ...process.env, PORT: String(PORT), DATA_DIR: dataDir, GAME_SPEED: String(SPEED), PUBLIC_URL: '', DP_TEST: '1' },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     server.stdout.on('data', d => { if (/running on port/.test(String(d))) resolve(); });
@@ -85,6 +87,7 @@ function bot(code, name) {
   const s = connect();
   const me = { name, s, pid: null, answered: 0, right: 0, questions: 0 };
   s.on('state', st => {
+    me.lastState = st;
     if (st.paused) return;
     if (st.phase === 'turn' && st.turn === me.pid) setTimeout(() => s.emit('p:roll'), 30);
     if (st.phase === 'star' && st.turn === me.pid) setTimeout(() => s.emit('p:star', true), 30);
@@ -96,6 +99,16 @@ function bot(code, name) {
     setTimeout(() => s.emit('p:answer', { id: q.id, choice: Math.floor(Math.random() * q.options.length) }), 40 + Math.random() * 200);
   });
   s.on('res', r => { me.answered++; if (r.correct) me.right++; });
+  // Team games: tap the next tile if it's on this phone (most of the time), otherwise now and then a random one.
+  s.on('tiles', d => { me.tiles = d; });
+  me.tapper = setInterval(() => {
+    const st = me.lastState;
+    if (!me.tiles || !st || st.phase !== 'tiles' || st.paused || !st.mini.cur) return;
+    const i = me.tiles.tiles.indexOf(st.mini.cur.next);
+    if (i >= 0 && Math.random() < 0.8) s.emit('p:tile', { id: me.tiles.id, i });
+    else if (Math.random() < 0.15) s.emit('p:tile', { id: me.tiles.id, i: Math.floor(Math.random() * me.tiles.tiles.length) });
+  }, 120);
+  tappers.push(me.tapper);
   s.on('fx', o => checkMsg('fx to ' + name, o.m));
   s.on('q', q => {
     if (!q.from || !q.to || !q.learning) fail('question without from/to/learning languages');
@@ -151,6 +164,7 @@ function bot(code, name) {
   let late = null;
   let pauseTested = false;
   let kickTested = false;
+  const seenTeam = new Set();
   let ended = false;
   host.on('state', async s => {
     st = s;
@@ -194,11 +208,19 @@ function bot(code, name) {
       log('pause and resume during the minigame: ok');
     }
 
+    if (s.phase === 'miniend' && s.mini.teamResult && !seenTeam.has(s.mini.type)) {
+      seenTeam.add(s.mini.type);
+      log(`team game ${s.mini.type}: ${s.mini.teamResult.done} done, +${s.mini.teamResult.prize} coins each`);
+      if (!s.mini.result.every(x => x.prize === s.mini.teamResult.prize)) fail('team game rewards are not the same for everyone');
+    }
+
     if (s.phase === 'end' && !ended) {
       ended = true;
       await pause(300);
       const want = ['turn', 'moving', 'intro', 'listen', 'miniend', 'end'];
       if (ROUNDS >= 2) want.push('speed');
+      if (ROUNDS >= 3) want.push('tiles');
+      if (ROUNDS >= 4 && !(seenTeam.has('floor') && seenTeam.has('bridge'))) fail('both team games should have run in 4 rounds');
       for (const w of want) if (!seen.has(w)) fail('never reached phase "' + w + '"');
       if (!pauseTested && ROUNDS >= 2) fail('the speed minigame never ran, so pause was not tested');
       if (!kickTested && ROUNDS >= 2 && PLAYERS >= 3) fail('removing a disconnected player was not tested');

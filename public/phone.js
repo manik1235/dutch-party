@@ -188,6 +188,7 @@ function render() {
   $('who').innerHTML = `${face(p.animal, 40)}<div><b>${esc(p.name)}</b><small>${esc(t('level.' + p.level))}</small></div>`;
   $('nums').innerHTML = st.phase === 'lobby' ? '' : `<span class="s">★ ${p.stars}</span><span class="c">● ${p.coins}</span>`;
   if (curQ) return; // the question screen draws itself
+  if (st.phase === 'tiles' && myTiles) { drawTiles(); return; }
   const html = screen(p);
   if (html !== $('main').dataset.h) { $('main').innerHTML = html; $('main').dataset.h = html; }
   const key = [st.phase, st.turn, !!st.reveal, st.paused].join('|');
@@ -223,15 +224,20 @@ function screen(p) {
       if (s.q && s.q.pid === p.id) return `<h2>${s.reveal ? e(s.reveal.correct ? 'ph.nice' : 'ph.nextTime') : e('ph.getReady')}</h2>`;
       return `${who ? face(who.animal, 90) : ''}<h2>${e('ph.answering', { name: who ? who.name : '' })}</h2><p>${e('ph.knowIt')}</p>`;
     case 'intro':
-      return s.mini.type === 'listen'
-        ? `<h3 class="ask">${e('mini.label')}</h3><h2>${e('mini.listen.title')}</h2><p>${e('ph.listenIntro')}</p>`
-        : `<h3 class="ask">${e('mini.label')}</h3><h2>${e('mini.speed.title')}</h2><p>${e('ph.speedIntro')}</p>`;
+      // Each minigame has a title (mini.<id>.title) and a phone intro (ph.<id>Intro) in the locale files.
+      return `<h3 class="ask">${e('mini.label')}</h3><h2>${e('mini.' + s.mini.type + '.title')}</h2><p>${e('ph.' + s.mini.type + 'Intro')}</p>`;
+    case 'tiles':
+      return `<h2>${e('ph.waitTiles')}</h2>`;
     case 'listen':
       // The meaning in this player's own language when the word has it.
       return s.reveal ? `<h2>${e('ph.wordQuote', { word: s.reveal.word })}</h2><p>${e('ph.means', { meaning: (s.reveal.meanings && s.reveal.meanings[p.speaks]) || s.reveal.answer })}</p>` : `<h2>${e('ph.listenTv')}</h2>`;
     case 'speed':
       return `<h2>${e('ph.left', { n: s.mini.left })}</h2><p>${e('ph.score', { n: s.mini.scores[p.id] || 0 })}</p>`;
     case 'miniend': {
+      if (s.mini.teamResult) {
+        const tr = s.mini.teamResult;
+        return `<p>${e('mini.' + s.mini.type + '.title')}</p><div class="place">${tr.done}</div><h2>${e(s.mini.kind === 'words' ? 'tv.teamSentences' : 'tv.teamWords', { n: tr.done })}</h2><p>${tr.prize ? e('ph.teamPrize', { n: tr.prize }) : e('ph.teamNone')}</p>`;
+      }
       const r = s.mini.result.find(x => x.id === p.id);
       return r ? `<p>${e('mini.label')}</p><div class="place">${esc(I18N.ordinal(r.place))}</div><h2>${e('ph.points', { n: r.score })}</h2><p>${r.prize ? e('ph.prize', { n: r.prize }) : e('ph.noPrize')}</p>` : '';
     }
@@ -260,6 +266,38 @@ $('main').onclick = e => {
 };
 
 // ----- questions -----
+// ----- team games: this phone's tiles -----
+// The server deals each phone some tiles (letters or words). Tap one when it's the next one needed.
+let myTiles = null;
+sock.on('tiles', d => {
+  myTiles = d;
+  if (d && d.clue) announce(t('tv.clue') + ': ' + d.clue);
+  $('main').dataset.h = '';
+  if (st) render();
+});
+function drawTiles() {
+  const cur = st.mini.cur || { filled: [], slots: 0 };
+  const words = myTiles.kind === 'words';
+  // Build the tile buttons once per deal, so they don't move or get replaced while someone taps.
+  const key = myTiles.id + ':' + myTiles.tiles.join('|');
+  if ($('main').dataset.tiles !== key) {
+    $('main').dataset.tiles = key;
+    $('main').dataset.h = '';
+    $('main').innerHTML = `<p class="ask">${esc(t('tv.clue'))}</p><div class="prompt sm" id="tclue"></div><div class="tslots" id="tslots"></div>
+      <p class="ask">${esc(t(words ? 'ph.yourWords' : 'ph.yourLetters'))}</p>
+      <div class="tiles${words ? ' w' : ''}">${myTiles.tiles.map((x, i) => `<button class="tile" data-tile="${i}">${esc(words ? x : x.toUpperCase())}</button>`).join('')}</div>`;
+  }
+  $('tclue').textContent = myTiles.clue || '';
+  $('tslots').innerHTML = Array.from({ length: cur.slots }, (_, i) => `<span>${esc(cur.filled[i] != null ? (words ? cur.filled[i] : cur.filled[i].toUpperCase()) : '·')}</span>`).join(words ? ' ' : '');
+}
+$('main').addEventListener('click', e => {
+  const b = e.target.closest('[data-tile]');
+  if (!b || !myTiles) return;
+  b.classList.add('pressed');
+  setTimeout(() => b.classList.remove('pressed'), 180);
+  sock.emit('p:tile', { id: myTiles.id, i: +b.dataset.tile });
+});
+
 sock.on('q', q => {
   q.recv = Date.now();
   // The same question sent again after a pause: just restart its timer with the time left.

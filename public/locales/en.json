@@ -193,5 +193,27 @@
   "tv.voiceVol": "Voice",
   "tv.mute": "Mute",
   "tv.unmute": "Sound on",
-  "tv.turnNow": "Now playing"
+  "tv.turnNow": "Now playing",
+
+  "mini.floor.title": "De tegelvloer",
+  "mini.bridge.title": "De zinnenbrug",
+  "msg.miniFloor": "Minigame: De tegelvloer!",
+  "msg.miniBridge": "Minigame: De zinnenbrug!",
+  "msg.tilesGo": "Work together!",
+  "tv.floorIntro": "Team game! Spell the {lang} word for the clue. The letters are spread over your phones, so tell each other what you need. A wrong tile costs 2 seconds.",
+  "tv.bridgeIntro": "Team game! Build the {lang} sentence in the right order. The words are spread over your phones, so talk to each other. A wrong word costs 2 seconds.",
+  "tv.clue": "Clue",
+  "tv.teamWords": {"one": "{n} word done", "other": "{n} words done"},
+  "tv.teamSentences": {"one": "{n} sentence done", "other": "{n} sentences done"},
+  "tv.wrongTile": "Oops, {name}! −2 seconds",
+  "tv.teamResult": "Team result",
+  "tv.teamPrize": "Everyone gets +{n} ●",
+  "tv.teamNone": "No coins this time. Better luck next round!",
+  "ph.floorIntro": "Spell the word together. Your phone has some of the letters: tap them when they’re next.",
+  "ph.bridgeIntro": "Build the sentence together. Your phone has some of the words: tap them when they’re next.",
+  "ph.yourLetters": "Your letters",
+  "ph.yourWords": "Your words",
+  "ph.teamPrize": {"one": "Team: +{n} coin each", "other": "Team: +{n} coins each"},
+  "ph.teamNone": "No team coins this time",
+  "ph.waitTiles": "Get ready…"
 }

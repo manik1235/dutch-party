@@ -34,10 +34,14 @@ npm start
   - **Red (−3):** lose 3 coins.
   - **Orange (?):** answer a question at your level for 5 coins.
 - **Star:** one space has a glowing star. Pass or land on it with 10 coins and you can buy it, and the star then moves somewhere else.
-- **Minigames:** after every round, everyone plays at the same time. The two minigames take turns:
+- **Minigames:** after every round there's a minigame, taking turns between four:
   - **Luister goed!** The TV says a Dutch word and everyone picks its meaning. A right answer is a point, and the fastest right answer gets a bonus point.
   - **Snel, snel!** 30 seconds of questions, each at your own level.
-- **Prizes:** 10 coins for 1st place, 5 for 2nd and 3 for 3rd.
+  - **De tegelvloer** (team game): the TV shows a clue like "tree", and the team spells the Dutch word (*boom*) with letter tiles spread over everyone's phones. "ij" is one tile.
+  - **De zinnenbrug** (team game): the TV shows a sentence like "We eat bread.", and the team taps the Dutch words in order (*Wij eten brood*) from tiles spread over everyone's phones.
+
+  In the team games, every needed tile is on one phone only, so you have to talk to each other. A wrong tile costs 2 seconds, and every finished word or sentence gives everyone coins.
+- **Prizes:** 10 coins for 1st place, 5 for 2nd and 3 for 3rd. In team games, everyone gets 2 coins per word or 3 per sentence (up to 12).
 - **Winning:** most stars wins, and coins break a tie.
 - **Pausing:** press **Pause** on the TV (or P / the space bar). Dice, questions and minigame timers all freeze, and the phones show a pause screen until you resume.
 
@@ -133,6 +137,16 @@ Keep each meaning unique within a language, or two right-looking answers can app
 
 Word lists in the old format (`{"nl": …, "en": …, "lvl": …}` with no `id`) are converted automatically when the game starts. The original is kept as `words.before-<date>.json`. The same happens to `players.json`, whose single level became a level per learning language.
 
+## Changing the sentences
+
+The sentence bridge uses `data/sentences.json`, created on first start from `sentences.default.json`. It has the same format as the words, one sentence per line:
+
+```json
+{"id": "i-have-a-dog", "lvl": 1, "nl": "Ik heb een hond.", "en": "I have a dog."}
+```
+
+Keep sentences between 3 and 9 words. Punctuation is shown, not tapped.
+
 ## Languages: learning, own and common
 
 Every question uses three language roles:
@@ -167,6 +181,8 @@ Over https, phones can also keep their screen awake during the game.
 npm install
 npm test
 ```
+
+To try one minigame, start the server with `DP_MINIGAMES=floor` (or a list like `floor,bridge`) and only those are played.
 
 `npm test` first checks the translation files (every key the code uses exists, and every language has the same keys and placeholders as English). Then it starts its own server on a spare port with a temporary data folder and plays a whole game with bot players. It checks that every phase is reached, pausing freezes the game, a late player can join, and the game returns to the lobby. It never touches `data/` or a game that's running. Options: `node scripts/bots.js --players 5 --rounds 6`.
 
