@@ -254,7 +254,8 @@ async function runGame(r) {
   if (alive()) finish(r);
 }
 
-async function turn(r, p, alive) {
+async function turn(r, p, alive0) {
+  const alive = () => alive0() && r.players.includes(p); // the TV can remove a player during their turn
   Object.assign(r, { phase: 'turn', turn: p.id, dice: null, q: null, reveal: null, msg: M('msg.roll', { name: p.name }) });
   push(r);
   fx(p, 'yourturn', 'fx.yourTurn');
@@ -316,7 +317,7 @@ async function turn(r, p, alive) {
   }
 }
 
-async function starStop(r, p, alive) {
+async function starStop(r, p, alive) { // alive also checks the player is still in the game
   if (p.coins < STAR_COST) {
     r.msg = M('msg.starNeed', { name: p.name, n: STAR_COST });
     push(r);
@@ -393,7 +394,7 @@ async function minigame(r, alive, type) {
       push(r);
     }, 1000);
     await Promise.all(r.players.map(async p => {
-      while (alive() && clock(r) < end - 300) {
+      while (alive() && r.players.includes(p) && clock(r) < end - 300) {
         const q = makeQuestion(r, p, { ctx: 'speed' });
         const left = (end - clock(r)) / 1000;
         if (left < q.time) { q.time = Math.max(1, left); q.capped = true; }
@@ -513,13 +514,18 @@ io.on('connection', s => {
     push(r);
   });
 
+  // The TV can remove anyone in the lobby, and players who have lost their connection during a game.
   s.on('host:kick', pid => {
     const r = hostRoom();
-    if (!r || r.phase !== 'lobby') return;
+    if (!r) return;
     const p = r.players.find(x => x.id === pid);
-    if (!p) return;
+    if (!p || (r.phase !== 'lobby' && p.sock)) return;
     if (p.sock) io.to(p.sock).emit('kicked');
     r.players = r.players.filter(x => x !== p);
+    // Stop anything the game was waiting for from this player.
+    ['roll:', 'star:', 'a:'].forEach(k => resolve(r, k + p.id, null));
+    p.q = null;
+    if (r.phase !== 'lobby' && !r.players.length) return toLobby(r);
     push(r);
   });
 

@@ -147,6 +147,10 @@ h1,h2,h3,p{margin:0}
 .st .nums .s{color:var(--gold)}
 .st .nums .c{color:#ffcf7a}
 .st small{grid-column:2;color:var(--soft);font-size:14px;margin-top:-4px}
+.st{position:relative}
+.st .kick{position:absolute;top:6px;right:6px;min-width:44px;min-height:44px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--soft);font-size:22px;font-weight:700;opacity:1}
+.st .kick.armed{font-size:14px;padding:0 10px;border-color:var(--red);color:#fff;background:var(--red)}
+.st.off{opacity:1}.st.off>:not(.kick){opacity:.5}
 .podium{display:flex;align-items:flex-end;gap:3vmin;justify-content:center}
 .pod{display:grid;justify-items:center;gap:.6vmin}
 .pod div{width:16vmin;border-radius:1.6vmin 1.6vmin 0 0;background:var(--bg2);border:2px solid var(--line);display:grid;place-items:center;font-size:5vmin;font-weight:800;color:var(--gold)}

@@ -6,6 +6,7 @@ Ideas, grouped by theme, followed by the order to build them in. Tick items off 
 
 - [x] First playable version: board, questions per level, adaptive levels, two minigames, stars, phone and TV sounds.
 - [x] Pause and resume from the TV.
+- [x] The TV can remove a player whose phone disconnected, even mid-game (tap × twice), and the Join screen pauses the game while it's open.
 - [x] Step 2: interface text in locale files (English and a Dutch draft), the server sends message keys, the TV and each phone pick their own language, `npm test` checks the translations.
 - [x] Step 1: bigger QR code and an in-game Join screen (players can now join mid-game), readable voice picker, bot test script (`npm test`).
 
@@ -71,7 +72,22 @@ Ideas, grouped by theme, followed by the order to build them in. Tick items off 
 - [ ] **The flashcard decks as extra word lists:** the alphabet, vowels and combinations, plus everyone's own cards.
 - [ ] **Word topics** (food, home, family…), so a game can focus on one.
 
-### 7. Infrastructure
+### 7. Learning progress
+
+- [ ] **Track every answer per player and per word:**
+  - How often it was right and wrong, when it was last seen, and how fast the answer was.
+  - Saved with the player's profile, per learning language.
+  - Makes a much larger word bank possible without everyone drowning in new words.
+- [ ] **Pick words with repetition in mind:**
+  - Words a player keeps getting wrong come back more often.
+  - Words they know well come back less, but don't disappear: spaced repetition, a bit like flashcard apps.
+  - New words are mixed in slowly.
+- [ ] **Mark core words.** Important, foundational words (numbers, family, "zijn", "hebben") are flagged in the word list and keep coming back until a player knows them solidly, whatever level they're at.
+- [ ] **Base levels on known words.** A player's level can follow how many words they really know, instead of only the "3 right in a row" rule.
+- [ ] **A progress screen per player:** words learned, words to practise, and a streak. Possibly a "practise my tricky words" mode.
+- **Needs stable word ids first.** Today a word's id is its position in `words.json`, which changes when the list is edited. Step 5's concepts give every word a permanent id, so this comes after step 5.
+
+### 8. Infrastructure
 
 - [x] **Bot test script in the repo** (`scripts/bots.js`): plays a full game against the server for quick checks after changes.
 - [ ] **Move to the home lab** with Docker. Tailscale with https also lets phones keep their screens awake.
@@ -114,4 +130,5 @@ Each step makes the next one easier. Steps 1 and 2 are small; the later ones are
 4. **Background music.** This uses the TV settings from step 3, and it's a nice visible win between two bigger steps.
 5. **Concepts and the three language roles.** See "Language design" above. Change the word data to concepts, save levels per learning language, let each phone have its own interface language, and let minigames declare which language goes where. This comes after step 2 (which already renders per screen) and before new content.
 6. **Minigame structure, then collaborative minigames.** Split the minigames into their own files, then build the tile floor and sentence bridge. These need the new answer types (spelling and ordering), translated text and the per-player languages.
-7. **Later, in any order:** co-op board mode, sentences and topics, flashcard decks as word lists, and the home lab move (whenever the hardware is ready, since it doesn't depend on the rest).
+7. **Learning progress.** Per-player, per-word history and spaced repetition, with core words that keep coming back. This needs step 5's permanent word ids, and it's what makes a much bigger word list worthwhile.
+8. **Later, in any order:** co-op board mode, sentences and topics, flashcard decks as word lists, and the home lab move (whenever the hardware is ready, since it doesn't depend on the rest).

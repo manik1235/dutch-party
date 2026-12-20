@@ -128,8 +128,16 @@ function joinInfo() {
 function setQr(img, url) { if (img.dataset.u !== url) { img.src = '/qr.svg?t=' + encodeURIComponent(url); img.dataset.u = url; } }
 
 // A full-screen QR code during the game, for latecomers and phones that need to rejoin.
+// It covers the board, so the game pauses while it's open (and resumes on close, unless it was already paused).
+let joinPaused = false;
 function showJoin(on) {
+  const wasOpen = !$('joinov').hidden;
   $('joinov').hidden = !on;
+  if (st && st.phase !== 'lobby' && st.phase !== 'end') {
+    if (on && !wasOpen && !st.paused) { joinPaused = true; sock.emit('host:pause', true); }
+    if (!on && wasOpen && joinPaused) { joinPaused = false; sock.emit('host:pause', false); }
+  }
+  if (!on) joinPaused = false;
   if (!on || !st) return;
   const j = joinInfo();
   setQr($('qr2'), j.url);
@@ -201,6 +209,16 @@ function renderBoard() {
 function name(pid) { const p = st.players.find(x => x.id === pid); return p ? p.name : ''; }
 function player(pid) { return st.players.find(x => x.id === pid); }
 let qKey = '', qStart = 0, tvPausedAt = 0;
+let kickArmed = { id: null, until: 0 };
+$('standings').onclick = e => {
+  const b = e.target.closest('[data-kick]');
+  if (!b) return;
+  const id = b.dataset.kick;
+  if (kickArmed.id === id && Date.now() < kickArmed.until) { kickArmed = { id: null, until: 0 }; sock.emit('host:kick', id); return; }
+  kickArmed = { id, until: Date.now() + 3000 };
+  renderGame();
+  setTimeout(() => { if (kickArmed.id === id) { kickArmed = { id: null, until: 0 }; if (st && st.phase !== 'lobby') renderGame(); } }, 3100);
+};
 
 function renderGame() {
   // Keep the TV's question timer in step with pauses.
@@ -214,7 +232,14 @@ function renderGame() {
   $('round').textContent = t('tv.round', { n: Math.min(st.round, st.rounds), total: st.rounds });
   $('msg').textContent = I18N.msg(st.msg);
   $('skip').hidden = !['turn', 'star'].includes(st.phase);
-  $('standings').innerHTML = st.players.map(p => `<div class="st${p.id === st.turn ? ' now' : ''}${p.on ? '' : ' off'}">${face(p.animal, 48)}<b>${esc(p.name)}</b><div class="nums"><span class="s">★ ${p.stars}</span><span class="c">● ${p.coins}</span></div><small>${esc(levelLine(p))}</small></div>`).join('');
+  const standings = st.players.map(p => {
+    // A player whose phone has disconnected can be removed, with a second tap to confirm.
+    const armed = kickArmed.id === p.id && Date.now() < kickArmed.until;
+    const kick = p.on ? '' : `<button class="kick${armed ? ' armed' : ''}" data-kick="${esc(p.id)}" aria-label="${esc(t('tv.remove', { name: p.name }))}">${armed ? esc(t('tv.removeConfirm')) : '×'}</button>`;
+    return `<div class="st${p.id === st.turn ? ' now' : ''}${p.on ? '' : ' off'}">${face(p.animal, 48)}<b>${esc(p.name)}</b><div class="nums"><span class="s">★ ${p.stars}</span><span class="c">● ${p.coins}</span></div><small>${esc(levelLine(p))}</small>${kick}</div>`;
+  }).join('');
+  // Only redraw when something changed, so a button isn't replaced while someone is tapping it.
+  if (standings !== $('standings').dataset.h) { $('standings').innerHTML = standings; $('standings').dataset.h = standings; }
   $('center').innerHTML = center();
 }
 

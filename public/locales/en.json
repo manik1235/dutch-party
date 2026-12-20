@@ -37,6 +37,7 @@
   "tv.playersNone": "Players",
   "tv.waitingPlayers": "Waiting for players to join…",
   "tv.remove": "Remove {name}",
+  "tv.removeConfirm": "Tap again to remove",
   "tv.offline": "offline",
   "tv.rounds": "Rounds",
   "tv.questions": "Questions",

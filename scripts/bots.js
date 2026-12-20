@@ -115,6 +115,7 @@ function bot(code, name) {
   let st = null;
   let late = null;
   let pauseTested = false;
+  let kickTested = false;
   let ended = false;
   host.on('state', async s => {
     st = s;
@@ -125,6 +126,22 @@ function bot(code, name) {
     if (!late && s.phase === 'moving') {
       late = bot(code, 'Late');
       late.join().then(() => log('a late player joined mid-game')).catch(e => fail(e.message));
+    }
+
+    // From round 2, during the third player's own turn: removing a connected player must be refused; a disconnected one
+    // can be removed and the game goes on with the next player.
+    if (!kickTested && bots.length >= 3 && s.round >= 2 && s.phase === 'turn' && s.turn === bots[2].pid && !s.paused) {
+      kickTested = true;
+      const stay = bots[1], leave = bots[2];
+      host.emit('host:kick', stay.pid);
+      leave.s.disconnect();
+      await pause(400);
+      host.emit('host:kick', leave.pid);
+      await pause(400);
+      if (!st.players.some(p => p.id === stay.pid)) fail('a connected player was removed during the game');
+      if (st.players.some(p => p.id === leave.pid)) fail('a disconnected player could not be removed');
+      else log(leave.name + ' disconnected and was removed by the TV; the game goes on');
+      bots.splice(2, 1);
     }
 
     // Pause during the timed minigame: nothing may change while paused, and it must carry on after.
@@ -148,6 +165,7 @@ function bot(code, name) {
       if (ROUNDS >= 2) want.push('speed');
       for (const w of want) if (!seen.has(w)) fail('never reached phase "' + w + '"');
       if (!pauseTested && ROUNDS >= 2) fail('the speed minigame never ran, so pause was not tested');
+      if (!kickTested && ROUNDS >= 2 && PLAYERS >= 3) fail('removing a disconnected player was not tested');
       if (s.ranking.length !== s.players.length) fail('ranking has ' + s.ranking.length + ' entries for ' + s.players.length + ' players');
       if (late && !s.players.some(p => p.id === late.pid)) fail('the late player is missing at the end');
       for (const p of s.players) {
