@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dutch Party: sound check</title>
+<style>
+  body{font:18px/1.45 system-ui,sans-serif;background:#0b1430;color:#eef2ff;margin:0;padding:24px;max-width:860px}
+  h1{margin:0 0 6px}p{color:#aab4d6}
+  button{font:inherit;font-weight:700;padding:10px 16px;border-radius:12px;border:2px solid #2c3a6b;background:#16224a;color:#eef2ff;margin:4px 6px 4px 0;cursor:pointer}
+  section{border:2px solid #2c3a6b;border-radius:16px;padding:14px 16px;margin:14px 0}
+  table{border-collapse:collapse;width:100%;font-size:16px}td,th{text-align:left;padding:4px 6px;border-bottom:1px solid #2c3a6b}
+  #log{white-space:pre-wrap;font:14px/1.4 ui-monospace,monospace;background:#060b1d;border-radius:12px;padding:12px;min-height:6em}
+  .ok{color:#5ee08f}.bad{color:#ff8b8f}
+</style>
+</head>
+<body>
+<h1>Sound check</h1>
+<p>Tests the TV's sound one part at a time. Click the buttons and see what you hear, and what the log below says.</p>
+
+<section>
+  <h3>1. Beep and music (Web Audio)</h3>
+  <button id="beep">Play a beep</button><button id="music">Play the lobby music</button><button id="stopm">Stop music</button>
+</section>
+
+<section>
+  <h3>2. Speech</h3>
+  <button id="plain">Speak with the browser's default voice</button><button id="ours">Speak like the game does</button>
+  <p id="vstate"></p>
+  <table><thead><tr><th>Dutch voice</th><th>Kind</th><th></th></tr></thead><tbody id="voices"></tbody></table>
+</section>
+
+<h3>Log</h3>
+<div id="log"></div>
+
+<script src="/common.js"></script>
+<script src="/music.js"></script>
+<script>
+  const $ = id => document.getElementById(id);
+  const log = (m, cls) => { const d = document.createElement('div'); d.textContent = new Date().toLocaleTimeString() + '  ' + m; if (cls) d.className = cls; $('log').prepend(d); };
+  window.onerror = (m) => log('Error: ' + m, 'bad');
+  log('Browser: ' + navigator.userAgent);
+
+  $('beep').onclick = () => {
+    try { SFX.unlock(); SFX.play('coin'); log('Beep sent (SFX). Did you hear it?'); } catch (e) { log('Beep failed: ' + e.message, 'bad'); }
+  };
+  $('music').onclick = () => {
+    try { Music.init(); Music.volume = 0.6; Music.play('lobby'); log('Music started: ' + Music.track + '. Did you hear it?'); } catch (e) { log('Music failed: ' + e.message, 'bad'); }
+  };
+  $('stopm').onclick = () => { Music.play(null); log('Music stopped.'); };
+
+  function speak(text, voice, label) {
+    if (!('speechSynthesis' in window)) { log('This browser has no speech at all.', 'bad'); return; }
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'nl-NL';
+    if (voice) u.voice = voice;
+    const t0 = Date.now();
+    u.onstart = () => log(label + ': started speaking', 'ok');
+    u.onend = () => log(label + ': finished after ' + (Date.now() - t0) + ' ms', 'ok');
+    u.onerror = e => log(label + ': ERROR "' + e.error + '"', 'bad');
+    speechSynthesis.speak(u);
+    log(label + ': asked to say "' + text + '" (speaking=' + speechSynthesis.speaking + ', pending=' + speechSynthesis.pending + ', paused=' + speechSynthesis.paused + ')');
+    setTimeout(() => { if (Date.now() - t0 >= 5900) log(label + ': after 6 s, speaking=' + speechSynthesis.speaking + ', paused=' + speechSynthesis.paused); }, 6000);
+  }
+  $('plain').onclick = () => { const u = new SpeechSynthesisUtterance('Hello, this is a test.'); u.onerror = e => log('Default voice: ERROR "' + e.error + '"', 'bad'); u.onstart = () => log('Default voice: started', 'ok'); speechSynthesis.speak(u); log('Default voice: asked to speak'); };
+  $('ours').onclick = () => { const v = Voice.current; log('The game picks: ' + (v ? v.name + (v.localService ? ' (on this computer)' : ' (online)') : 'no Dutch voice')); speak('Hallo! Welkom bij het spel.', v, 'Game voice'); };
+
+  function listVoices() {
+    const all = speechSynthesis.getVoices();
+    const nl = all.filter(v => /^nl/i.test(v.lang));
+    $('vstate').textContent = all.length + ' voices in total, ' + nl.length + ' Dutch.';
+    $('voices').innerHTML = '';
+    nl.forEach((v, i) => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td>${v.name}</td><td>${v.localService ? 'on this computer' : 'online'}</td><td><button data-i="${i}">Test</button></td>`;
+      tr.querySelector('button').onclick = () => speak('Hallo! Ik ben ' + v.name.split(' ')[1] + '.', v, v.name);
+      $('voices').appendChild(tr);
+    });
+  }
+  listVoices();
+  speechSynthesis.onvoiceschanged = listVoices;
+</script>
+</body>
+</html>

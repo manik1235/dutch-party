@@ -116,6 +116,7 @@ function applySound() {
   $('vol-voice').value = sound.voice;
   $('mute').textContent = t(sound.mute ? 'tv.unmute' : 'tv.mute');
   $('mute').setAttribute('aria-pressed', sound.mute);
+  $('mute').classList.toggle('muted', !!sound.mute); // red, so a muted TV is obvious (it's remembered across reloads)
   try { localStorage.setItem('dp-tv-sound', JSON.stringify(sound)); } catch (e) { /* */ }
 }
 $('vol-music').oninput = () => { sound.music = +$('vol-music').value; applySound(); };
