@@ -55,20 +55,20 @@ const Music = (() => {
   const tune = (t, bar) => t[bar % t.length].map(([i, n, len]) => ({ i, n, len }));
 
   const TRACKS = {
-    // Warm and unhurried, for gathering in the lobby: electric piano, a soft pad, a light groove.
+    // Warm and unhurried, for gathering in the lobby: electric piano, bass and a light groove (no pad:
+    // a held chord all the way through got tiring).
     // The tune joins in the second half.
     lobby: {
       bpm: 80, swing: 0.16, bars: 16,
       chords: [Cmaj9, Am9, Dm9, G13, Cmaj9, Am9, Fmaj9, G13],
       parts(i, c, bar) {
         const ev = [];
-        if (i === 0) c.voice.forEach(n => ev.push({ v: 'pad', n, len: 16, vol: 0.022 }));
-        if (i === 0 || i === 6) c.voice.forEach(n => ev.push({ v: 'keys', n, len: i ? 3 : 5, vol: i ? 0.026 : 0.034 }));
+        if (i === 0 || i === 6) c.voice.forEach(n => ev.push({ v: 'keys', n, len: i ? 4 : 7, vol: i ? 0.03 : 0.038 }));
         if (i === 0) ev.push({ v: 'bass', n: c.bass, len: 6, vol: 0.2 });
         if (i === 10) ev.push({ v: 'bass', n: c.bass + 7, len: 4, vol: 0.14 });
         if (i === 0 || i === 10) ev.push({ drum: 'kick', vol: 0.2 });
         if (i === 4 || i === 12) ev.push({ drum: 'rim', vol: 0.05 });
-        if (i % 2 === 0) ev.push({ drum: 'shaker', vol: i % 4 ? 0.012 : 0.02 });
+        if (i % 4 === 2) ev.push({ drum: 'shaker', vol: 0.011 });
         if (bar >= 8) for (const m of tune(LOBBY_TUNE, bar)) if (m.i === i) ev.push({ v: 'marimba', n: m.n, len: m.len, vol: 0.07 });
         return ev;
       },
