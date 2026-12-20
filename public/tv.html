@@ -65,14 +65,17 @@ h1,h2,h3,p{margin:0}
 .settings .wide{grid-column:1/-1}
 .settings select{min-height:52px;border-radius:12px;border:2px solid var(--line);background:var(--bg2);padding:0 12px;font-size:20px;width:100%}
 .vrow{display:flex;gap:10px}
-.mg{display:grid;gap:6px}
-.mglbl{color:var(--soft);font-size:16px}
-.chips{display:flex;flex-wrap:wrap;gap:8px}
-.chip{min-height:44px;padding:0 14px;border-radius:22px;border:2px solid var(--line);background:transparent;color:var(--soft);font-weight:700;font-size:17px}
-.chip[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
-.chip[aria-pressed=true]::before{content:"✓ "}
-.chip small{font-size:13px;opacity:.8;margin-left:4px}
-#order{min-height:44px;border-radius:12px;border:2px solid var(--line);background:var(--bg2);padding:0 10px;font-size:17px;justify-self:start;width:auto!important}
+/* A button that looks like the other fields and opens a panel (for lists that will grow). */
+.selectlike{min-height:52px;width:100%;border-radius:12px;border:2px solid var(--line);background:var(--bg2);padding:0 40px 0 12px;font-size:20px;text-align:left;position:relative}
+.selectlike::after{content:"";position:absolute;right:16px;top:50%;width:9px;height:9px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:translateY(-70%) rotate(45deg)}
+.mlist{display:grid;gap:8px}
+.mrow{display:flex;align-items:center;gap:14px;min-height:60px;width:100%;padding:0 16px;border-radius:14px;border:2px solid var(--line);background:var(--bg);font-size:21px;font-weight:700;text-align:left}
+.mrow .box{flex:none;width:28px;height:28px;border-radius:8px;border:2px solid var(--soft);display:grid;place-items:center;font-size:20px}
+.mrow[aria-pressed=true]{border-color:var(--blue)}
+.mrow[aria-pressed=true] .box{background:var(--blue);border-color:var(--blue);color:#fff}
+.mrow[aria-pressed=true] .box::before{content:"✓"}
+.mrow small{margin-left:auto;color:var(--soft);font-size:15px;font-weight:600}
+.mhint{color:var(--soft);font-size:16px;margin:0}
 .vol{border:0;padding:0;margin:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 16px}
 .vol legend{color:var(--soft);font-size:16px;padding:0;margin-bottom:4px}
 .vol label{grid-template-columns:auto 1fr;align-items:center;gap:10px;color:var(--ink);font-size:18px}
@@ -95,7 +98,7 @@ h1,h2,h3,p{margin:0}
     <div class="settings">
       <label><span data-i18n="tv.rounds"></span><select id="rounds"><option>3</option><option>5</option><option>8</option><option>10</option><option>15</option></select></label>
       <label><span data-i18n="tv.questions"></span><select id="dir"></select></label>
-      <div class="wide mg"><span class="mglbl" data-i18n="tv.minigames"></span><div class="chips" id="minis"></div><select id="order"></select></div>
+      <label class="wide"><span data-i18n="tv.minigames"></span><button class="selectlike" id="minibtn" type="button" aria-haspopup="dialog"></button></label>
     </div>
     <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
       <button class="big" id="start" disabled data-i18n="tv.start"></button>
@@ -106,12 +109,21 @@ h1,h2,h3,p{margin:0}
 </main>
 
 <style>
-#setov{position:fixed;inset:0;z-index:17;display:grid;place-items:center;background:rgba(5,12,30,.85);padding:3vh 3vw}
-#setov .panel{background:var(--bg2);border:2px solid var(--line);border-radius:24px;padding:28px 32px;width:min(760px,100%);max-height:94vh;overflow:auto;display:grid;gap:16px}
-#setov h2{font-size:34px;font-weight:800}
-#setov .settings{margin:0}
+.ov{position:fixed;inset:0;z-index:17;display:grid;place-items:center;background:rgba(5,12,30,.85);padding:3vh 3vw}
+.ov .panel{background:var(--bg2);border:2px solid var(--line);border-radius:24px;padding:28px 32px;width:min(760px,100%);max-height:94vh;overflow:auto;display:grid;gap:16px}
+.ov h2{font-size:34px;font-weight:800}
+.ov .settings{margin:0}
 </style>
-<div id="setov" hidden role="dialog" aria-modal="true" aria-labelledby="settitle">
+<div id="miniov" class="ov" hidden role="dialog" aria-modal="true" aria-labelledby="minititle">
+  <div class="panel">
+    <h2 id="minititle" data-i18n="tv.minigames"></h2>
+    <p class="mhint" data-i18n="tv.minisHint"></p>
+    <div class="mlist" id="minis"></div>
+    <div class="settings"><label class="wide"><span data-i18n="tv.order"></span><select id="order"></select></label></div>
+    <div><button class="big" id="miniclose" data-i18n="tv.close"></button></div>
+  </div>
+</div>
+<div id="setov" class="ov" hidden role="dialog" aria-modal="true" aria-labelledby="settitle">
   <div class="panel">
     <h2 id="settitle" data-i18n="tv.settings"></h2>
     <div class="settings">

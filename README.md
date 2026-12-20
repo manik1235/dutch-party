@@ -40,7 +40,7 @@ npm start
   - **De tegelvloer** (team game): cross a river from island to island. For each stretch, the TV shows a clue like "tree", and the team spells the Dutch word (*boom*) one letter at a time, left to right. "ij" is one letter.
   - **De zinnenbrug** (team game): the same crossing, but each stretch is a sentence like "We eat bread.", built word by word (*Wij eten brood*).
 
-  Choose which minigames to play under **Minigames** in the lobby. In **Random order** (the default) they're dealt like a shuffled deck: each one comes up once before any repeats, and never twice in a row. **In order** takes turns. The TV remembers these choices.
+  Choose which minigames to play with the **Minigames** field in the lobby, which opens a checklist. In **Random order** (the default) they're dealt like a shuffled deck: each one comes up once before any repeats, and never twice in a row. **In order** takes turns. The TV remembers these choices.
 
   How the team games work:
 

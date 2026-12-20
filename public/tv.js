@@ -136,7 +136,15 @@ function setGame(o) {
 $('rounds').onchange = () => setGame({ rounds: +$('rounds').value });
 $('dir').onchange = () => setGame({ dir: $('dir').value });
 $('order').onchange = () => setGame({ order: $('order').value });
-// Minigame chooser: tap to include or leave out; at least one stays chosen.
+// Minigame chooser: a panel with a checklist, opened from the Minigames field in the lobby.
+// Tap to include or leave out; at least one stays chosen.
+function showMinis(on) {
+  $('miniov').hidden = !on;
+  if (on) setTimeout(() => { const f = $('minis').querySelector('button'); if (f) f.focus(); }, 0);
+}
+$('minibtn').onclick = () => showMinis(true);
+$('miniclose').onclick = () => showMinis(false);
+$('miniov').onclick = e => { if (e.target === $('miniov')) showMinis(false); };
 $('minis').onclick = e => {
   const b = e.target.closest('[data-mini]');
   if (!b || !st) return;
@@ -172,6 +180,7 @@ function render() {
   if (started) { Music.play(MUSIC[st.phase] || null); Music.pause(!!st.paused); }
   const lobby = st.phase === 'lobby';
   $('lobby').hidden = !lobby;
+  if (!lobby) $('miniov').hidden = true;
   if (lobby) { showJoin(false); $('paused').hidden = true; document.body.classList.remove('paused'); tvPausedAt = 0; }
   $('game').hidden = lobby;
   lobby ? renderLobby() : renderGame();
@@ -219,7 +228,7 @@ $('setbtn2').onclick = () => showSettings(true);
 $('setclose').onclick = () => showSettings(false);
 $('setov').onclick = e => { if (e.target === $('setov')) showSettings(false); };
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') { showSettings(false); showJoin(false); return; }
+  if (e.key === 'Escape') { showSettings(false); showJoin(false); showMinis(false); return; }
   if (!st || st.phase === 'lobby' || e.target.closest('select,input')) return;
   if (e.key === 'j' || e.key === 'J') showJoin($('joinov').hidden);
 });
@@ -249,7 +258,8 @@ function renderLobby() {
     ? st.players.map(p => `<div class="pcard${p.on ? '' : ' off'}">${face(p.animal, 52)}<div><b>${esc(p.name)}</b><small>${esc(levelLine(p))}</small></div><button data-kick="${esc(p.id)}" aria-label="${esc(t('tv.remove', { name: p.name }))}">×</button></div>`).join('')
     : `<p class="empty">${esc(t('tv.waitingPlayers'))}</p>`;
   $('rounds').value = String(st.settings.rounds);
-  const minis = st.minigames.map(m => `<button class="chip" data-mini="${esc(m.id)}" aria-pressed="${st.settings.minigames.includes(m.id)}">${esc(t('mini.' + m.id + '.title'))}${m.team ? `<small>${esc(t('tv.team'))}</small>` : ''}</button>`).join('');
+  const minis = st.minigames.map(m => `<button class="mrow" data-mini="${esc(m.id)}" aria-pressed="${st.settings.minigames.includes(m.id)}"><span class="box" aria-hidden="true"></span>${esc(t('mini.' + m.id + '.title'))}${m.team ? `<small>${esc(t('tv.team'))}</small>` : ''}</button>`).join('');
+  $('minibtn').textContent = t('tv.minisChosen', { n: st.settings.minigames.length, total: st.minigames.length }) + ' · ' + t('tv.order.' + st.settings.order);
   if ($('minis').dataset.h !== minis) { $('minis').innerHTML = minis; $('minis').dataset.h = minis; }
   $('order').innerHTML = ['shuffle', 'inorder'].map(o => `<option value="${o}"${o === st.settings.order ? ' selected' : ''}>${esc(t('tv.order.' + o))}</option>`).join('');
   $('dir').innerHTML = ['mixed', 'meaning', 'say'].map(d => `<option value="${d}"${d === st.settings.dir ? ' selected' : ''}>${esc(dirLabel(d))}</option>`).join('');
