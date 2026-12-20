@@ -306,8 +306,11 @@ async function ask(r, p, q) {
   q.id = id(4); q.sent = clock(r);
   p.q = q; p.answered = false;
   sendQuestion(r, p);
+  const gen = r.gen;
   const v = await wait(r, 'a:' + p.id, q.time * 1000 + 800);
   p.q = null;
+  // The game ended while the question was open: it doesn't count, and there's no result to show.
+  if (r.gen !== gen) return { correct: false, ms: Infinity };
   const correct = !!(v && v.correct);
   // A question cut short by the end of a minigame, or asked while the phone was away, doesn't count against the level.
   if (v || (!q.capped && p.sock)) { grade(r, p, correct); learnt(r, p, q, correct, v ? v.ms : Infinity); }
@@ -436,6 +439,9 @@ async function chooseWay(r, p, alive, ways) {
   fx(p, 'yourturn', 'fx.chooseWay');
   push(r);
   const v = await wait(r, 'fork:' + p.id, p.sock ? 20000 : 1500);
+  // The game may have ended (or this player been removed) while they were choosing: then touch nothing,
+  // or the lobby would be overwritten with this turn's state.
+  if (!alive()) return ways[0];
   r.fork = null;
   r.phase = 'moving';
   const pickTo = typeof v === 'number' && ways.includes(v) ? v : pick(ways);
