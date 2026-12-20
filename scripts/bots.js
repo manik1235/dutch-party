@@ -133,11 +133,14 @@ function bot(code, name) {
       const key = e.id + ':' + built.join(',');
       if (me.echoWait === key) return;
       me.echoWait = key;
-      const wrongSoFar = built.some((i, k) => tiles[i] !== e.word[k]);
-      if (wrongSoFar) { s.emit('p:tile', { id: e.id, undo: true }); me.echoUndos = (me.echoUndos || 0) + 1; return; }
+      // A wrong letter: take it out by tapping its slot (the next letter then fills that gap).
+      const wrongAt = built.findIndex((i, k) => i != null && tiles[i] !== e.word[k]);
+      if (wrongAt >= 0) { s.emit('p:tile', { id: e.id, slot: wrongAt }); me.echoFixes = (me.echoFixes || 0) + 1; return; }
+      const gap = built.indexOf(null);
+      if (gap < 0) return;
       const free = tiles.map((x, i) => [x, i]).filter(([, i]) => !built.includes(i));
-      const right = free.find(([x]) => x === e.word[built.length]);
-      const slip = Math.random() < 0.12 ? free.find(([x]) => x !== e.word[built.length]) : null;
+      const right = free.find(([x]) => x === e.word[gap]);
+      const slip = Math.random() < 0.12 ? free.find(([x]) => x !== e.word[gap]) : null;
       const pickOne = slip || right;
       if (pickOne) s.emit('p:tile', { id: e.id, i: pickOne[1] });
       return;

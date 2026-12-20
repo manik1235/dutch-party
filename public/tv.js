@@ -408,7 +408,7 @@ function center() {
       }
       const who = s.players.map(x => {
         const done = c.done && c.done[x.id];
-        const n = ((c.built && c.built[x.id]) || []).length;
+        const n = ((c.built && c.built[x.id]) || []).filter(v => v != null).length;
         const dots = Array.from({ length: c.slots || 0 }, (_, i) => `<i class="${done ? 'ok' : i < n ? 'on' : ''}"></i>`).join('');
         return `<div class="who${done ? ' ok' : ''}">${face(x.animal, 64)}${esc(x.name)}<span class="edots" aria-hidden="true">${dots}</span>${done ? `<b class="eplace">${esc(I18N.ordinal(done.place))}</b>` : ''}</div>`;
       }).join('');

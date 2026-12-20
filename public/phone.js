@@ -373,10 +373,15 @@ function drawEcho() {
   }
   const built = c.built[p.id] || [];
   const done = c.done[p.id];
-  const full = built.length === c.slots;
-  $('eslots').innerHTML = Array.from({ length: c.slots }, (_, i) => `<span class="${done ? 'ok' : full ? 'bad' : ''}">${built[i] != null ? up(tiles[built[i]]) : ''}</span>`).join('');
+  const placed = built.filter(x => x != null).length;
+  const full = placed === c.slots;
+  // Slots are buttons: tap a placed letter to take it out; the next letter fills the first gap.
+  $('eslots').innerHTML = Array.from({ length: c.slots }, (_, i) => {
+    const has = built[i] != null;
+    return `<button type="button" class="eslot${done ? ' ok' : full ? ' bad' : ''}" data-slot="${i}"${has && !done ? '' : ' disabled'}${has ? ` aria-label="${esc(t('ph.echoRemove', { letter: tiles[built[i]].toUpperCase() }))}"` : ''}>${has ? up(tiles[built[i]]) : ''}</button>`;
+  }).join('');
   document.querySelectorAll('#main [data-tile]').forEach(b => { b.disabled = !!done || built.includes(+b.dataset.tile); });
-  $('eundo').disabled = $('eclear').disabled = !!done || !built.length;
+  $('eundo').disabled = $('eclear').disabled = !!done || !placed;
   $('estat').textContent = done ? t('ph.echoRight', { place: I18N.ordinal(done.place) }) : full ? t('ph.echoNotQuite') : '';
 }
 
@@ -413,6 +418,8 @@ $('main').addEventListener('click', e => {
     const tile = e.target.closest('[data-tile]');
     if (tile) { sock.emit('p:tile', { id: c.id, i: +tile.dataset.tile }); return; }
     if (e.target.closest('#ehear')) { sock.emit('p:again'); return; }
+    const slot = e.target.closest('[data-slot]');
+    if (slot) { sock.emit('p:tile', { id: c.id, slot: +slot.dataset.slot }); return; }
     if (e.target.closest('#eundo')) { sock.emit('p:tile', { id: c.id, undo: true }); return; }
     if (e.target.closest('#eclear')) { sock.emit('p:tile', { id: c.id, clear: true }); return; }
   }

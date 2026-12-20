@@ -73,7 +73,7 @@ module.exports = {
       const meanings = g.meanings(w, learn);
       for (const p of g.players()) {
         echo.tiles[p.id] = deal(p, tokens);
-        echo.built[p.id] = [];
+        echo.built[p.id] = Array(tokens.length).fill(null);
         if (p.level <= 2) echo.hints[p.id] = meanings[p.speaks] || meanings.en || '';
       }
       if (process.env.DP_TEST) echo.word = tokens; // only for the automated test
@@ -97,14 +97,18 @@ module.exports = {
           if (playing().every(p => echo.done[p.id])) return stop();
           if (g.clock() - said > REPEAT_MS / g.SPEED) { said = g.clock(); g.tv({ say: w[learn], lang: learn }); }
         }, 150);
+        // The slots are a list with a tile index or null per letter. A tapped letter fills the first
+        // empty slot (left to right); tapping a slot takes its letter out again.
         r.tap = (p, o) => {
           if (over || !o || o.id !== echo.id || echo.done[p.id] || !echo.tiles[p.id]) return;
           const built = echo.built[p.id];
-          if (o.undo) { built.pop(); g.push(); return; }
-          if (o.clear) { built.length = 0; g.push(); return; }
-          if (typeof o.i !== 'number' || built.includes(o.i) || !echo.tiles[p.id][o.i] || built.length >= echo.slots) return;
-          built.push(o.i);
-          if (built.length === echo.slots) {
+          if (o.undo) { const k = built.map(x => x != null).lastIndexOf(true); if (k >= 0) built[k] = null; g.push(); return; }
+          if (o.clear) { built.fill(null); g.push(); return; }
+          if (typeof o.slot === 'number') { if (built[o.slot] != null) { built[o.slot] = null; g.push(); } return; }
+          const gap = built.indexOf(null);
+          if (typeof o.i !== 'number' || gap < 0 || built.includes(o.i) || !echo.tiles[p.id][o.i]) return;
+          built[gap] = o.i;
+          if (!built.includes(null)) {
             const spelled = built.map(i => echo.tiles[p.id][i]).join('');
             if (spelled === word) {
               echo.order.push(p.id);
