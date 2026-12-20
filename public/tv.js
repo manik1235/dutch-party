@@ -442,6 +442,9 @@ function spotsFor(stepId, n) {
   return order.slice(0, n).sort((x, y) => x - y).map(i => SPOTS[i]);
 }
 
+// The clue's size depends only on its length, so it stays the same for the whole stretch.
+const clueSize = text => (text.length <= 22 ? '' : text.length <= 40 ? 'm' : 's');
+
 function crossingScreen(s) {
   const c = s.mini.cross;
   if (!c || !c.item) return `<div class="xwait"><h2>${esc(t('mini.' + s.mini.type + '.title'))}</h2></div>`;
@@ -495,7 +498,7 @@ function crossingScreen(s) {
   const isl = Array.from({ length: c.islands }, (_, i) => `<span class="isl${i < c.reached ? ' on' : ''}${i === c.reached ? ' cur' : ''}" aria-hidden="true"></span>`).join('');
   const clue = (c.item.clues && c.item.clues[I18N.lang]) || c.item.clue;
   return `<div class="xhead">
-      <div class="xclue"><small>${esc(t('tv.clue'))}</small><b>${esc(clue)}</b></div>
+      <div class="xclue"><small>${esc(t('tv.clue'))}</small><b class="${clueSize(clue)}">${esc(clue)}</b></div>
       <div class="xinfo"><div class="xisls">${isl}<span>${esc(t('tv.islandOf', { i: Math.min(c.reached + 1, c.islands), n: c.islands }))}</span></div>
         <div class="xpips">${pips}<span>${esc(t('tv.chances', { n: c.chances }))}</span></div></div>
       <div class="count${s.mini.left <= 10 ? ' low' : ''}">${s.mini.left}</div>
@@ -539,7 +542,7 @@ function cookScreen(s) {
   else status = `<p class="xstat">${esc(t('ph.cookLook'))}</p>`;
   const trans = (c.dish.names && (c.dish.names[I18N.lang] || c.dish.names.en)) || '';
   return `<div class="xhead">
-      <div class="xclue"><small>${esc(t('tv.recipe'))}</small><b lang="${esc(s.learning)}">${esc(c.dish.name)}</b>${trans && trans !== c.dish.name ? `<small class="ktrans">${esc(trans)}</small>` : ''}</div>
+      <div class="xclue"><small>${esc(t('tv.recipe'))}</small><b class="${clueSize(c.dish.name)}" lang="${esc(s.learning)}">${esc(c.dish.name)}</b>${trans && trans !== c.dish.name ? `<small class="ktrans">${esc(trans)}</small>` : ''}</div>
       <div class="xinfo"><div class="xpips">${pips}<span>${esc(t('tv.messes', { n: c.maxMess - c.mess }))}</span></div>
         <div class="kserved">🍽️ ${esc(t('tv.dishes', { n: c.dishes }))}</div></div>
       <div class="count${s.mini.left <= 10 ? ' low' : ''}">${s.mini.left}</div>

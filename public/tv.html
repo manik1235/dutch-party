@@ -200,11 +200,13 @@ h1,h2,h3,p{margin:0}
 .oops{font-size:3.2vmin;font-weight:800}
 /* The team crossing: pieces float down a river towards a bridge built along the bottom. */
 .crossing{width:100%;height:100%;display:flex;flex-direction:column;gap:1.4vmin;padding:1vmin 0}
-.xhead{display:flex;align-items:center;gap:3vmin}
-.xclue{flex:1;min-width:0}
+.xhead{display:grid;grid-template-columns:minmax(0,1fr) 34vmin auto;align-items:center;gap:3vmin;min-height:13vmin} /* fixed columns: nothing re-wraps as the numbers change */
+.xclue{min-width:0}
+.xclue b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.xclue b.m{font-size:4.6vmin}.xclue b.s{font-size:3.8vmin}
 .xclue small{display:block;color:var(--soft);font-size:2.6vmin;font-weight:700}
 .xclue b{font-size:5.6vmin;line-height:1.05;color:var(--gold)}
-.xinfo{display:grid;gap:1vmin;font-size:2.4vmin;color:var(--soft);font-weight:700}
+.xinfo{display:grid;gap:1vmin;font-size:2.4vmin;color:var(--soft);font-weight:700;min-width:0}
 .xisls,.xpips{display:flex;align-items:center;gap:.8vmin}
 .xisls span:last-child,.xpips span:last-child{margin-left:1vmin}
 .isl{width:2.6vmin;height:2.6vmin;border-radius:50%;background:var(--line)}
