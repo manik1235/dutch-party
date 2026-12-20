@@ -87,6 +87,25 @@ h1,h2,h3,p{margin:0}
     <div class="settings">
       <label><span data-i18n="tv.rounds"></span><select id="rounds"><option>3</option><option>5</option><option>8</option><option>10</option><option>15</option></select></label>
       <label><span data-i18n="tv.questions"></span><select id="dir"></select></label>
+    </div>
+    <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
+      <button class="big" id="start" disabled data-i18n="tv.start"></button>
+      <button class="ghost" id="setbtn" data-i18n="tv.settings"></button>
+      <button class="ghost" id="newroom" data-i18n="tv.newRoom"></button>
+    </div>
+  </section>
+</main>
+
+<style>
+#setov{position:fixed;inset:0;z-index:17;display:grid;place-items:center;background:rgba(5,12,30,.85);padding:3vh 3vw}
+#setov .panel{background:var(--bg2);border:2px solid var(--line);border-radius:24px;padding:28px 32px;width:min(760px,100%);max-height:94vh;overflow:auto;display:grid;gap:16px}
+#setov h2{font-size:34px;font-weight:800}
+#setov .settings{margin:0}
+</style>
+<div id="setov" hidden role="dialog" aria-modal="true" aria-labelledby="settitle">
+  <div class="panel">
+    <h2 id="settitle" data-i18n="tv.settings"></h2>
+    <div class="settings">
       <label class="wide"><span data-i18n="tv.voice"></span><span class="vrow"><select id="voice"></select><button class="ghost" id="testv" type="button" data-i18n="tv.voiceTest"></button></span></label>
       <label class="wide"><span data-i18n="tv.language"></span><select id="uilang"></select></label>
       <fieldset class="wide vol"><legend data-i18n="tv.sound"></legend>
@@ -94,12 +113,9 @@ h1,h2,h3,p{margin:0}
         <label><span data-i18n="tv.voiceVol"></span><input type="range" id="vol-voice" min="0" max="100" step="5"></label>
       </fieldset>
     </div>
-    <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
-      <button class="big" id="start" disabled data-i18n="tv.start"></button>
-      <button class="ghost" id="newroom" data-i18n="tv.newRoom"></button>
-    </div>
-  </section>
-</main>
+    <div><button class="big" id="setclose" data-i18n="tv.close"></button></div>
+  </div>
+</div>
 
 <style>
 #game{height:100%;display:grid;grid-template-columns:minmax(0,1fr) clamp(220px,22vw,340px);grid-template-rows:auto minmax(0,1fr);gap:1.6vh 1.6vw;padding:2vh 2vw}
@@ -183,7 +199,7 @@ body.paused .timer i,body.paused .dice.roll{animation-play-state:paused}
   <div class="top">
     <span class="round" id="round"></span>
     <p class="msg" id="msg"></p>
-    <div class="hostbtns"><button class="ghost" id="mute" data-i18n="tv.mute"></button><button class="ghost" id="joinbtn" data-i18n="tv.join"></button><button class="ghost" id="pause" data-i18n="tv.pause"></button><button class="ghost" id="skip" data-i18n="tv.skip"></button><button class="ghost" id="end" data-i18n="tv.end"></button></div>
+    <div class="hostbtns"><button class="ghost" id="mute" data-i18n="tv.mute"></button><button class="ghost" id="setbtn2" data-i18n="tv.settings"></button><button class="ghost" id="joinbtn" data-i18n="tv.join"></button><button class="ghost" id="pause" data-i18n="tv.pause"></button><button class="ghost" id="skip" data-i18n="tv.skip"></button><button class="ghost" id="end" data-i18n="tv.end"></button></div>
   </div>
   <div class="boardwrap"><div class="board" id="board"><div class="center" id="center"></div></div></div>
   <aside class="standings" id="standings"></aside>

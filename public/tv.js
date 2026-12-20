@@ -123,7 +123,7 @@ const togglePause = () => { if (st && !['lobby', 'end'].includes(st.phase)) sock
 $('pause').onclick = togglePause;
 $('resume').onclick = togglePause;
 document.addEventListener('keydown', e => {
-  if ((e.key === 'p' || e.key === 'P' || e.key === ' ') && !e.target.closest('button,select,input')) { e.preventDefault(); togglePause(); }
+  if ((e.key === 'p' || e.key === 'P' || e.key === ' ') && !covers.size && !e.target.closest('button,select,input')) { e.preventDefault(); togglePause(); }
 });
 let endArmed = 0;
 $('end').onclick = () => {
@@ -150,17 +150,22 @@ function joinInfo() {
 }
 function setQr(img, url) { if (img.dataset.u !== url) { img.src = '/qr.svg?t=' + encodeURIComponent(url); img.dataset.u = url; } }
 
+// Panels that cover the board (Join, TV settings) pause a running game while any of them is open,
+// and resume it when the last one closes, unless the game was already paused before.
+const covers = new Set();
+let coverPaused = false;
+function cover(name, on) {
+  const before = covers.size;
+  on ? covers.add(name) : covers.delete(name);
+  const running = st && st.phase !== 'lobby' && st.phase !== 'end';
+  if (!before && covers.size && running && !st.paused) { coverPaused = true; sock.emit('host:pause', true); }
+  if (before && !covers.size) { if (coverPaused && running) sock.emit('host:pause', false); coverPaused = false; }
+}
+
 // A full-screen QR code during the game, for latecomers and phones that need to rejoin.
-// It covers the board, so the game pauses while it's open (and resumes on close, unless it was already paused).
-let joinPaused = false;
 function showJoin(on) {
-  const wasOpen = !$('joinov').hidden;
   $('joinov').hidden = !on;
-  if (st && st.phase !== 'lobby' && st.phase !== 'end') {
-    if (on && !wasOpen && !st.paused) { joinPaused = true; sock.emit('host:pause', true); }
-    if (!on && wasOpen && joinPaused) { joinPaused = false; sock.emit('host:pause', false); }
-  }
-  if (!on) joinPaused = false;
+  cover('join', on);
   if (!on || !st) return;
   const j = joinInfo();
   setQr($('qr2'), j.url);
@@ -169,10 +174,21 @@ function showJoin(on) {
 }
 $('joinbtn').onclick = () => showJoin($('joinov').hidden);
 $('joinclose').onclick = () => showJoin(false);
+
+// TV settings: voice, screen language and volume. Opened from the lobby or during a game.
+function showSettings(on) {
+  $('setov').hidden = !on;
+  cover('settings', on);
+  if (on) { fillVoices(); applySound(); setTimeout(() => $('setclose').focus(), 0); }
+}
+$('setbtn').onclick = () => showSettings(true);
+$('setbtn2').onclick = () => showSettings(true);
+$('setclose').onclick = () => showSettings(false);
+$('setov').onclick = e => { if (e.target === $('setov')) showSettings(false); };
 document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { showSettings(false); showJoin(false); return; }
   if (!st || st.phase === 'lobby' || e.target.closest('select,input')) return;
   if (e.key === 'j' || e.key === 'J') showJoin($('joinov').hidden);
-  if (e.key === 'Escape') showJoin(false);
 });
 
 const lang = code => t('lang.' + code);

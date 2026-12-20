@@ -83,7 +83,7 @@ The game also works without relying on colour or sound alone:
 - Every sound a phone makes also shows a message.
 - Screen readers (VoiceOver, TalkBack) announce your turn, each question and each result.
 
-On the TV, the lobby has volume sliders for **Effects** and **Voice**, and the game has a **Mute** button (or press M).
+On the TV, **TV settings** (in the lobby and during a game) has the voice, the screen language and volume sliders for **Effects** and **Voice**. The game also has a **Mute** button (or press M). Opening TV settings or Join during a game pauses it until you close them.
 
 ## Screen languages
 
