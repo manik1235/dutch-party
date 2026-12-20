@@ -519,5 +519,7 @@ sock.on('res', r => {
   }, hold);
 });
 
+// An old error ("No room with that code") goes away as soon as you start typing again.
+['code', 'name'].forEach(id => $(id).addEventListener('input', () => { $('jerr').textContent = ''; }));
 if (!me) showJoin();
 }
