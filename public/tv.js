@@ -44,16 +44,30 @@ sock.on('tv', o => {
   if (o.say) setTimeout(() => say(o.say, o.repeat), o.delay || 0);
 });
 
+// Voice names are long ("Microsoft Fenna Online (Natural) - Dutch (Netherlands)"), so show a short label.
+function shortVoice(v) {
+  let n = v.name
+    .replace(/^(Microsoft|Apple|Google)\s+/i, m => (/google/i.test(m) ? 'Google ' : ''))
+    .replace(/\s*[-–]\s*(Dutch|Nederlands|Flemish).*$/i, '')
+    .replace(/\s*\((Dutch|Nederlands)[^)]*\)/i, '');
+  const natural = /natural|neural|premium|enhanced/i.test(n);
+  n = n.replace(/\s*Online/i, '').replace(/\s*\((Natural|Neural|Premium|Enhanced)\)/i, '').trim();
+  const bits = [n || v.name];
+  if (natural) bits.push('natural');
+  if (/BE/i.test(v.lang.split(/[-_]/)[1] || '')) bits.push('Flemish');
+  return bits.join(' · ');
+}
 function fillVoices() {
   const v = Voice.list();
   const cur = Voice.current;
   $('voice').innerHTML = v.length
-    ? v.map(x => `<option value="${esc(x.name)}"${cur && x.name === cur.name ? ' selected' : ''}>${esc(x.name)}</option>`).join('')
+    ? v.map(x => `<option value="${esc(x.name)}" title="${esc(x.name)}"${cur && x.name === cur.name ? ' selected' : ''}>${esc(shortVoice(x))}</option>`).join('')
     : '<option value="">No Dutch voice on this device</option>';
+  $('voice').title = cur ? cur.name : '';
 }
 fillVoices();
 Voice.onchange = fillVoices;
-$('voice').onchange = () => { Voice.choose($('voice').value); say('Hallo! Welkom bij het spel.'); };
+$('voice').onchange = () => { Voice.choose($('voice').value); $('voice').title = $('voice').value; say('Hallo! Welkom bij het spel.'); };
 $('testv').onclick = () => say('Hallo! Welkom bij het spel.');
 
 // ----- lobby controls -----
@@ -81,18 +95,40 @@ sock.on('state', s => { st = s; render(); });
 function render() {
   const lobby = st.phase === 'lobby';
   $('lobby').hidden = !lobby;
-  if (lobby) { $('paused').hidden = true; document.body.classList.remove('paused'); tvPausedAt = 0; }
+  if (lobby) { showJoin(false); $('paused').hidden = true; document.body.classList.remove('paused'); tvPausedAt = 0; }
   $('game').hidden = lobby;
   lobby ? renderLobby() : renderGame();
 }
 
+function joinInfo() {
+  const base = (publicUrl || location.origin).replace(/\/$/, '');
+  return { url: base + '/?room=' + st.code, short: base.replace(/^https?:\/\//, '') };
+}
+function setQr(img, url) { if (img.dataset.u !== url) { img.src = '/qr.svg?t=' + encodeURIComponent(url); img.dataset.u = url; } }
+
+// A full-screen QR code during the game, for latecomers and phones that need to rejoin.
+function showJoin(on) {
+  $('joinov').hidden = !on;
+  if (!on || !st) return;
+  const j = joinInfo();
+  setQr($('qr2'), j.url);
+  $('code2').textContent = st.code;
+  $('url2').textContent = 'or go to ' + j.short + ' and type the room code';
+}
+$('joinbtn').onclick = () => showJoin($('joinov').hidden);
+$('joinclose').onclick = () => showJoin(false);
+document.addEventListener('keydown', e => {
+  if (!st || st.phase === 'lobby' || e.target.closest('select,input')) return;
+  if (e.key === 'j' || e.key === 'J') showJoin($('joinov').hidden);
+  if (e.key === 'Escape') showJoin(false);
+});
+
 function renderLobby() {
   if (!st) return;
-  const base = (publicUrl || location.origin).replace(/\/$/, '');
-  const url = base + '/?room=' + st.code;
+  const j = joinInfo();
   $('code').textContent = st.code;
-  if ($('qr').dataset.u !== url) { $('qr').src = '/qr.svg?t=' + encodeURIComponent(url); $('qr').dataset.u = url; }
-  $('url').textContent = base.replace(/^https?:\/\//, '') + '  ·  room ' + st.code;
+  setQr($('qr'), j.url);
+  $('url').textContent = 'or go to ' + j.short + ' and type the room code';
   $('lhwarn').hidden = !!publicUrl || !/^(localhost|127\.|\[::1\])/.test(location.hostname);
   $('pcount').textContent = st.players.length ? st.players.length + ' player' + (st.players.length > 1 ? 's' : '') : 'Players';
   $('plist').innerHTML = st.players.length

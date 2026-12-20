@@ -1,0 +1,165 @@
+#!/usr/bin/env node
+'use strict';
+// Plays whole games against a fresh server with bot players, to check that nothing is broken.
+//
+//   npm test                         3 bots, 3 rounds
+//   node scripts/bots.js --players 5 --rounds 4
+//
+// It starts its own server on a spare port with a temporary data folder, so it never touches
+// the real data/ folder or a game that's running. Exit code 0 means every check passed.
+
+const { spawn } = require('child_process');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { io } = require('socket.io-client');
+
+const arg = (name, def) => { const i = process.argv.indexOf('--' + name); return i > 0 ? +process.argv[i + 1] : def; };
+const PLAYERS = Math.min(7, Math.max(1, arg('players', 3)));
+const ROUNDS = arg('rounds', 3);
+const SPEED = arg('speed', 8);
+const LIMIT_MS = 4 * 60 * 1000;
+
+const PORT = 3900 + Math.floor(Math.random() * 90);
+const URL = 'http://localhost:' + PORT;
+const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dutch-party-test-'));
+const t0 = Date.now();
+const log = (...a) => console.log(((Date.now() - t0) / 1000).toFixed(1).padStart(6) + 's ', ...a);
+
+const problems = [];
+const fail = msg => { problems.push(msg); log('PROBLEM: ' + msg); };
+
+let server;
+let serverErr = '';
+const sockets = [];
+
+function finish(code) {
+  sockets.forEach(s => s.close());
+  if (server) server.kill();
+  try { fs.rmSync(dataDir, { recursive: true, force: true }); } catch (e) { /* */ }
+  if (serverErr.trim()) { console.log('\nServer errors:\n' + serverErr); code = 1; }
+  console.log(code === 0 && !problems.length ? '\nAll checks passed.' : '\nFAILED:\n- ' + (problems.join('\n- ') || 'see above'));
+  process.exit(code === 0 && !problems.length ? 0 : 1);
+}
+
+function startServer() {
+  return new Promise((resolve, reject) => {
+    server = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], {
+      env: { ...process.env, PORT: String(PORT), DATA_DIR: dataDir, GAME_SPEED: String(SPEED), PUBLIC_URL: '' },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    server.stdout.on('data', d => { if (/running on port/.test(String(d))) resolve(); });
+    server.stderr.on('data', d => { serverErr += d; });
+    server.on('exit', c => reject(new Error('server exited with code ' + c)));
+    setTimeout(() => reject(new Error('server did not start')), 10000);
+  });
+}
+
+const connect = () => { const s = io(URL, { transports: ['websocket'] }); sockets.push(s); return s; };
+const emit = (s, ev, data) => new Promise(res => s.emit(ev, data, res));
+const pause = ms => new Promise(r => setTimeout(r, ms));
+
+// A bot rolls when it's its turn, buys stars, and answers every question with a random choice.
+function bot(code, name) {
+  const s = connect();
+  const me = { name, s, pid: null, answered: 0, right: 0, questions: 0 };
+  s.on('state', st => {
+    if (st.paused) return;
+    if (st.phase === 'turn' && st.turn === me.pid) setTimeout(() => s.emit('p:roll'), 30);
+    if (st.phase === 'star' && st.turn === me.pid) setTimeout(() => s.emit('p:star', true), 30);
+  });
+  s.on('q', q => {
+    me.questions++;
+    if (!Array.isArray(q.options) || q.options.length < 2) fail(name + ' got a question with too few options');
+    if (new Set(q.options).size !== q.options.length) fail(name + ' got duplicate options: ' + q.options.join(', '));
+    setTimeout(() => s.emit('p:answer', { id: q.id, choice: Math.floor(Math.random() * q.options.length) }), 40 + Math.random() * 200);
+  });
+  s.on('res', r => { me.answered++; if (r.correct) me.right++; });
+  me.join = async () => {
+    const r = await emit(s, 'p:join', { code, name });
+    if (!r || r.err) throw new Error(name + ' could not join: ' + (r && r.err));
+    me.pid = r.pid;
+  };
+  return me;
+}
+
+(async () => {
+  setTimeout(() => { fail('game did not finish within ' + LIMIT_MS / 60000 + ' minutes'); finish(1); }, LIMIT_MS).unref();
+  await startServer();
+  log('server up on port ' + PORT + ' (speed ×' + SPEED + ')');
+
+  const host = connect();
+  const { code } = await emit(host, 'host:create', null);
+  log('room ' + code);
+
+  const names = ['Anna', 'Bram', 'Cas', 'Daan', 'Eva', 'Fenna', 'Gijs'].slice(0, PLAYERS);
+  const bots = names.map(n => bot(code, n));
+  for (const b of bots) await b.join();
+  log(PLAYERS + ' players joined');
+
+  // Joining with a name that's already connected must be refused.
+  const dupe = connect();
+  const d = await emit(dupe, 'p:join', { code, name: names[0] });
+  if (!d.err) fail('a second player with the same name was allowed in');
+
+  host.emit('host:settings', { rounds: ROUNDS, dir: 'mixed' });
+  await pause(100);
+
+  const seen = new Set();
+  let st = null;
+  let late = null;
+  let pauseTested = false;
+  let ended = false;
+  host.on('state', async s => {
+    st = s;
+    if (!seen.has(s.phase)) { seen.add(s.phase); log('phase: ' + s.phase); }
+
+    // A latecomer joins once the game has started.
+    if (!late && s.phase === 'moving') {
+      late = bot(code, 'Late');
+      late.join().then(() => log('a late player joined mid-game')).catch(e => fail(e.message));
+    }
+
+    // Pause during the timed minigame: nothing may change while paused, and it must carry on after.
+    if (!pauseTested && s.phase === 'speed' && !s.paused) {
+      pauseTested = true;
+      host.emit('host:pause', true);
+      await pause(300);
+      const before = JSON.stringify([st.phase, st.mini.left, st.mini.scores]);
+      await pause(1500);
+      const after = JSON.stringify([st.phase, st.mini.left, st.mini.scores]);
+      if (!st.paused) fail('pause did not stick');
+      if (before !== after) fail('the game changed while paused: ' + before + ' → ' + after);
+      host.emit('host:pause', false);
+      log('pause and resume during the minigame: ok');
+    }
+
+    if (s.phase === 'end' && !ended) {
+      ended = true;
+      await pause(300);
+      const want = ['turn', 'moving', 'intro', 'listen', 'miniend', 'end'];
+      if (ROUNDS >= 2) want.push('speed');
+      for (const w of want) if (!seen.has(w)) fail('never reached phase "' + w + '"');
+      if (!pauseTested && ROUNDS >= 2) fail('the speed minigame never ran, so pause was not tested');
+      if (s.ranking.length !== s.players.length) fail('ranking has ' + s.ranking.length + ' entries for ' + s.players.length + ' players');
+      if (late && !s.players.some(p => p.id === late.pid)) fail('the late player is missing at the end');
+      for (const p of s.players) {
+        if (!(p.coins >= 0) || !(p.stars >= 0)) fail(p.name + ' ended with coins ' + p.coins + ', stars ' + p.stars);
+        if (p.level < 1 || p.level > 5) fail(p.name + ' has level ' + p.level);
+      }
+      for (const b of bots.concat(late ? [late] : [])) {
+        const p = s.players.find(x => x.id === b.pid);
+        log(`${b.name.padEnd(6)} ★${p ? p.stars : '?'} ●${p ? p.coins : '?'}  level ${p ? p.level : '?'}  answered ${b.answered}/${b.questions} (${b.right} right)`);
+        if (b !== late && b.questions === 0) fail(b.name + ' never got a question');
+      }
+      // Back to the lobby must work and keep the players.
+      host.emit('host:lobby');
+      await pause(300);
+      if (st.phase !== 'lobby') fail('could not return to the lobby');
+      finish(0);
+    }
+  });
+
+  host.emit('host:start');
+  log('game started: ' + ROUNDS + ' rounds');
+})().catch(e => { fail(e.message); finish(1); });

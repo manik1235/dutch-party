@@ -6,6 +6,7 @@ A Mario Party-style language-learning game for a family. The board runs on a TV 
 
 - **Start:** `npm install`, then `npm start`. The TV opens `http://<lan-ip>:3000/tv` and phones scan the QR code.
 - **Fast testing:** `GAME_SPEED=4 npm start` makes every pause four times shorter.
+- **Automated check:** `npm test` (`scripts/bots.js`) starts its own server on a spare port with a temp data folder and plays a whole game with bots: every phase, pause during a minigame, a late joiner, back to the lobby. Run it after every change.
 - **Current host:** Andrew's Windows laptop (Node on Windows, not WSL). Later it moves to the home lab with `docker compose up -d --build`.
 - **Restarting:** after any change to `server.js`, restart the server. Reload the TV and phones after changes in `public/`.
 
@@ -38,5 +39,6 @@ A Mario Party-style language-learning game for a family. The board runs on a TV 
 - **Escape on output:** any text that came from a player (names) or from `words.json` goes through `esc()` before it goes into HTML.
 - **Check before committing:**
   - Run `node --check` on every changed `.js` file.
-  - Play one game with `GAME_SPEED=4`, two phones and the TV.
+  - Run `npm test`.
+  - For anything visual, also play a round with `GAME_SPEED=4`, two phones and the TV.
   - Commit with a message that says what changed and why.

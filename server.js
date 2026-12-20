@@ -397,6 +397,7 @@ async function minigame(r, alive, type) {
   }
 
   const sc = r.mini.scores;
+  r.players.forEach(p => { if (sc[p.id] == null) sc[p.id] = 0; }); // anyone who joined during the minigame
   const order = r.players.slice().sort((a, b) => sc[b.id] - sc[a.id]);
   const prizes = [10, 5, 3];
   r.mini.result = order.map(p => {
@@ -524,13 +525,14 @@ io.on('connection', s => {
       }
     }
     if (!p) {
-      if (r.phase !== 'lobby') return cb({ err: 'This game has already started.' });
       if (!name) return cb({ err: 'Type your name first.' });
       if (r.players.length >= 8) return cb({ err: 'The game is full (8 players).' });
       const taken = r.players.map(x => x.animal);
       const animal = ANIMALS.includes(o.animal) && !taken.includes(o.animal) ? o.animal : ANIMALS.find(a => !taken.includes(a));
       const prof = profile(name);
-      p = { id: id(6), name, animal, level: prof.level, coins: 0, stars: 0, pos: 0, seen: new Set(), sock: null, q: null };
+      // Players can also join a game that has started: they get the starting coins and play from the next turn.
+      const late = r.phase !== 'lobby';
+      p = { id: id(6), name, animal, level: prof.level, coins: late ? 5 : 0, stars: 0, pos: 0, seen: new Set(), sock: null, q: null, late };
       r.players.push(p);
       saveProfiles();
     }
@@ -539,6 +541,7 @@ io.on('connection', s => {
     s.join(r.code);
     s.data = { code: r.code, pid: p.id };
     cb({ ok: true, pid: p.id, code: r.code });
+    if (p.late) { p.late = false; r.msg = p.name + ' joined the game!'; tv(r, { s: 'yay' }); setTimeout(() => fx(p, 'yourturn', 'Welcome! You’re in from the next turn.'), 600); }
     push(r);
     if (p.q) sendQuestion(r, p);
   });

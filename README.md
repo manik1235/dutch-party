@@ -16,6 +16,8 @@ Then:
 2. Everyone scans the QR code on the TV with their phone, or goes to `http://<home-lab-address>:3000` and types the room code.
 3. Each player picks a character and a starting level, then the TV presses **Start game**.
 
+Someone arriving late can still join: press **Join** on the TV (or J) to show the QR code full screen. New players start with 5 coins and play from the next turn.
+
 Open the TV page with the home lab's network address (like `192.168.1.20`), not `localhost`. The QR code is built from that address, and phones can't reach `localhost`.
 
 Without Docker, with Node 18 or newer:
@@ -93,6 +95,15 @@ Over https, phones can also keep their screen awake during the game.
 | `DATA_DIR` | `./data` (`/data` in Docker) | Where `players.json` and `words.json` live |
 | `PUBLIC_URL` | empty | Address used in the QR code, if phones should use a different address from the TV |
 | `GAME_SPEED` | `1` | For testing only: `4` makes every pause four times shorter |
+
+## Testing
+
+```sh
+npm install
+npm test
+```
+
+`npm test` starts its own server on a spare port with a temporary data folder and plays a whole game with bot players. It checks that every phase is reached, pausing freezes the game, a late player can join, and the game returns to the lobby. It never touches `data/` or a game that's running. Options: `node scripts/bots.js --players 5 --rounds 6`.
 
 ## How it's built
 

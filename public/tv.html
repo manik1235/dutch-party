@@ -39,18 +39,19 @@ h1,h2,h3,p{margin:0}
 </div>
 
 <style>
-#lobby{height:100%;overflow:auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:4vw;padding:4vh 5vw;align-items:center}
-.join h1{font-size:clamp(40px,5vw,76px);line-height:1;font-weight:800}
+#lobby{height:100%;overflow:auto;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4vw;padding:4vh 4vw;align-items:center}
+.join{display:grid;justify-items:center;text-align:center;gap:1.6vh}
+.join h1{font-size:clamp(34px,4vw,60px);line-height:1;font-weight:800}
 .join h1 span{color:var(--or)}
-.join .how{color:var(--soft);font-size:clamp(18px,1.6vw,26px);margin:10px 0 22px}
-.qrbox{display:flex;gap:28px;align-items:center;flex-wrap:wrap}
-.qr{width:clamp(160px,18vw,280px);aspect-ratio:1;background:#fff;border-radius:18px;padding:12px}
+/* Big enough to scan from the couch: about half the screen height. */
+.qr{width:min(54vh,40vw);aspect-ratio:1;background:#fff;border-radius:2.4vh;padding:2vh}
 .qr img{width:100%;height:100%;display:block}
-.code small{display:block;color:var(--soft);font-size:20px}
-.code b{font-size:clamp(64px,8vw,120px);letter-spacing:.08em;line-height:1;color:var(--gold)}
-.url{color:var(--soft);font-size:18px;margin-top:16px;word-break:break-all}
-.warn{background:#4a1d1d;border-left:5px solid var(--red);padding:10px 14px;border-radius:8px;margin-top:16px;font-size:17px}
-.side h2{font-size:28px;margin-bottom:10px}
+.code{display:flex;align-items:baseline;gap:18px}
+.code small{color:var(--soft);font-size:clamp(18px,1.8vw,26px)}
+.code b{font-size:clamp(56px,7vw,110px);letter-spacing:.08em;line-height:1;color:var(--gold)}
+.url{color:var(--soft);font-size:clamp(16px,1.5vw,22px);word-break:break-all}
+.warn{background:#4a1d1d;border-left:5px solid var(--red);padding:10px 14px;border-radius:8px;font-size:17px;max-width:min(54vh,40vw);text-align:left}
+.side h2{font-size:30px;margin-bottom:10px}
 .plist{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px;min-height:120px}
 .pcard{display:flex;align-items:center;gap:10px;background:var(--bg2);border:2px solid var(--line);border-radius:16px;padding:8px 10px;animation:pop .35s}
 .pcard.off{opacity:.45}
@@ -59,19 +60,20 @@ h1,h2,h3,p{margin:0}
 .pcard small{color:var(--soft);font-size:15px}
 .pcard button{border:0;background:transparent;color:var(--soft);min-width:44px;min-height:44px;font-size:22px;border-radius:12px}
 .empty{color:var(--soft);font-size:20px;grid-column:1/-1;padding:20px;border:2px dashed var(--line);border-radius:16px;text-align:center}
-.settings{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:22px 0}
-.settings label{display:grid;gap:4px;color:var(--soft);font-size:15px}
-.settings select{min-height:48px;border-radius:12px;border:2px solid var(--line);background:var(--bg2);padding:0 10px;font-size:18px}
+.settings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:22px 0}
+.settings label{display:grid;gap:4px;color:var(--soft);font-size:16px}
+.settings .wide{grid-column:1/-1}
+.settings select{min-height:52px;border-radius:12px;border:2px solid var(--line);background:var(--bg2);padding:0 12px;font-size:20px;width:100%}
+.vrow{display:flex;gap:10px}
+.vrow select{flex:1}
 @keyframes pop{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}
+@media (max-aspect-ratio:1/1){#lobby{grid-template-columns:minmax(0,1fr)}.qr{width:min(44vh,80vw)}}
 </style>
 <main id="lobby" hidden>
   <section class="join">
     <h1>Dutch <span>Party</span></h1>
-    <p class="how">Scan the code with your phone, or go to the address below and type the room code.</p>
-    <div class="qrbox">
-      <div class="qr"><img id="qr" alt="QR code to join the game"></div>
-      <div class="code"><small>Room code</small><b id="code">····</b></div>
-    </div>
+    <div class="qr"><img id="qr" alt="QR code to join the game"></div>
+    <div class="code"><small>Room code</small><b id="code">····</b></div>
     <p class="url" id="url"></p>
     <p class="warn" id="lhwarn" hidden>This page is open as “localhost”, so phones can’t reach it. Open it using this computer’s network address (like http://192.168.1.20:3000/tv), or set PUBLIC_URL on the server.</p>
   </section>
@@ -81,11 +83,10 @@ h1,h2,h3,p{margin:0}
     <div class="settings">
       <label>Rounds<select id="rounds"><option>3</option><option>5</option><option>8</option><option>10</option><option>15</option></select></label>
       <label>Questions<select id="dir"><option value="mixed">Mixed</option><option value="nl">Dutch → English</option><option value="en">English → Dutch</option></select></label>
-      <label>TV voice<select id="voice"></select></label>
+      <label class="wide">TV voice<span class="vrow"><select id="voice"></select><button class="ghost" id="testv" type="button">Test</button></span></label>
     </div>
     <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
       <button class="big" id="start" disabled>Start game</button>
-      <button class="ghost" id="testv">Test voice</button>
       <button class="ghost" id="newroom">New room</button>
     </div>
   </section>
@@ -153,16 +154,23 @@ h1,h2,h3,p{margin:0}
 #paused{position:fixed;inset:0;z-index:15;display:grid;place-items:center;text-align:center;background:rgba(5,12,30,.78);backdrop-filter:blur(4px)}
 #paused h2{font-size:clamp(56px,9vw,120px);font-weight:800;line-height:1;color:var(--gold)}
 #paused p{color:var(--soft);font-size:24px;margin:10px 0 26px}
+#joinov{position:fixed;inset:0;z-index:16;display:grid;place-items:center;text-align:center;background:rgba(5,12,30,.92)}
+#joinov>div{display:grid;justify-items:center;gap:1.4vh}
+.qr.huge{width:min(66vh,60vw)}
+.jt{font-size:clamp(24px,2.6vw,40px);font-weight:700}
+.jt b{color:var(--gold);letter-spacing:.08em}
+.jt.small{font-size:clamp(16px,1.5vw,22px);color:var(--soft);font-weight:500}
 body.paused .timer i,body.paused .dice.roll{animation-play-state:paused}
 </style>
 <main id="game" hidden>
   <div class="top">
     <span class="round" id="round"></span>
     <p class="msg" id="msg"></p>
-    <div class="hostbtns"><button class="ghost" id="pause">Pause</button><button class="ghost" id="skip">Skip turn</button><button class="ghost" id="end">End game</button></div>
+    <div class="hostbtns"><button class="ghost" id="joinbtn">Join</button><button class="ghost" id="pause">Pause</button><button class="ghost" id="skip">Skip turn</button><button class="ghost" id="end">End game</button></div>
   </div>
   <div class="boardwrap"><div class="board" id="board"><div class="center" id="center"></div></div></div>
   <aside class="standings" id="standings"></aside>
+  <div id="joinov" hidden><div><div class="qr huge"><img id="qr2" alt="QR code to join the game"></div><p class="jt">Scan to join · room <b id="code2"></b></p><p class="jt small" id="url2"></p><p class="jt small">New players start on the next turn.</p><button class="big" id="joinclose">Close</button></div></div>
   <div id="paused" hidden><div><h2>Paused</h2><p>Everything is frozen until you carry on.</p><button class="big" id="resume">Resume</button></div></div>
 </main>
 

@@ -6,15 +6,16 @@ Ideas, grouped by theme, followed by the order to build them in. Tick items off 
 
 - [x] First playable version: board, questions per level, adaptive levels, two minigames, stars, phone and TV sounds.
 - [x] Pause and resume from the TV.
+- [x] Step 1: bigger QR code and an in-game Join screen (players can now join mid-game), readable voice picker, bot test script (`npm test`).
 
 ## Ideas by theme
 
 ### 1. TV and lobby polish
 
-- [ ] **Bigger QR code, readable from the couch.**
+- [x] **Bigger QR code, readable from the couch.**
   - Make the code about half the screen height in the lobby, with the room code beside it in large type.
   - Add a "Join" button during the game that shows the QR code full screen, for latecomers and phones that reconnect.
-- [ ] **Readable TV voice picker.** The dropdown is narrow and the voice names are long ("Microsoft Fenna Online (Natural) - Dutch (Netherlands)"). Options:
+- [x] **Readable TV voice picker.** The dropdown is narrow and the voice names are long ("Microsoft Fenna Online (Natural) - Dutch (Netherlands)"). Options:
   - Show a short label like "Fenna · natural".
   - Widen the control.
   - Or replace the dropdown with a list of voice cards, each with a "Test" button.
@@ -70,7 +71,7 @@ Ideas, grouped by theme, followed by the order to build them in. Tick items off 
 
 ### 7. Infrastructure
 
-- [ ] **Bot test script in the repo** (`scripts/bots.js`): plays a full game against the server for quick checks after changes.
+- [x] **Bot test script in the repo** (`scripts/bots.js`): plays a full game against the server for quick checks after changes.
 - [ ] **Move to the home lab** with Docker. Tailscale with https also lets phones keep their screens awake.
 - [ ] **A remote for the git repo** (GitHub or self-hosted), as a backup.
 
