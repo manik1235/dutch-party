@@ -7,6 +7,7 @@ Ideas, grouped by theme, followed by the order to build them in. Tick items off 
 - [x] First playable version: board, questions per level, adaptive levels, two minigames, stars, phone and TV sounds.
 - [x] Pause and resume from the TV.
 - [x] The TV can remove a player whose phone disconnected, even mid-game (tap × twice), and the Join screen pauses the game while it's open.
+- [x] Minigame chooser in the lobby, and random order dealt like a shuffled deck (no repeats until every chosen game has been played).
 - [x] Step 6: minigames in their own files (`minigames/`), and two team games, De tegelvloer (spell a word with letter tiles spread over the phones) and De zinnenbrug (build a sentence from word tiles), plus a first sentence list.
 - [x] Step 5: words are concepts with permanent ids, levels are saved per learning language, questions use the three language roles (learning, own, common), the TV's language is the room's common language, and minigames declare their language roles. Old data files convert automatically, with backups.
 - [x] Step 4: background music on the TV (lobby, board and minigame tracks made with Web Audio), silent during listening, dips under speech, stops on pause, Music slider.
@@ -66,6 +67,12 @@ Ideas, grouped by theme, followed by the order to build them in. Tick items off 
   - **Tile floor ("De tegelvloer"):** two players cross a grid of letter tiles together by spelling a word. One hears or sees the clue, the other steps on the tiles, so they have to talk to each other.
   - **Sentence bridge:** the words of a sentence are split across players' phones, and the team builds the sentence in order to cross.
   - Rewards go to the whole team, so mixed levels help each other.
+- [ ] **Team games, second version** (feedback after the first try; needs play-testing with the family):
+  - **A board of its own:** each team game gets its own board on the TV, for example a gap or river to cross. The team's characters hop across it as the right tiles are tapped.
+  - **Phones mirror the TV:** each tile has a place on the TV board, and each phone shows its tiles in the same places. When the right tile rises on the TV, it's in the same spot on the phone that has it.
+  - **Gaps of different lengths:** a long gap is crossed with several short items (letters or short sentences), a short gap with one longer one.
+  - **Variants as minigames of their own:** for example letters across a river, or short sentences across a canyon.
+  - **Play-test the collaboration:** check whether "every tile on one phone" leads to talking, or to chaos, at different player counts.
 - [ ] **Co-op board mode:** the whole family plays against the game, for example to reach the finish before the timer.
 - [ ] **New answer types:** *(Spelling and ordering now exist as team games; not yet as single-player questions on the board.)*
   - Typing or spelling a word (on-screen letter tiles rather than the phone keyboard, so it works for all levels).

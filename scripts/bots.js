@@ -165,12 +165,14 @@ function bot(code, name) {
   let pauseTested = false;
   let kickTested = false;
   const seenTeam = new Set();
+  const minisPlayed = [];
   let ended = false;
   host.on('state', async s => {
     st = s;
     checkMsg('state', s.msg);
     if (s.phase === 'listen' && s.reveal && !(s.reveal.word && s.reveal.meanings && s.reveal.meanings.en)) fail('listening game reveal is missing the word or its meanings');
     if (!seen.has(s.phase)) { seen.add(s.phase); log('phase: ' + s.phase); }
+    if (s.phase === 'intro' && s.mini && minisPlayed[minisPlayed.length - 1] !== s.round + s.mini.type) minisPlayed.push(s.round + s.mini.type);
 
     // A latecomer joins once the game has started.
     if (!late && s.phase === 'moving') {
@@ -221,6 +223,10 @@ function bot(code, name) {
       if (ROUNDS >= 2) want.push('speed');
       if (ROUNDS >= 3) want.push('tiles');
       if (ROUNDS >= 4 && !(seenTeam.has('floor') && seenTeam.has('bridge'))) fail('both team games should have run in 4 rounds');
+      // Random order deals every minigame once before any repeats.
+      const firstFour = minisPlayed.slice(0, 4).map(x => x.replace(/^\d+/, ''));
+      log('minigames played: ' + minisPlayed.map(x => x.replace(/^\d+/, '')).join(', '));
+      if (ROUNDS >= 4 && new Set(firstFour).size !== 4) fail('a minigame repeated before all four were played: ' + firstFour.join(', '));
       for (const w of want) if (!seen.has(w)) fail('never reached phase "' + w + '"');
       if (!pauseTested && ROUNDS >= 2) fail('the speed minigame never ran, so pause was not tested');
       if (!kickTested && ROUNDS >= 2 && PLAYERS >= 3) fail('removing a disconnected player was not tested');

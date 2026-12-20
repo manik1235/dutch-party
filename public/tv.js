@@ -35,7 +35,7 @@ $('uilang').onchange = async () => {
 // ----- connecting as the TV -----
 // The TV's screen language is the room's common language: the server uses it for shared text like
 // the meaning shown after the listening game.
-const sendCommon = () => { if (textReady) sock.emit('host:settings', { common: I18N.lang }); };
+const sendCommon = () => { if (textReady) sock.emit('host:settings', Object.assign({ common: I18N.lang }, gameSettings)); };
 function create() {
   sock.emit('host:create', null, r => {
     host = r;
@@ -125,8 +125,25 @@ $('mute').onclick = toggleMute;
 document.addEventListener('keydown', e => { if ((e.key === 'm' || e.key === 'M') && !e.target.closest('select,input')) toggleMute(); });
 
 // ----- lobby controls -----
-$('rounds').onchange = () => sock.emit('host:settings', { rounds: +$('rounds').value });
-$('dir').onchange = () => sock.emit('host:settings', { dir: $('dir').value });
+// Game settings are remembered on this TV and sent to every new room.
+let gameSettings = {};
+try { gameSettings = JSON.parse(localStorage.getItem('dp-tv-game') || '{}'); } catch (e) { /* */ }
+function setGame(o) {
+  Object.assign(gameSettings, o);
+  try { localStorage.setItem('dp-tv-game', JSON.stringify(gameSettings)); } catch (e) { /* */ }
+  sock.emit('host:settings', o);
+}
+$('rounds').onchange = () => setGame({ rounds: +$('rounds').value });
+$('dir').onchange = () => setGame({ dir: $('dir').value });
+$('order').onchange = () => setGame({ order: $('order').value });
+// Minigame chooser: tap to include or leave out; at least one stays chosen.
+$('minis').onclick = e => {
+  const b = e.target.closest('[data-mini]');
+  if (!b || !st) return;
+  const on = new Set(st.settings.minigames);
+  on.has(b.dataset.mini) ? on.delete(b.dataset.mini) : on.add(b.dataset.mini);
+  if (on.size) setGame({ minigames: st.minigames.map(m => m.id).filter(x => on.has(x)) });
+};
 $('start').onclick = () => sock.emit('host:start');
 $('plist').onclick = e => { const b = e.target.closest('[data-kick]'); if (b) sock.emit('host:kick', b.dataset.kick); };
 $('skip').onclick = () => sock.emit('host:skip');
@@ -232,6 +249,9 @@ function renderLobby() {
     ? st.players.map(p => `<div class="pcard${p.on ? '' : ' off'}">${face(p.animal, 52)}<div><b>${esc(p.name)}</b><small>${esc(levelLine(p))}</small></div><button data-kick="${esc(p.id)}" aria-label="${esc(t('tv.remove', { name: p.name }))}">×</button></div>`).join('')
     : `<p class="empty">${esc(t('tv.waitingPlayers'))}</p>`;
   $('rounds').value = String(st.settings.rounds);
+  const minis = st.minigames.map(m => `<button class="chip" data-mini="${esc(m.id)}" aria-pressed="${st.settings.minigames.includes(m.id)}">${esc(t('mini.' + m.id + '.title'))}${m.team ? `<small>${esc(t('tv.team'))}</small>` : ''}</button>`).join('');
+  if ($('minis').dataset.h !== minis) { $('minis').innerHTML = minis; $('minis').dataset.h = minis; }
+  $('order').innerHTML = ['shuffle', 'inorder'].map(o => `<option value="${o}"${o === st.settings.order ? ' selected' : ''}>${esc(t('tv.order.' + o))}</option>`).join('');
   $('dir').innerHTML = ['mixed', 'meaning', 'say'].map(d => `<option value="${d}"${d === st.settings.dir ? ' selected' : ''}>${esc(dirLabel(d))}</option>`).join('');
   $('start').disabled = !st.players.length;
 }

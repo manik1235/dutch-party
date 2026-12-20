@@ -65,6 +65,14 @@ h1,h2,h3,p{margin:0}
 .settings .wide{grid-column:1/-1}
 .settings select{min-height:52px;border-radius:12px;border:2px solid var(--line);background:var(--bg2);padding:0 12px;font-size:20px;width:100%}
 .vrow{display:flex;gap:10px}
+.mg{display:grid;gap:6px}
+.mglbl{color:var(--soft);font-size:16px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:44px;padding:0 14px;border-radius:22px;border:2px solid var(--line);background:transparent;color:var(--soft);font-weight:700;font-size:17px}
+.chip[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+.chip[aria-pressed=true]::before{content:"✓ "}
+.chip small{font-size:13px;opacity:.8;margin-left:4px}
+#order{min-height:44px;border-radius:12px;border:2px solid var(--line);background:var(--bg2);padding:0 10px;font-size:17px;justify-self:start;width:auto!important}
 .vol{border:0;padding:0;margin:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 16px}
 .vol legend{color:var(--soft);font-size:16px;padding:0;margin-bottom:4px}
 .vol label{grid-template-columns:auto 1fr;align-items:center;gap:10px;color:var(--ink);font-size:18px}
@@ -87,6 +95,7 @@ h1,h2,h3,p{margin:0}
     <div class="settings">
       <label><span data-i18n="tv.rounds"></span><select id="rounds"><option>3</option><option>5</option><option>8</option><option>10</option><option>15</option></select></label>
       <label><span data-i18n="tv.questions"></span><select id="dir"></select></label>
+      <div class="wide mg"><span class="mglbl" data-i18n="tv.minigames"></span><div class="chips" id="minis"></div><select id="order"></select></div>
     </div>
     <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
       <button class="big" id="start" disabled data-i18n="tv.start"></button>

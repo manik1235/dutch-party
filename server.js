@@ -83,9 +83,26 @@ function setPrefs(p, o) {
 
 // Minigames live in minigames/ (one file each); see minigames/index.js. Each declares its language roles.
 const MINIGAMES = require('./minigames');
-// DP_MINIGAMES=floor,bridge plays only those, in that order (handy for trying one out).
-const minigameOrder = (process.env.DP_MINIGAMES || '').split(',').map(x => MINIGAMES.find(m => m.id === x.trim())).filter(Boolean);
-if (!minigameOrder.length) minigameOrder.push(...MINIGAMES);
+const MINIGAME_IDS = MINIGAMES.map(m => m.id);
+// Which minigames a new room starts with; the TV changes this in the lobby. DP_MINIGAMES=floor,bridge
+// sets a different starting choice (handy for testing).
+const DEFAULT_MINIGAMES = (process.env.DP_MINIGAMES || '').split(',').map(x => x.trim()).filter(x => MINIGAME_IDS.includes(x));
+if (!DEFAULT_MINIGAMES.length) DEFAULT_MINIGAMES.push(...MINIGAME_IDS);
+
+// The next minigame. 'shuffle' deals the chosen minigames like a shuffled deck: each one comes up once
+// before any repeats, and never twice in a row. 'inorder' takes turns in the listed order.
+function nextMinigame(r) {
+  const chosen = MINIGAME_IDS.filter(x => r.settings.minigames.includes(x));
+  if (!chosen.length) chosen.push(...MINIGAME_IDS);
+  if (r.settings.order === 'inorder') return MINIGAMES.find(m => m.id === chosen[(r.round - 1) % chosen.length]);
+  r.deck = (r.deck || []).filter(x => chosen.includes(x));
+  if (!r.deck.length) {
+    r.deck = shuffle(chosen);
+    if (r.deck.length > 1 && r.deck[0] === r.lastMini) r.deck.push(r.deck.shift());
+  }
+  r.lastMini = r.deck.shift();
+  return MINIGAMES.find(m => m.id === r.lastMini);
+}
 
 // The learning language most players in the room share, for shared prompts like the listening game.
 function roomLearning(r) {
@@ -142,7 +159,7 @@ function newCode() {
 
 function createRoom() {
   const r = {
-    code: newCode(), hostKey: id(8), phase: 'lobby', settings: { rounds: 5, dir: 'mixed' }, common: 'en',
+    code: newCode(), hostKey: id(8), phase: 'lobby', settings: { rounds: 5, dir: 'mixed', minigames: DEFAULT_MINIGAMES.slice(), order: 'shuffle' }, common: 'en',
     players: [], round: 0, turn: null, dice: null, starAt: null, msg: null, q: null, reveal: null,
     mini: null, ranking: null, gen: 0, waits: {}, words: [], last: Date.now(),
     paused: false, pausedAt: 0, pausedTotal: 0,
@@ -156,6 +173,7 @@ function publicState(r) {
     code: r.code, phase: r.phase, settings: r.settings, board: BOARD, rounds: r.settings.rounds, round: r.round,
     turn: r.turn, dice: r.dice, starAt: r.starAt, starCost: STAR_COST, msg: r.msg, q: r.q, reveal: r.reveal,
     mini: r.mini, ranking: r.ranking, paused: r.paused, common: r.common, learning: roomLearning(r),
+    minigames: MINIGAMES.map(m => ({ id: m.id, team: !!m.team })),
     players: r.players.map(p => ({
       id: p.id, name: p.name, animal: p.animal, level: p.level, coins: p.coins, stars: p.stars,
       pos: p.pos, on: !!p.sock, answered: !!p.answered, speaks: p.speaks, learning: p.learning, more: p.more || 0,
@@ -279,6 +297,7 @@ async function runGame(r) {
   Object.assign(r, { paused: false, pausedAt: 0, pausedTotal: 0 });
   r.starAt = pickStar(r);
   r.round = 1;
+  r.deck = []; r.lastMini = null;
   tv(r, { s: 'start' });
   while (alive() && r.round <= r.settings.rounds) {
     for (const p of r.players.slice()) {
@@ -287,7 +306,7 @@ async function runGame(r) {
       await turn(r, p, alive);
     }
     if (!alive()) return;
-    await minigame(r, alive, minigameOrder[(r.round - 1) % minigameOrder.length]);
+    await minigame(r, alive, nextMinigame(r));
     if (!alive()) return;
     r.round++;
   }
@@ -507,6 +526,11 @@ io.on('connection', s => {
     if ([3, 5, 8, 10, 15].includes(+o.rounds)) r.settings.rounds = +o.rounds;
     const dir = { nl: 'meaning', en: 'say' }[o.dir] || o.dir; // older TV pages sent 'nl' / 'en'
     if (DIRS.includes(dir)) r.settings.dir = dir;
+    if (Array.isArray(o.minigames)) {
+      const chosen = MINIGAME_IDS.filter(x => o.minigames.includes(x));
+      if (chosen.length) r.settings.minigames = chosen; // at least one stays chosen
+    }
+    if (['shuffle', 'inorder'].includes(o.order)) r.settings.order = o.order;
     push(r);
   });
 
