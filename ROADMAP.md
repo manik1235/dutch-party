@@ -68,10 +68,22 @@ Ideas, grouped by theme, followed by the order to build them in. Tick items off 
   - **Sentence bridge:** the words of a sentence are split across players' phones, and the team builds the sentence in order to cross.
   - Rewards go to the whole team, so mixed levels help each other.
 - [ ] **Team games, second version** (feedback after the first try; needs play-testing with the family):
-  - **A board of its own:** each team game gets its own board on the TV, for example a gap or river to cross. The team's characters hop across it as the right tiles are tapped.
-  - **Phones mirror the TV:** each tile has a place on the TV board, and each phone shows its tiles in the same places. When the right tile rises on the TV, it's in the same spot on the phone that has it.
+  - **A crossing on the TV:** each team game gets its own board, a gap or river crossed from left to right.
+    - **Moving forward:** the gap is a row of steps. At each step there are a few stones side by side, one tile each: the right next letter or word, plus decoys. Choosing the right one moves the team's characters forward onto it.
+    - **Direction:** spelling runs left to right (for left-to-right languages), never around the board like Boggle.
+  - **Phones mirror the TV:** each stone has a place on the TV, and each phone shows its own tiles in the same places. When the right tile rises on the TV, it's in the same spot on the phone that has it.
+  - **Mistakes:**
+    - A wrong tile makes the stones the team is standing on shaky: they're in danger.
+    - The team gets a couple of chances. Another mistake after that sends them back to the last island with a new word or sentence.
+    - Right answers make the stones solid again.
+    - "Shaky" always comes with accessible alternatives as well as the wobble: a text label like "Careful: 1 chance left", an icon, a sound and a vibration.
+  - **Islands are checkpoints:** finishing a word or sentence reaches an island, and the team never falls back further than the last island they reached.
   - **Gaps of different lengths:** a long gap is crossed with several short items (letters or short sentences), a short gap with one longer one.
   - **Variants as minigames of their own:** for example letters across a river, or short sentences across a canyon.
+  - **Still to decide:**
+    - Do phones also show teammates' tiles, dimmed and not tappable, to help coordination? Or only their own?
+    - How many chances before falling back: 2 or 3?
+    - Does the game end on time, or when the team reaches the far side?
   - **Play-test the collaboration:** check whether "every tile on one phone" leads to talking, or to chaos, at different player counts.
 - [ ] **Co-op board mode:** the whole family plays against the game, for example to reach the finish before the timer.
 - [ ] **New answer types:** *(Spelling and ordering now exist as team games; not yet as single-player questions on the board.)*
