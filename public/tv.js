@@ -1,13 +1,33 @@
 {
 const sock = io();
 const $ = id => document.getElementById(id);
+const t = I18N.t;
 let st = null;
 let started = false;
 let publicUrl = '';
 let host = null;
 try { host = JSON.parse(localStorage.getItem('dp-host') || 'null'); } catch (e) { /* */ }
 
-fetch('/config.json').then(r => r.json()).then(c => { publicUrl = c.publicUrl || ''; if (st) renderLobby(); }).catch(() => {});
+fetch('/config.json').then(r => r.json()).then(c => { publicUrl = c.publicUrl || ''; if (st) render(); }).catch(() => {});
+
+// ----- screen language -----
+// The TV shows the room's common language; each phone picks its own.
+let savedLang = 'en';
+try { savedLang = localStorage.getItem('dp-tv-lang') || 'en'; } catch (e) { /* */ }
+let textReady = false;
+I18N.init(savedLang).then(lang => {
+  textReady = true;
+  $('uilang').innerHTML = I18N.options(lang);
+  fillVoices();
+  if (st) render();
+});
+$('uilang').onchange = async () => {
+  const code = $('uilang').value;
+  try { localStorage.setItem('dp-tv-lang', code); } catch (e) { /* */ }
+  await I18N.use(code);
+  fillVoices();
+  if (st) render();
+};
 
 // ----- connecting as the TV -----
 function create() {
@@ -33,10 +53,10 @@ $('newroom').onclick = () => { host = null; create(); };
 // ----- sounds and speech -----
 let sayToken = 0;
 async function say(text, repeat) {
-  const t = ++sayToken;
+  const n = ++sayToken;
   Voice.stop();
   await Voice.say(text);
-  if (repeat && t === sayToken) { await new Promise(r => setTimeout(r, 1400)); if (t === sayToken) await Voice.say(text, 0.7); }
+  if (repeat && n === sayToken) { await new Promise(r => setTimeout(r, 1400)); if (n === sayToken) await Voice.say(text, 0.7); }
 }
 sock.on('tv', o => {
   if (!started) return;
@@ -53,19 +73,19 @@ function shortVoice(v) {
   const natural = /natural|neural|premium|enhanced/i.test(n);
   n = n.replace(/\s*Online/i, '').replace(/\s*\((Natural|Neural|Premium|Enhanced)\)/i, '').trim();
   const bits = [n || v.name];
-  if (natural) bits.push('natural');
-  if (/BE/i.test(v.lang.split(/[-_]/)[1] || '')) bits.push('Flemish');
+  if (natural) bits.push(t('tv.voiceNatural'));
+  if (/BE/i.test(v.lang.split(/[-_]/)[1] || '')) bits.push(t('tv.voiceFlemish'));
   return bits.join(' · ');
 }
 function fillVoices() {
+  if (!textReady) return;
   const v = Voice.list();
   const cur = Voice.current;
   $('voice').innerHTML = v.length
     ? v.map(x => `<option value="${esc(x.name)}" title="${esc(x.name)}"${cur && x.name === cur.name ? ' selected' : ''}>${esc(shortVoice(x))}</option>`).join('')
-    : '<option value="">No Dutch voice on this device</option>';
+    : `<option value="">${esc(t('tv.voiceNone'))}</option>`;
   $('voice').title = cur ? cur.name : '';
 }
-fillVoices();
 Voice.onchange = fillVoices;
 $('voice').onchange = () => { Voice.choose($('voice').value); $('voice').title = $('voice').value; say('Hallo! Welkom bij het spel.'); };
 $('testv').onclick = () => say('Hallo! Welkom bij het spel.');
@@ -84,15 +104,16 @@ document.addEventListener('keydown', e => {
 });
 let endArmed = 0;
 $('end').onclick = () => {
-  if (Date.now() - endArmed < 3000) { sock.emit('host:lobby'); $('end').textContent = 'End game'; return; }
+  if (Date.now() - endArmed < 3000) { sock.emit('host:lobby'); $('end').textContent = t('tv.end'); return; }
   endArmed = Date.now();
-  $('end').textContent = 'Tap again to end';
-  setTimeout(() => { $('end').textContent = 'End game'; }, 3000);
+  $('end').textContent = t('tv.endConfirm');
+  setTimeout(() => { $('end').textContent = t('tv.end'); }, 3000);
 };
 
 sock.on('state', s => { st = s; render(); });
 
 function render() {
+  if (!st || !textReady) return;
   const lobby = st.phase === 'lobby';
   $('lobby').hidden = !lobby;
   if (lobby) { showJoin(false); $('paused').hidden = true; document.body.classList.remove('paused'); tvPausedAt = 0; }
@@ -113,7 +134,7 @@ function showJoin(on) {
   const j = joinInfo();
   setQr($('qr2'), j.url);
   $('code2').textContent = st.code;
-  $('url2').textContent = 'or go to ' + j.short + ' and type the room code';
+  $('url2').textContent = t('tv.orGoTo', { url: j.short });
 }
 $('joinbtn').onclick = () => showJoin($('joinov').hidden);
 $('joinclose').onclick = () => showJoin(false);
@@ -123,19 +144,22 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape') showJoin(false);
 });
 
+const lang = code => t('lang.' + code);
+const dirLabel = d => (d === 'mixed' ? t('dir.mixed') : t('dir.arrow', { from: lang(d), to: lang(d === 'nl' ? 'en' : 'nl') }));
+const levelLine = p => t('level.' + p.level) + (p.on ? '' : ' · ' + t('tv.offline'));
+
 function renderLobby() {
-  if (!st) return;
   const j = joinInfo();
   $('code').textContent = st.code;
   setQr($('qr'), j.url);
-  $('url').textContent = 'or go to ' + j.short + ' and type the room code';
+  $('url').textContent = t('tv.orGoTo', { url: j.short });
   $('lhwarn').hidden = !!publicUrl || !/^(localhost|127\.|\[::1\])/.test(location.hostname);
-  $('pcount').textContent = st.players.length ? st.players.length + ' player' + (st.players.length > 1 ? 's' : '') : 'Players';
+  $('pcount').textContent = st.players.length ? t('tv.players', { n: st.players.length }) : t('tv.playersNone');
   $('plist').innerHTML = st.players.length
-    ? st.players.map(p => `<div class="pcard${p.on ? '' : ' off'}">${face(p.animal, 52)}<div><b>${esc(p.name)}</b><small>${esc(LEVEL_NAMES[p.level])}${p.on ? '' : ' · offline'}</small></div><button data-kick="${esc(p.id)}" aria-label="Remove ${esc(p.name)}">×</button></div>`).join('')
-    : '<p class="empty">Waiting for players to join…</p>';
+    ? st.players.map(p => `<div class="pcard${p.on ? '' : ' off'}">${face(p.animal, 52)}<div><b>${esc(p.name)}</b><small>${esc(levelLine(p))}</small></div><button data-kick="${esc(p.id)}" aria-label="${esc(t('tv.remove', { name: p.name }))}">×</button></div>`).join('')
+    : `<p class="empty">${esc(t('tv.waitingPlayers'))}</p>`;
   $('rounds').value = String(st.settings.rounds);
-  $('dir').value = st.settings.dir;
+  $('dir').innerHTML = ['mixed', 'nl', 'en'].map(d => `<option value="${d}"${d === st.settings.dir ? ' selected' : ''}>${esc(dirLabel(d))}</option>`).join('');
   $('start').disabled = !st.players.length;
 }
 
@@ -149,18 +173,16 @@ function cellOf(i) {
 }
 let built = false;
 function buildBoard() {
-  const b = $('board');
-  b.insertAdjacentHTML('afterbegin', st.board.map((t, i) => {
+  $('board').insertAdjacentHTML('afterbegin', st.board.map((type, i) => {
     const [c, r] = cellOf(i);
-    const lbl = t === 'blue' ? '+3' : t === 'red' ? '−3' : t === 'q' ? '?' : 'START';
-    return `<div class="sp ${t}" id="sp${i}" style="grid-column:${c};grid-row:${r}"><span class="lbl">${lbl}</span><div class="toks"></div></div>`;
+    const lbl = type === 'blue' ? '+3' : type === 'red' ? '−3' : type === 'q' ? '?' : `<span data-i18n="space.start">${esc(t('space.start'))}</span>`;
+    return `<div class="sp ${type}" id="sp${i}" style="grid-column:${c};grid-row:${r}"><span class="lbl">${lbl}</span><div class="toks"></div></div>`;
   }).join(''));
   built = true;
 }
-const lastPos = {};
 function renderBoard() {
   if (!built) buildBoard();
-  st.board.forEach((t, i) => {
+  st.board.forEach((type, i) => {
     const sp = $('sp' + i);
     const has = sp.querySelector('.star');
     if (i === st.starAt && !has) sp.insertAdjacentHTML('afterbegin', '<span class="star"></span>');
@@ -174,7 +196,6 @@ function renderBoard() {
       box.innerHTML = here.map(p => face(p.animal, 40)).join('');
     }
   });
-  st.players.forEach(p => { lastPos[p.id] = p.pos; });
 }
 
 function name(pid) { const p = st.players.find(x => x.id === pid); return p ? p.name : ''; }
@@ -188,64 +209,69 @@ function renderGame() {
   document.body.classList.toggle('paused', !!st.paused);
   $('paused').hidden = !st.paused;
   $('pause').hidden = st.phase === 'end';
-  $('pause').textContent = st.paused ? 'Resume' : 'Pause';
+  $('pause').textContent = st.paused ? t('tv.resume') : t('tv.pause');
   renderBoard();
-  $('round').textContent = 'Round ' + Math.min(st.round, st.rounds) + ' of ' + st.rounds;
-  $('msg').textContent = st.msg;
+  $('round').textContent = t('tv.round', { n: Math.min(st.round, st.rounds), total: st.rounds });
+  $('msg').textContent = I18N.msg(st.msg);
   $('skip').hidden = !['turn', 'star'].includes(st.phase);
-  $('standings').innerHTML = st.players.map(p => `<div class="st${p.id === st.turn ? ' now' : ''}${p.on ? '' : ' off'}">${face(p.animal, 48)}<b>${esc(p.name)}</b><div class="nums"><span class="s">★ ${p.stars}</span><span class="c">● ${p.coins}</span></div><small>${esc(LEVEL_NAMES[p.level])}${p.on ? '' : ' · offline'}</small></div>`).join('');
+  $('standings').innerHTML = st.players.map(p => `<div class="st${p.id === st.turn ? ' now' : ''}${p.on ? '' : ' off'}">${face(p.animal, 48)}<b>${esc(p.name)}</b><div class="nums"><span class="s">★ ${p.stars}</span><span class="c">● ${p.coins}</span></div><small>${esc(levelLine(p))}</small></div>`).join('');
   $('center').innerHTML = center();
 }
+
+// "What does this mean in English?" when the prompt is in the language being learned, otherwise
+// "How do you say this in Dutch?".
+const askLabel = q => (q.from === q.learning ? t('q.ask.meaning', { lang: lang(q.to) }) : t('q.ask.say', { lang: lang(q.to) }));
 
 function center() {
   const s = st;
   const p = player(s.turn);
   switch (s.phase) {
     case 'turn':
-      return `${face(p.animal, 120)}<h2>${esc(p.name)}’s turn</h2><p>Roll the dice on your phone</p>`;
+      return `${face(p.animal, 120)}<h2>${esc(t('turn.of', { name: p.name }))}</h2><p>${esc(t('tv.rollOnPhone'))}</p>`;
     case 'moving':
-      return `<div class="dice">${s.dice}</div><h3>${esc(p.name)} moves ${s.dice} space${s.dice > 1 ? 's' : ''}</h3>`;
+      return `<div class="dice">${s.dice}</div><h3>${esc(t('tv.moves', { name: p.name, n: s.dice }))}</h3>`;
     case 'star':
-      return `<div class="word">★</div><h2>${esc(p.name)} reached the star</h2><p>Buy it for ${s.starCost} coins? Decide on your phone.</p>`;
+      return `<div class="word">★</div><h2>${esc(t('star.reached', { name: p.name }))}</h2><p>${esc(t('tv.starBuy', { n: s.starCost }))}</p>`;
     case 'question': {
       const q = s.q;
-      const label = q.dir === 'nl' ? 'What does this mean in English?' : 'How do you say this in Dutch?';
+      const label = askLabel(q);
       if (s.reveal) {
         const r = s.reveal;
-        return `<h3>${esc(label)}</h3><div class="word">${esc(r.prompt)}</div><h2 class="${r.correct ? 'ok' : 'bad'}">${r.correct ? 'Correct!' : 'Not this time'}</h2><p>${esc(r.prompt)} = <b>${esc(r.answer)}</b></p>`;
+        return `<h3>${esc(label)}</h3><div class="word">${esc(r.prompt)}</div><h2 class="${r.correct ? 'ok' : 'bad'}">${esc(t(r.correct ? 'tv.correct' : 'tv.notThisTime'))}</h2><p>${esc(r.prompt)} = <b>${esc(r.answer)}</b></p>`;
       }
       const k = q.pid + q.at;
       if (k !== qKey) { qKey = k; qStart = Date.now(); }
       const gone = ((Date.now() - qStart - (tvPausedAt ? Date.now() - tvPausedAt : 0)) / 1000).toFixed(2);
-      return `<h3>${esc(name(q.pid))} · ${esc(label)}</h3><div class="word">${esc(q.prompt)}</div><div class="timer"><i style="animation-duration:${q.time}s;animation-delay:-${gone}s"></i></div><p>${q.n} choices on ${esc(name(q.pid))}’s phone</p>`;
+      return `<h3>${esc(name(q.pid))} · ${esc(label)}</h3><div class="word">${esc(q.prompt)}</div><div class="timer"><i style="animation-duration:${q.time}s;animation-delay:-${gone}s"></i></div><p>${esc(t('tv.choicesOn', { n: q.n, name: name(q.pid) }))}</p>`;
     }
     case 'intro':
       return s.mini.type === 'listen'
-        ? `<h3>Minigame</h3><h2>Luister goed!</h2><p>The TV says a Dutch word. Pick what it means on your phone. The fastest right answer earns a bonus point.</p>`
-        : `<h3>Minigame</h3><h2>Snel, snel!</h2><p>30 seconds of questions, each at your own level. Every right answer is a point.</p>`;
+        ? `<h3>${esc(t('mini.label'))}</h3><h2>${esc(t('mini.listen.title'))}</h2><p>${esc(t('tv.listenIntro', { lang: lang('nl') }))}</p>`
+        : `<h3>${esc(t('mini.label'))}</h3><h2>${esc(t('mini.speed.title'))}</h2><p>${esc(t('tv.speedIntro'))}</p>`;
     case 'listen': {
+      const head = `<h3>${esc(t('tv.word', { i: s.mini.i, n: s.mini.n }))}</h3>`;
       if (s.reveal) {
         const r = s.reveal;
-        return `<h3>Word ${s.mini.i} of ${s.mini.n}</h3><div class="word">${esc(r.nl)}</div><h2>= ${esc(r.answer)}</h2>${r.fastest ? `<p>Fastest: <b>${esc(r.fastest)}</b></p>` : '<p>Nobody got this one</p>'}`;
+        return `${head}<div class="word">${esc(r.nl)}</div><h2>= ${esc(r.answer)}</h2><p>${esc(r.fastest ? t('tv.fastest', { name: r.fastest }) : t('tv.nobody'))}</p>`;
       }
-      return `<h3>Word ${s.mini.i} of ${s.mini.n}</h3><svg width="120" height="120" viewBox="0 0 24 24" fill="none" stroke="#ffd23f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg><h2>Listen…</h2><div class="row">${s.players.map(x => `<div class="who${x.answered ? ' ok' : ''}">${face(x.animal, 64)}${esc(x.name)}</div>`).join('')}</div>`;
+      return `${head}<svg width="120" height="120" viewBox="0 0 24 24" fill="none" stroke="#ffd23f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg><h2>${esc(t('tv.listening'))}</h2><div class="row">${s.players.map(x => `<div class="who${x.answered ? ' ok' : ''}">${face(x.animal, 64)}${esc(x.name)}</div>`).join('')}</div>`;
     }
     case 'speed': {
       const max = Math.max(5, ...Object.values(s.mini.scores));
-      return `<h3>Snel, snel!</h3><div class="word">${s.mini.left}</div><div class="bars">${s.players.map(x => `<div class="bar">${face(x.animal, 40)}<span><i style="width:${(s.mini.scores[x.id] || 0) / max * 100}%;background:${ANIMALS[x.animal].color}"></i></span><b>${s.mini.scores[x.id] || 0}</b></div>`).join('')}</div>`;
+      return `<h3>${esc(t('mini.speed.title'))}</h3><div class="word">${s.mini.left}</div><div class="bars">${s.players.map(x => `<div class="bar">${face(x.animal, 40)}<span><i style="width:${(s.mini.scores[x.id] || 0) / max * 100}%;background:${ANIMALS[x.animal].color}"></i></span><b>${s.mini.scores[x.id] || 0}</b></div>`).join('')}</div>`;
     }
     case 'miniend':
-      return `<h2>Minigame results</h2><div class="results">${s.mini.result.map(r => { const x = player(r.id); return x ? `<div class="res"><span class="pl">${ordinal(r.place)}</span>${face(x.animal, 44)}<span>${esc(x.name)} · ${r.score} pt${r.score === 1 ? '' : 's'}</span><em>${r.prize ? '+' + r.prize + ' ●' : ''}</em></div>` : ''; }).join('')}</div>`;
+      return `<h2>${esc(t('tv.miniResults'))}</h2><div class="results">${s.mini.result.map(r => { const x = player(r.id); return x ? `<div class="res"><span class="pl">${esc(I18N.ordinal(r.place))}</span>${face(x.animal, 44)}<span>${esc(x.name)} · ${esc(t('tv.points', { n: r.score }))}</span><em>${r.prize ? '+' + r.prize + ' ●' : ''}</em></div>` : ''; }).join('')}</div>`;
     case 'end': {
       const rk = s.ranking.map(r => ({ ...r, p: player(r.id) })).filter(r => r.p);
       const top = rk.slice(0, 3);
       const order = top.length === 3 ? [top[1], top[0], top[2]] : top.length === 2 ? [top[1], top[0]] : top;
       const h = { 1: 22, 2: 15, 3: 10 };
-      return `<h2>${esc(rk[0] ? rk[0].p.name : '')} wins!</h2><div class="podium">${order.map(r => `<div class="pod">${face(r.p.animal, 90)}<b>${esc(r.p.name)}</b><small>★ ${r.p.stars} · ● ${r.p.coins}</small><div style="height:${h[r.place] || 8}vmin">${r.place}</div></div>`).join('')}</div>${rk.length > 3 ? `<p>${rk.slice(3).map(r => ordinal(r.place) + ' ' + esc(r.p.name)).join(' · ')}</p>` : ''}<button class="big" onclick="document.dispatchEvent(new Event('tolobby'))">Back to lobby</button>`;
+      return `<h2>${esc(t('tv.wins', { name: rk[0] ? rk[0].p.name : '' }))}</h2><div class="podium">${order.map(r => `<div class="pod">${face(r.p.animal, 90)}<b>${esc(r.p.name)}</b><small>★ ${r.p.stars} · ● ${r.p.coins}</small><div style="height:${h[r.place] || 8}vmin">${r.place}</div></div>`).join('')}</div>${rk.length > 3 ? `<p>${rk.slice(3).map(r => esc(I18N.ordinal(r.place)) + ' ' + esc(r.p.name)).join(' · ')}</p>` : ''}<button class="big" id="tolobby">${esc(t('tv.backToLobby'))}</button>`;
     }
     default:
       return '';
   }
 }
-document.addEventListener('tolobby', () => sock.emit('host:lobby'));
+$('center').onclick = e => { if (e.target.closest('#tolobby')) sock.emit('host:lobby'); };
 }

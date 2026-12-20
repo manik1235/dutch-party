@@ -112,7 +112,7 @@ function newCode() {
 function createRoom() {
   const r = {
     code: newCode(), hostKey: id(8), phase: 'lobby', settings: { rounds: 5, dir: 'mixed' },
-    players: [], round: 0, turn: null, dice: null, starAt: null, msg: '', q: null, reveal: null,
+    players: [], round: 0, turn: null, dice: null, starAt: null, msg: null, q: null, reveal: null,
     mini: null, ranking: null, gen: 0, waits: {}, words: [], last: Date.now(),
     paused: false, pausedAt: 0, pausedTotal: 0,
   };
@@ -132,8 +132,11 @@ function publicState(r) {
   };
 }
 function push(r) { r.last = Date.now(); io.to(r.code).emit('state', publicState(r)); }
-// A sound (and vibration) on one player's phone.
-function fx(p, s, text) { if (p && p.sock) io.to(p.sock).emit('fx', { s, t: text || '' }); }
+// Text shown to players is never built here: messages are a locale key plus parameters,
+// and each screen turns them into its own language (see public/locales/).
+const M = (k, p) => ({ k, p: p || {} });
+// A sound (and vibration and message) on one player's phone.
+function fx(p, s, k, params) { if (p && p.sock) io.to(p.sock).emit('fx', { s, m: k ? M(k, params) : null }); }
 // A sound or spoken word on the TV.
 function tv(r, o) { io.to(r.code + ':tv').emit('tv', o); }
 
@@ -167,7 +170,9 @@ function makeQuestion(r, p, { word, dir, ctx } = {}) {
   const wrong = [...new Set(shuffle(pool).concat(shuffle(near)).map(x => x[key]))]
     .filter(v => v.toLowerCase() !== answer.toLowerCase()).slice(0, L.opts - 1);
   return {
-    nl: w.nl, prompt: dir === 'nl' ? w.nl : w.en, answer, dir, ctx,
+    // from/to: the language of the prompt and of the answers (codes like 'nl', 'en'), so screens can say
+    // "What does this mean in English?" in their own language.
+    nl: w.nl, prompt: dir === 'nl' ? w.nl : w.en, answer, dir, ctx, from: dir, to: key, learning: 'nl',
     options: shuffle([answer, ...wrong]), time: L.time, text: L.text,
   };
 }
@@ -176,7 +181,7 @@ function sendQuestion(r, p) {
   const q = p.q;
   if (!q || !p.sock) return;
   io.to(p.sock).emit('q', {
-    id: q.id, prompt: q.prompt, options: q.options, dir: q.dir, ctx: q.ctx, nl: q.dir === 'nl' ? q.nl : '',
+    id: q.id, prompt: q.prompt, options: q.options, dir: q.dir, from: q.from, to: q.to, learning: q.learning, ctx: q.ctx, nl: q.dir === 'nl' ? q.nl : '',
     text: q.ctx !== 'listen' || q.text, total: q.time * 1000, ms: Math.max(300, q.time * 1000 - (clock(r) - q.sent)),
   });
 }
@@ -187,10 +192,10 @@ function grade(r, p, correct) {
   if (correct) {
     prof.correct++;
     p.up = (p.up || 0) + 1; p.down = 0;
-    if (p.up >= UP_AFTER && p.level < 5) { p.level++; p.up = 0; fx(p, 'levelup', 'Level up! Now level ' + p.level); }
+    if (p.up >= UP_AFTER && p.level < 5) { p.level++; p.up = 0; fx(p, 'levelup', 'fx.levelUp', { n: p.level }); }
   } else {
     p.down = (p.down || 0) + 1; p.up = 0;
-    if (p.down >= DOWN_AFTER && p.level > 1) { p.level--; p.down = 0; fx(p, 'soft', 'Level ' + p.level + ' for a bit'); }
+    if (p.down >= DOWN_AFTER && p.level > 1) { p.level--; p.down = 0; fx(p, 'soft', 'fx.levelDown', { n: p.level }); }
   }
   prof.level = p.level;
   saveProfiles();
@@ -243,14 +248,14 @@ async function runGame(r) {
 }
 
 async function turn(r, p, alive) {
-  Object.assign(r, { phase: 'turn', turn: p.id, dice: null, q: null, reveal: null, msg: p.name + ', roll the dice!' });
+  Object.assign(r, { phase: 'turn', turn: p.id, dice: null, q: null, reveal: null, msg: M('msg.roll', { name: p.name }) });
   push(r);
-  fx(p, 'yourturn', 'Your turn!');
+  fx(p, 'yourturn', 'fx.yourTurn');
   await wait(r, 'roll:' + p.id, p.sock ? 30000 : 4000);
   if (!alive()) return;
 
   const d = 1 + rnd(6);
-  Object.assign(r, { phase: 'moving', dice: d, msg: p.name + ' rolled ' + d });
+  Object.assign(r, { phase: 'moving', dice: d, msg: M('msg.rolled', { name: p.name, n: d }) });
   tv(r, { s: 'dice' });
   fx(p, 'dice');
   push(r);
@@ -271,31 +276,31 @@ async function turn(r, p, alive) {
   const space = BOARD[p.pos];
   if (space === 'blue') {
     p.coins += 3;
-    r.msg = p.name + ' gets 3 coins';
-    fx(p, 'coin', '+3 coins');
+    r.msg = M('msg.coins', { name: p.name, n: 3 });
+    fx(p, 'coin', 'fx.coins', { n: 3 });
     push(r);
     await sleep(r, 1600);
   } else if (space === 'red') {
     const lost = Math.min(3, p.coins);
     p.coins -= lost;
-    r.msg = lost ? p.name + ' loses ' + lost + ' coins' : p.name + ' has no coins to lose';
-    fx(p, 'lose', lost ? '−' + lost + ' coins' : '');
+    r.msg = lost ? M('msg.lose', { name: p.name, n: lost }) : M('msg.noLose', { name: p.name });
+    fx(p, 'lose', lost ? 'fx.lose' : null, { n: lost });
     tv(r, { s: 'boo' });
     push(r);
     await sleep(r, 1600);
   } else if (space === 'q') {
     const q = makeQuestion(r, p, { ctx: 'turn' });
     Object.assign(r, {
-      phase: 'question', reveal: null, msg: 'Question for ' + p.name,
-      q: { pid: p.id, prompt: q.prompt, dir: q.dir, time: q.time, n: q.options.length, at: Date.now() },
+      phase: 'question', reveal: null, msg: M('msg.question', { name: p.name }),
+      q: { pid: p.id, prompt: q.prompt, dir: q.dir, from: q.from, to: q.to, learning: q.learning, time: q.time, n: q.options.length, at: Date.now() },
     });
     push(r);
     if (q.dir === 'nl') tv(r, { say: q.nl });
     const res = await ask(r, p, q);
     if (!alive()) return;
-    if (res.correct) { p.coins += 5; fx(p, 'coin', '+5 coins'); }
+    if (res.correct) { p.coins += 5; fx(p, 'coin', 'fx.coins', { n: 5 }); }
     r.reveal = { answer: q.answer, correct: res.correct, nl: q.nl, prompt: q.prompt };
-    r.msg = res.correct ? 'Correct! ' + p.name + ' gets 5 coins' : 'The answer was “' + q.answer + '”';
+    r.msg = res.correct ? M('msg.correct', { name: p.name, n: 5 }) : M('msg.answerWas', { answer: q.answer });
     tv(r, { s: res.correct ? 'yay' : 'aww', say: q.nl, delay: 700 });
     push(r);
     await sleep(r, 3200);
@@ -306,25 +311,25 @@ async function turn(r, p, alive) {
 
 async function starStop(r, p, alive) {
   if (p.coins < STAR_COST) {
-    r.msg = p.name + ' needs ' + STAR_COST + ' coins for the star';
+    r.msg = M('msg.starNeed', { name: p.name, n: STAR_COST });
     push(r);
     await sleep(r, 1400);
     return;
   }
-  Object.assign(r, { phase: 'star', msg: p.name + ' can buy the star for ' + STAR_COST + ' coins!' });
+  Object.assign(r, { phase: 'star', msg: M('msg.starCan', { name: p.name, n: STAR_COST }) });
   push(r);
-  fx(p, 'yourturn', 'Buy the star?');
+  fx(p, 'yourturn', 'fx.buyStar');
   tv(r, { s: 'sparkle' });
   const buy = await wait(r, 'star:' + p.id, p.sock ? 15000 : 1500);
   if (!alive()) return;
   if (buy) {
     p.coins -= STAR_COST; p.stars++;
-    r.msg = p.name + ' got a star!';
-    fx(p, 'star', 'You got a star!');
+    r.msg = M('msg.starGot', { name: p.name });
+    fx(p, 'star', 'fx.gotStar');
     tv(r, { s: 'star' });
     r.starAt = pickStar(r);
   } else {
-    r.msg = p.name + ' walks past the star';
+    r.msg = M('msg.starSkip', { name: p.name });
   }
   push(r);
   await sleep(r, 1800);
@@ -334,7 +339,7 @@ async function minigame(r, alive, type) {
   Object.assign(r, {
     phase: 'intro', turn: null, q: null, reveal: null,
     mini: { type, scores: Object.fromEntries(r.players.map(p => [p.id, 0])), i: 0, n: 4, left: 30, result: null },
-    msg: type === 'listen' ? 'Minigame: Luister goed!' : 'Minigame: Snel, snel!',
+    msg: type === 'listen' ? M('msg.miniListen') : M('msg.miniSpeed'),
   });
   tv(r, { s: 'mini' });
   push(r);
@@ -348,7 +353,7 @@ async function minigame(r, alive, type) {
       if (!alive()) return;
       const pool = r.words.filter(w => w.lvl <= Math.min(5, base + 1));
       const w = pick(pool);
-      Object.assign(r, { phase: 'listen', reveal: null, msg: 'Word ' + (i + 1) + ' of 4' });
+      Object.assign(r, { phase: 'listen', reveal: null, msg: M('msg.word', { i: i + 1, n: 4 }) });
       r.mini.i = i + 1;
       r.players.forEach(p => { p.answered = false; });
       push(r);
@@ -362,9 +367,9 @@ async function minigame(r, alive, type) {
         r.mini.scores[p.id]++;
         if (!best || res.ms < best[1].ms) best = [p, res];
       }
-      if (best) { r.mini.scores[best[0].id]++; fx(best[0], 'bonus', 'Fastest! +1'); }
+      if (best) { r.mini.scores[best[0].id]++; fx(best[0], 'bonus', 'fx.fastest'); }
       r.reveal = { answer: w.en, nl: w.nl, fastest: best ? best[0].name : null };
-      r.msg = '“' + w.nl + '” means “' + w.en + '”';
+      r.msg = M('msg.means', { word: w.nl, meaning: w.en });
       tv(r, { s: 'reveal', say: w.nl, delay: 500 });
       push(r);
       await sleep(r, 3400);
@@ -372,7 +377,7 @@ async function minigame(r, alive, type) {
   } else {
     // Everyone answers their own questions, at their own level, for 30 seconds.
     const end = clock(r) + 30000 / SPEED;
-    r.phase = 'speed'; r.mini.left = 30; r.msg = 'Answer as many as you can!';
+    r.phase = 'speed'; r.mini.left = 30; r.msg = M('msg.speedGo');
     push(r);
     const tick = setInterval(() => {
       if (r.paused) return;
@@ -404,10 +409,10 @@ async function minigame(r, alive, type) {
     const place = 1 + order.filter(o => sc[o.id] > sc[p.id]).length;
     const prize = sc[p.id] > 0 ? (prizes[place - 1] || 0) : 0;
     p.coins += prize;
-    if (prize) fx(p, 'coin', '+' + prize + ' coins');
+    if (prize) fx(p, 'coin', 'fx.coins', { n: prize });
     return { id: p.id, place, score: sc[p.id], prize };
   });
-  Object.assign(r, { phase: 'miniend', msg: 'Minigame results' });
+  Object.assign(r, { phase: 'miniend', msg: M('msg.miniResults') });
   tv(r, { s: 'fanfare' });
   push(r);
   await sleep(r, 5500);
@@ -418,11 +423,11 @@ function finish(r) {
   r.ranking = order.map(p => ({
     id: p.id, place: 1 + order.filter(o => o.stars > p.stars || (o.stars === p.stars && o.coins > p.coins)).length,
   }));
-  Object.assign(r, { phase: 'end', turn: null, q: null, reveal: null, msg: 'Game over!' });
+  Object.assign(r, { phase: 'end', turn: null, q: null, reveal: null, msg: M('msg.gameOver') });
   tv(r, { s: 'fanfare' });
   for (const x of r.ranking) {
     const p = r.players.find(o => o.id === x.id);
-    fx(p, x.place === 1 ? 'star' : 'done', x.place === 1 ? 'You win!' : '');
+    fx(p, x.place === 1 ? 'star' : 'done', x.place === 1 ? 'fx.win' : null);
   }
   push(r);
 }
@@ -430,7 +435,7 @@ function finish(r) {
 function toLobby(r) {
   r.gen++;
   cancelAll(r);
-  Object.assign(r, { phase: 'lobby', turn: null, dice: null, q: null, reveal: null, mini: null, ranking: null, msg: '', round: 0, paused: false, pausedAt: 0 });
+  Object.assign(r, { phase: 'lobby', turn: null, dice: null, q: null, reveal: null, mini: null, ranking: null, msg: null, round: 0, paused: false, pausedAt: 0 });
   r.players = r.players.filter(p => p.sock);
   r.players.forEach(p => { p.q = null; p.coins = 0; p.stars = 0; p.pos = 0; });
   push(r);
@@ -514,19 +519,19 @@ io.on('connection', s => {
   s.on('p:join', (o, cb) => {
     cb = reply(cb); o = o || {};
     const r = rooms.get(String(o.code || '').trim().toUpperCase());
-    if (!r) return cb({ err: 'No game with that code. Check the TV.' });
+    if (!r) return cb({ err: M('err.noRoom') });
     const name = String(o.name || '').replace(/\s+/g, ' ').trim().slice(0, 16);
     let p = o.pid && r.players.find(x => x.id === o.pid);
     if (!p && name) {
       const same = r.players.find(x => nameKey(x.name) === nameKey(name));
       if (same) {
-        if (same.sock && io.sockets.sockets.get(same.sock)) return cb({ err: 'Someone called ' + name + ' is already playing.' });
+        if (same.sock && io.sockets.sockets.get(same.sock)) return cb({ err: M('err.nameTaken', { name }) });
         p = same;
       }
     }
     if (!p) {
-      if (!name) return cb({ err: 'Type your name first.' });
-      if (r.players.length >= 8) return cb({ err: 'The game is full (8 players).' });
+      if (!name) return cb({ err: M('err.noName') });
+      if (r.players.length >= 8) return cb({ err: M('err.full') });
       const taken = r.players.map(x => x.animal);
       const animal = ANIMALS.includes(o.animal) && !taken.includes(o.animal) ? o.animal : ANIMALS.find(a => !taken.includes(a));
       const prof = profile(name);
@@ -541,7 +546,7 @@ io.on('connection', s => {
     s.join(r.code);
     s.data = { code: r.code, pid: p.id };
     cb({ ok: true, pid: p.id, code: r.code });
-    if (p.late) { p.late = false; r.msg = p.name + ' joined the game!'; tv(r, { s: 'yay' }); setTimeout(() => fx(p, 'yourturn', 'Welcome! You’re in from the next turn.'), 600); }
+    if (p.late) { p.late = false; r.msg = M('msg.joined', { name: p.name }); tv(r, { s: 'yay' }); setTimeout(() => fx(p, 'yourturn', 'fx.welcome'), 600); }
     push(r);
     if (p.q) sendQuestion(r, p);
   });

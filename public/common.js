@@ -12,16 +12,9 @@ const ANIMALS = {
 };
 const ANIMAL_IDS = Object.keys(ANIMALS);
 
-const LEVEL_NAMES = ['', 'Beginner', 'Basic', 'Intermediate', 'Advanced', 'Expert'];
-const LEVEL_INFO = ['',
-  '2 choices · 20 seconds · first words',
-  '3 choices · 18 seconds · everyday words',
-  '4 choices · 15 seconds · verbs and describing words',
-  '4 choices · 12 seconds · time words and phrases',
-  '6 choices · 10 seconds · tricky words'];
+// Level names and descriptions are in the locale files: level.1 … level.5 and level.info.1 … level.info.5.
 
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const ordinal = n => n + (n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th');
 
 // A simple drawn face for each animal.
 function face(animal, size) {

@@ -6,7 +6,7 @@
   "private": true,
   "scripts": {
     "start": "node server.js",
-    "test": "node scripts/bots.js"
+    "test": "node scripts/check-locales.js && node scripts/bots.js"
   },
   "engines": {
     "node": ">=18"

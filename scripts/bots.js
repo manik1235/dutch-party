@@ -27,6 +27,9 @@ const t0 = Date.now();
 const log = (...a) => console.log(((Date.now() - t0) / 1000).toFixed(1).padStart(6) + 's ', ...a);
 
 const problems = [];
+// Every message the server sends must be a key that exists in the English locale file.
+const EN = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'public', 'locales', 'en.json'), 'utf8'));
+const checkMsg = (where, m) => { if (m && !(m.k in EN)) fail(where + ' sent unknown text key "' + m.k + '"'); if (typeof m === 'string' && m) fail(where + ' sent plain text instead of a key: ' + m); };
 const fail = msg => { problems.push(msg); log('PROBLEM: ' + msg); };
 
 let server;
@@ -75,6 +78,8 @@ function bot(code, name) {
     setTimeout(() => s.emit('p:answer', { id: q.id, choice: Math.floor(Math.random() * q.options.length) }), 40 + Math.random() * 200);
   });
   s.on('res', r => { me.answered++; if (r.correct) me.right++; });
+  s.on('fx', o => checkMsg('fx to ' + name, o.m));
+  s.on('q', q => { if (!q.from || !q.to || !q.learning) fail('question without from/to/learning languages'); });
   me.join = async () => {
     const r = await emit(s, 'p:join', { code, name });
     if (!r || r.err) throw new Error(name + ' could not join: ' + (r && r.err));
@@ -101,6 +106,7 @@ function bot(code, name) {
   const dupe = connect();
   const d = await emit(dupe, 'p:join', { code, name: names[0] });
   if (!d.err) fail('a second player with the same name was allowed in');
+  else checkMsg('join error', d.err);
 
   host.emit('host:settings', { rounds: ROUNDS, dir: 'mixed' });
   await pause(100);
@@ -112,6 +118,7 @@ function bot(code, name) {
   let ended = false;
   host.on('state', async s => {
     st = s;
+    checkMsg('state', s.msg);
     if (!seen.has(s.phase)) { seen.add(s.phase); log('phase: ' + s.phase); }
 
     // A latecomer joins once the game has started.

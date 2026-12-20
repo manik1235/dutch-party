@@ -68,6 +68,25 @@ Everyone answers questions at their own level, so a mixed group can compete fair
 - **The TV** plays the shared sounds (dice, steps, minigames, results) and speaks every Dutch word.
   - Choose the TV voice in the lobby. Edge's "Natural" Dutch voices sound best.
 
+## Screen languages
+
+The game's own text (buttons, messages, instructions) comes from translation files in `public/locales/`. English and Dutch are included.
+
+- **On the TV:** choose **Screen language** in the lobby.
+- **On a phone:** choose **Language** on the join screen or in the settings. Each phone remembers its own choice, so players can each use their own language in the same game.
+
+These change the interface only. The words you're learning stay Dutch, and their meanings stay English for now.
+
+The Dutch translation is a first draft. If anything reads oddly, fix it in `public/locales/nl.json`.
+
+**Adding a language:**
+
+1. Copy `public/locales/en.json` to a new file named with the language's code, like `de.json`, and translate the values. Leave the keys and the `{placeholders}` as they are.
+2. Add the language to `public/locales/index.json`, written in that language, for example `"de": "Deutsch"`.
+3. Run `npm test`. It lists any missing keys, or placeholders that don't match English.
+
+A value can be a plain string, or a set of plural forms chosen by the number `{n}`, like `{ "one": "{n} coin", "other": "{n} coins" }`. Use the plural forms your language needs, such as `"few"` and `"many"` for Polish.
+
 ## Changing the words
 
 The word list is `data/words.json`, created on first start. Edit it and the next game uses it, with no restart needed. Each word looks like:
@@ -103,7 +122,7 @@ npm install
 npm test
 ```
 
-`npm test` starts its own server on a spare port with a temporary data folder and plays a whole game with bot players. It checks that every phase is reached, pausing freezes the game, a late player can join, and the game returns to the lobby. It never touches `data/` or a game that's running. Options: `node scripts/bots.js --players 5 --rounds 6`.
+`npm test` first checks the translation files (every key the code uses exists, and every language has the same keys and placeholders as English). Then it starts its own server on a spare port with a temporary data folder and plays a whole game with bot players. It checks that every phase is reached, pausing freezes the game, a late player can join, and the game returns to the lobby. It never touches `data/` or a game that's running. Options: `node scripts/bots.js --players 5 --rounds 6`.
 
 ## How it's built
 

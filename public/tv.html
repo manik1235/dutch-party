@@ -33,8 +33,8 @@ h1,h2,h3,p{margin:0}
 <div id="gate">
   <div>
     <h1>Dutch <span>Party</span></h1>
-    <p>The board goes on this screen. Phones are the controllers.</p>
-    <button class="big" id="go">Start</button>
+    <p data-i18n="tv.gate.tagline"></p>
+    <button class="big" id="go" data-i18n="tv.gate.start">Start</button>
   </div>
 </div>
 
@@ -72,22 +72,23 @@ h1,h2,h3,p{margin:0}
 <main id="lobby" hidden>
   <section class="join">
     <h1>Dutch <span>Party</span></h1>
-    <div class="qr"><img id="qr" alt="QR code to join the game"></div>
-    <div class="code"><small>Room code</small><b id="code">····</b></div>
+    <div class="qr"><img id="qr" data-i18n-alt="tv.qr.alt" alt=""></div>
+    <div class="code"><small data-i18n="tv.roomCode"></small><b id="code">····</b></div>
     <p class="url" id="url"></p>
-    <p class="warn" id="lhwarn" hidden>This page is open as “localhost”, so phones can’t reach it. Open it using this computer’s network address (like http://192.168.1.20:3000/tv), or set PUBLIC_URL on the server.</p>
+    <p class="warn" id="lhwarn" hidden data-i18n="tv.localhostWarn"></p>
   </section>
   <section class="side">
-    <h2 id="pcount">Players</h2>
+    <h2 id="pcount"></h2>
     <div class="plist" id="plist"></div>
     <div class="settings">
-      <label>Rounds<select id="rounds"><option>3</option><option>5</option><option>8</option><option>10</option><option>15</option></select></label>
-      <label>Questions<select id="dir"><option value="mixed">Mixed</option><option value="nl">Dutch → English</option><option value="en">English → Dutch</option></select></label>
-      <label class="wide">TV voice<span class="vrow"><select id="voice"></select><button class="ghost" id="testv" type="button">Test</button></span></label>
+      <label><span data-i18n="tv.rounds"></span><select id="rounds"><option>3</option><option>5</option><option>8</option><option>10</option><option>15</option></select></label>
+      <label><span data-i18n="tv.questions"></span><select id="dir"></select></label>
+      <label class="wide"><span data-i18n="tv.voice"></span><span class="vrow"><select id="voice"></select><button class="ghost" id="testv" type="button" data-i18n="tv.voiceTest"></button></span></label>
+      <label class="wide"><span data-i18n="tv.language"></span><select id="uilang"></select></label>
     </div>
     <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
-      <button class="big" id="start" disabled>Start game</button>
-      <button class="ghost" id="newroom">New room</button>
+      <button class="big" id="start" disabled data-i18n="tv.start"></button>
+      <button class="ghost" id="newroom" data-i18n="tv.newRoom"></button>
     </div>
   </section>
 </main>
@@ -166,16 +167,17 @@ body.paused .timer i,body.paused .dice.roll{animation-play-state:paused}
   <div class="top">
     <span class="round" id="round"></span>
     <p class="msg" id="msg"></p>
-    <div class="hostbtns"><button class="ghost" id="joinbtn">Join</button><button class="ghost" id="pause">Pause</button><button class="ghost" id="skip">Skip turn</button><button class="ghost" id="end">End game</button></div>
+    <div class="hostbtns"><button class="ghost" id="joinbtn" data-i18n="tv.join"></button><button class="ghost" id="pause" data-i18n="tv.pause"></button><button class="ghost" id="skip" data-i18n="tv.skip"></button><button class="ghost" id="end" data-i18n="tv.end"></button></div>
   </div>
   <div class="boardwrap"><div class="board" id="board"><div class="center" id="center"></div></div></div>
   <aside class="standings" id="standings"></aside>
-  <div id="joinov" hidden><div><div class="qr huge"><img id="qr2" alt="QR code to join the game"></div><p class="jt">Scan to join · room <b id="code2"></b></p><p class="jt small" id="url2"></p><p class="jt small">New players start on the next turn.</p><button class="big" id="joinclose">Close</button></div></div>
-  <div id="paused" hidden><div><h2>Paused</h2><p>Everything is frozen until you carry on.</p><button class="big" id="resume">Resume</button></div></div>
+  <div id="joinov" hidden><div><div class="qr huge"><img id="qr2" data-i18n-alt="tv.qr.alt" alt=""></div><p class="jt"><span data-i18n="tv.joinScan"></span> <b id="code2"></b></p><p class="jt small" id="url2"></p><p class="jt small" data-i18n="tv.joinLate"></p><button class="big" id="joinclose" data-i18n="tv.close"></button></div></div>
+  <div id="paused" hidden><div><h2 data-i18n="tv.paused"></h2><p data-i18n="tv.pausedText"></p><button class="big" id="resume" data-i18n="tv.resume"></button></div></div>
 </main>
 
 <script src="/socket.io/socket.io.js"></script>
 <script src="/common.js"></script>
+<script src="/i18n.js"></script>
 <script src="/tv.js"></script>
 </body>
 </html>

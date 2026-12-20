@@ -1,6 +1,8 @@
 {
 const sock = io();
 const $ = id => document.getElementById(id);
+const t = I18N.t;
+const lang = code => t('lang.' + code);
 const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* private mode */ } },
@@ -17,12 +19,38 @@ let rolled = false;
 SFX.enabled = opts.snd;
 const params = new URLSearchParams(location.search);
 
+// ----- language of this phone -----
+// Each phone shows the game in its own player's language.
+let textReady = false;
+I18N.init(store.get('dp-lang', 'en')).then(code => {
+  textReady = true;
+  ['jlang', 'o-lang'].forEach(id => { $(id).innerHTML = I18N.options(code); });
+  applyStatic();
+  if (st) render();
+});
+function setLang(code) {
+  store.set('dp-lang', code);
+  I18N.use(code).then(() => {
+    ['jlang', 'o-lang'].forEach(id => { $(id).value = code; });
+    applyStatic();
+    if (curQ) { const a = document.querySelector('#main .ask'); if (a) a.textContent = askText(curQ); }
+    if (st) render();
+  });
+}
+$('jlang').onchange = () => setLang($('jlang').value);
+$('o-lang').onchange = () => setLang($('o-lang').value);
+// Text in the page itself that has a placeholder like {lang}.
+function applyStatic() {
+  $('o-say-l').textContent = t('ph.say', { lang: lang('nl') });
+  $('o-say-h').textContent = t('ph.sayHint', { lang: lang('nl') });
+}
+
 // ----- joining -----
 function showJoin(err) {
   $('play').hidden = true; $('join').hidden = false;
   if (!$('code').value) $('code').value = (params.get('room') || (me && me.code) || '').toUpperCase();
   if (!$('name').value) $('name').value = store.get('dp-name', '');
-  $('jerr').textContent = err || '';
+  $('jerr').textContent = err ? I18N.msg(err) : '';
   if (!$('code').value) $('code').focus(); else if (!$('name').value) $('name').focus();
 }
 $('jf').onsubmit = e => {
@@ -36,7 +64,7 @@ $('jf').onsubmit = e => {
   const old = me && me.code === code ? me.pid : null;
   sock.emit('p:join', { code, name, pid: old, animal: store.get('dp-animal', '') }, r => {
     $('jbtn').disabled = false;
-    if (!r || r.err) { $('jerr').textContent = (r && r.err) || 'Could not join.'; return; }
+    if (!r || r.err) { $('jerr').textContent = I18N.msg((r && r.err) || { k: 'err.cantJoin' }); return; }
     me = { code: r.code, pid: r.pid, name };
     store.set('dp-me', me);
     if (params.get('room')) history.replaceState(null, '', '/');
@@ -52,7 +80,7 @@ function rejoin() {
   });
 }
 sock.on('connect', rejoin);
-sock.on('kicked', () => { me = null; store.set('dp-me', null); st = null; showJoin('You were removed from the game.'); });
+sock.on('kicked', () => { me = null; store.set('dp-me', null); st = null; showJoin({ k: 'err.kicked' }); });
 
 // ----- sound, vibration and speech on this phone -----
 const VIB = { coin: [35], bonus: [25, 40, 25], correct: [40, 50, 40], wrong: [220], lose: [120, 70, 120], yourturn: [90, 60, 90, 60, 160], star: [60, 40, 60, 40, 220], levelup: [30, 30, 30, 30, 30, 30, 200], dice: [20, 30, 20, 30, 20] };
@@ -60,14 +88,14 @@ function feel(s) {
   SFX.play(s);
   if (opts.vib && canVib && VIB[s]) { try { navigator.vibrate(VIB[s]); } catch (e) { /* */ } }
 }
-function toast(t) {
-  if (!t) return;
+function toast(text) {
+  if (!text) return;
   const d = document.createElement('div');
-  d.className = 'toast'; d.textContent = t;
+  d.className = 'toast'; d.textContent = text;
   document.body.appendChild(d);
   setTimeout(() => d.remove(), 1900);
 }
-sock.on('fx', o => { feel(o.s); toast(o.t); });
+sock.on('fx', o => { feel(o.s); toast(o.m ? I18N.msg(o.m) : ''); });
 
 // Browsers only allow sound after a tap, so offer one when it's still locked.
 function checkSound() { $('snd').hidden = !(opts.snd && SFX.locked() && !$('play').hidden); }
@@ -110,10 +138,10 @@ function player(id) { return st.players.find(p => p.id === id); }
 
 function render() {
   const p = mine();
-  if (!p) return;
+  if (!p || !textReady) return;
   $('pz').hidden = !st.paused;
   document.body.classList.toggle('paused', !!st.paused);
-  $('who').innerHTML = `${face(p.animal, 40)}<div><b>${esc(p.name)}</b><small>${esc(LEVEL_NAMES[p.level])}</small></div>`;
+  $('who').innerHTML = `${face(p.animal, 40)}<div><b>${esc(p.name)}</b><small>${esc(t('level.' + p.level))}</small></div>`;
   $('nums').innerHTML = st.phase === 'lobby' ? '' : `<span class="s">★ ${p.stars}</span><span class="c">● ${p.coins}</span>`;
   if (curQ) return; // the question screen draws itself
   $('main').innerHTML = screen(p);
@@ -121,41 +149,43 @@ function render() {
 
 function screen(p) {
   const s = st;
-  const t = player(s.turn);
+  const who = player(s.turn);
+  const mineTurn = who && who.id === p.id;
+  const e = (k, prm) => esc(t(k, prm));
   switch (s.phase) {
     case 'lobby': {
       const taken = s.players.filter(x => x.id !== p.id).map(x => x.animal);
-      return `<h2>You’re in!</h2><p>Pick your character and level, then wait for the TV to start.</p>
+      return `<h2>${e('ph.in')}</h2><p>${e('ph.pick')}</p>
         <div class="animals">${ANIMAL_IDS.map(a => `<button data-animal="${a}" aria-pressed="${a === p.animal}"${taken.includes(a) ? ' disabled' : ''}>${face(a, 54)}${esc(ANIMALS[a].name)}</button>`).join('')}</div>
-        <div class="lvl"><button data-lvl="-1" aria-label="Easier"${p.level <= 1 ? ' disabled' : ''}>−</button><div><b>Level ${p.level} · ${esc(LEVEL_NAMES[p.level])}</b><small>${esc(LEVEL_INFO[p.level])}</small></div><button data-lvl="1" aria-label="Harder"${p.level >= 5 ? ' disabled' : ''}>+</button></div>
-        <p>Your level goes up after 3 right answers in a row and down after 2 wrong ones. It’s saved for next time.</p>`;
+        <div class="lvl"><button data-lvl="-1" aria-label="${e('ph.easier')}"${p.level <= 1 ? ' disabled' : ''}>−</button><div><b>${e('ph.levelLine', { n: p.level, name: t('level.' + p.level) })}</b><small>${e('level.info.' + p.level)}</small></div><button data-lvl="1" aria-label="${e('ph.harder')}"${p.level >= 5 ? ' disabled' : ''}>+</button></div>
+        <p>${e('ph.levelRule')}</p>`;
     }
     case 'turn':
-      if (t && t.id === p.id) return `<h2>Your turn!</h2><button class="btn roll" id="roll"${rolled ? ' disabled' : ''}>Roll!</button>`;
-      return `${t ? face(t.animal, 110) : ''}<h2>${esc(t ? t.name : '')}’s turn</h2><p>Watch the TV</p>`;
+      if (mineTurn) return `<h2>${e('ph.yourTurn')}</h2><button class="btn roll" id="roll"${rolled ? ' disabled' : ''}>${e('ph.roll')}</button>`;
+      return `${who ? face(who.animal, 110) : ''}<h2>${e('turn.of', { name: who ? who.name : '' })}</h2><p>${e('ph.watchTv')}</p>`;
     case 'moving':
-      return `<div class="dice">${s.dice}</div><h2>${t && t.id === p.id ? 'You rolled ' + s.dice : esc(t ? t.name : '') + ' rolled ' + s.dice}</h2>`;
+      return `<div class="dice">${s.dice}</div><h2>${mineTurn ? e('ph.youRolled', { n: s.dice }) : e('msg.rolled', { name: who ? who.name : '', n: s.dice })}</h2>`;
     case 'star':
-      if (t && t.id === p.id) return `<div class="dice">★</div><h2>Buy the star for ${s.starCost} coins?</h2><button class="btn" id="buy">Buy the star</button><button class="btn sec" id="nobuy">Not now</button>`;
-      return `<div class="dice">★</div><h2>${esc(t ? t.name : '')} reached the star</h2>`;
+      if (mineTurn) return `<div class="dice">★</div><h2>${e('ph.buyStarQ', { n: s.starCost })}</h2><button class="btn" id="buy">${e('ph.buyStar')}</button><button class="btn sec" id="nobuy">${e('ph.notNow')}</button>`;
+      return `<div class="dice">★</div><h2>${e('star.reached', { name: who ? who.name : '' })}</h2>`;
     case 'question':
-      if (s.q && s.q.pid === p.id) return s.reveal ? `<h2>${s.reveal.correct ? 'Nice!' : 'Next time!'}</h2>` : '<h2>Get ready…</h2>';
-      return `${t ? face(t.animal, 90) : ''}<h2>${esc(t ? t.name : '')} is answering</h2><p>Do you know it too?</p>`;
+      if (s.q && s.q.pid === p.id) return `<h2>${s.reveal ? e(s.reveal.correct ? 'ph.nice' : 'ph.nextTime') : e('ph.getReady')}</h2>`;
+      return `${who ? face(who.animal, 90) : ''}<h2>${e('ph.answering', { name: who ? who.name : '' })}</h2><p>${e('ph.knowIt')}</p>`;
     case 'intro':
       return s.mini.type === 'listen'
-        ? '<h3 class="ask">Minigame</h3><h2>Luister goed!</h2><p>Listen to the TV and pick what the word means. Fastest right answer gets a bonus.</p>'
-        : '<h3 class="ask">Minigame</h3><h2>Snel, snel!</h2><p>Answer as many questions as you can in 30 seconds.</p>';
+        ? `<h3 class="ask">${e('mini.label')}</h3><h2>${e('mini.listen.title')}</h2><p>${e('ph.listenIntro')}</p>`
+        : `<h3 class="ask">${e('mini.label')}</h3><h2>${e('mini.speed.title')}</h2><p>${e('ph.speedIntro')}</p>`;
     case 'listen':
-      return s.reveal ? `<h2>“${esc(s.reveal.nl)}”</h2><p>means “${esc(s.reveal.answer)}”</p>` : '<h2>Listen to the TV…</h2>';
+      return s.reveal ? `<h2>${e('ph.wordQuote', { word: s.reveal.nl })}</h2><p>${e('ph.means', { meaning: s.reveal.answer })}</p>` : `<h2>${e('ph.listenTv')}</h2>`;
     case 'speed':
-      return `<h2>${s.mini.left}s left</h2><p>Score: ${s.mini.scores[p.id] || 0}</p>`;
+      return `<h2>${e('ph.left', { n: s.mini.left })}</h2><p>${e('ph.score', { n: s.mini.scores[p.id] || 0 })}</p>`;
     case 'miniend': {
       const r = s.mini.result.find(x => x.id === p.id);
-      return r ? `<p>Minigame</p><div class="place">${ordinal(r.place)}</div><h2>${r.score} point${r.score === 1 ? '' : 's'}</h2><p>${r.prize ? '+' + r.prize + ' coins' : 'No coins this time'}</p>` : '';
+      return r ? `<p>${e('mini.label')}</p><div class="place">${esc(I18N.ordinal(r.place))}</div><h2>${e('ph.points', { n: r.score })}</h2><p>${r.prize ? e('ph.prize', { n: r.prize }) : e('ph.noPrize')}</p>` : '';
     }
     case 'end': {
       const r = s.ranking.find(x => x.id === p.id);
-      return r ? `<p>Game over</p><div class="place">${ordinal(r.place)}</div><h2>${r.place === 1 ? 'You win!' : 'Well played!'}</h2><p>★ ${p.stars} · ● ${p.coins}</p>` : '';
+      return r ? `<p>${e('ph.gameOver')}</p><div class="place">${esc(I18N.ordinal(r.place))}</div><h2>${e(r.place === 1 ? 'ph.youWin' : 'ph.wellPlayed')}</h2><p>★ ${p.stars} · ● ${p.coins}</p>` : '';
     }
     default: return '';
   }
@@ -191,10 +221,17 @@ sock.on('q', q => {
   showQ(q);
 });
 
+// "What does this mean in English?" when the prompt is in the language being learned, otherwise
+// "How do you say this in Dutch?".
+function askText(q) {
+  if (q.ctx === 'listen') return t('q.listenAsk');
+  return q.from === q.learning ? t('q.ask.meaning', { lang: lang(q.to) }) : t('q.ask.say', { lang: lang(q.to) });
+}
+
 function showQ(q) {
   q.ms = Math.max(300, q.ms - (Date.now() - q.recv));
   curQ = q; nextQ = null;
-  const ask = q.ctx === 'listen' ? 'What did the TV say?' : q.dir === 'nl' ? 'What does this mean in English?' : 'How do you say this in Dutch?';
+  const ask = askText(q);
   const two = q.options.length <= 4 && q.options.every(o => o.length <= 12);
   $('main').innerHTML = `<p class="ask">${esc(ask)}</p>${q.text ? `<div class="prompt">${esc(q.prompt)}</div>` : ''}
     <div class="timer"><i style="--from:${(q.ms / q.total).toFixed(3)};animation-duration:${q.ms}ms"></i></div>
@@ -213,7 +250,7 @@ sock.on('res', r => {
     else if (+b.dataset.opt === curQ.chosen) b.classList.add('wrong');
   });
   const fb = $('fb');
-  if (fb) { fb.textContent = r.correct ? 'Goed zo!' : r.timeout ? 'Time’s up!' : 'Oops! It’s “' + r.answer + '”'; fb.className = 'feedback ' + (r.correct ? 'ok' : 'bad'); }
+  if (fb) { fb.textContent = r.correct ? t('fb.right') : r.timeout ? t('fb.timeUp') : t('fb.wrong', { answer: r.answer }); fb.className = 'feedback ' + (r.correct ? 'ok' : 'bad'); }
   feel(r.correct ? 'correct' : 'wrong');
   if (opts.say && r.nl && curQ.dir === 'en') Voice.say(r.nl);
   const hold = curQ.ctx === 'speed' ? (r.correct ? 500 : 1300) : 1600;

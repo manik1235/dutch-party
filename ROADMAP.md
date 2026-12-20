@@ -6,6 +6,7 @@ Ideas, grouped by theme, followed by the order to build them in. Tick items off 
 
 - [x] First playable version: board, questions per level, adaptive levels, two minigames, stars, phone and TV sounds.
 - [x] Pause and resume from the TV.
+- [x] Step 2: interface text in locale files (English and a Dutch draft), the server sends message keys, the TV and each phone pick their own language, `npm test` checks the translations.
 - [x] Step 1: bigger QR code and an in-game Join screen (players can now join mid-game), readable voice picker, bot test script (`npm test`).
 
 ## Ideas by theme
@@ -41,9 +42,9 @@ Ideas, grouped by theme, followed by the order to build them in. Tick items off 
 
 ### 4. Languages
 
-- [ ] **Locale files for the interface.** Move every string players see into `public/locales/<lang>.json` (start with `en` and `nl`).
+- [x] **Locale files for the interface.** Move every string players see into `public/locales/<lang>.json` (start with `en` and `nl`).
   - The server sends message keys with parameters, like `{ key: 'rolled', name, n }`, instead of finished English sentences, so each screen can show them in its own language.
-- [ ] **Each phone picks its own interface language.** Two players with different native languages can play in the same room, each reading their phone in their own language. The TV has its own language setting.
+- [x] **Each phone picks its own interface language.** Two players with different native languages can play in the same room, each reading their phone in their own language. The TV has its own language setting.
 - [ ] **Answers in each player's own language.** A Dutch prompt is answered in English on one phone and in German on another.
 - [ ] **Learning languages other than Dutch.** Turn the word list into word packs per language pair:
   - Each word has an id, a level, the word in the learning language and its translations.
