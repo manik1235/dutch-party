@@ -23,8 +23,10 @@ module.exports = {
       g.players().forEach(p => { p.answered = false; });
       g.push();
       g.tv({ say: w[learn], lang: learn, repeat: true });
+      r.again = () => g.tv({ say: w[learn], lang: learn }); // the speaker buttons
       await g.sleep(900);
       const results = await Promise.all(g.players().map(async p => [p, await g.ask(p, g.makeQuestion(p, { word: w, learn, dir: 'meaning', ctx: 'listen' }))]));
+      r.again = null;
       if (!alive()) return null;
       let best = null;
       for (const [p, res] of results) {

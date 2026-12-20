@@ -595,6 +595,16 @@ io.on('connection', s => {
     runGame(r).catch(e => { console.error(e); toLobby(r); });
   });
 
+  // "Say it again": the TV's speaker button, or a phone's. The running minigame decides what to say
+  // (r.again), and it's rate-limited so a mashed button doesn't stutter.
+  const again = r => {
+    if (!r || r.paused || typeof r.again !== 'function' || Date.now() - (r.againAt || 0) < 1500) return;
+    r.againAt = Date.now();
+    r.again();
+  };
+  s.on('host:again', () => again(hostRoom()));
+  s.on('p:again', () => { const [r] = me(); again(r); });
+
   s.on('host:skip', () => {
     const r = hostRoom();
     if (r && r.phase === 'intro' && r.mini && r.mini.ready) { r.players.forEach(p => { r.mini.ready[p.id] = true; }); return push(r); }

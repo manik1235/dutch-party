@@ -115,6 +115,7 @@ const Voice = (() => {
   }
   if ('speechSynthesis' in window) { best(); speechSynthesis.onvoiceschanged = () => { best(); Voice.onchange && Voice.onchange(); }; }
   let volume = 1;
+  let cancelled = 0;
   return {
     onchange: null,
     set volume(v) { volume = Math.min(1, Math.max(0, v)); },
@@ -131,11 +132,14 @@ const Voice = (() => {
           if (volume <= 0) { res(); return; }
           if (chosen || best()) u.voice = chosen;
           u.onend = u.onerror = () => res();
-          speechSynthesis.speak(u);
-          setTimeout(res, 4000);
+          // Some browsers (Edge, Chrome) silently drop speech that starts straight after cancel(), or
+          // get stuck paused: resume, and leave a moment after a cancel.
+          const go = () => { try { speechSynthesis.resume(); speechSynthesis.speak(u); } catch (e) { res(); } };
+          if (Date.now() - cancelled < 250) setTimeout(go, 250); else go();
+          setTimeout(res, 5000);
         } catch (e) { res(); }
       });
     },
-    stop() { try { speechSynthesis.cancel(); } catch (e) { /* */ } },
+    stop() { try { if (speechSynthesis.speaking || speechSynthesis.pending) { speechSynthesis.cancel(); cancelled = Date.now(); } } catch (e) { /* */ } },
   };
 })();

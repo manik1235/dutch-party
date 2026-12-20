@@ -82,10 +82,11 @@ module.exports = {
       r.mini.left = Math.ceil((end - g.clock()) / 1000);
       g.push();
       g.tv({ say: w[learn], lang: learn, repeat: true });
+      let said = g.clock();
+      r.again = () => { said = g.clock(); g.tv({ say: w[learn], lang: learn }); }; // the speaker buttons
 
       await new Promise(resolve => {
         let over = false;
-        let said = g.clock();
         const stop = () => { if (!over) { over = true; clearInterval(watch); r.tap = null; resolve(); } };
         const playing = () => g.players().filter(p => p.sock);
         const watch = setInterval(() => {
@@ -119,6 +120,7 @@ module.exports = {
           g.push();
         };
       });
+      r.again = null;
       if (!alive()) return null;
 
       // Show the word: who spelled it, and what it means.

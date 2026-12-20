@@ -366,6 +366,7 @@ function drawEcho() {
       ${c.hints[p.id] ? `<p class="ehint">${esc(t('ph.echoHint', { meaning: c.hints[p.id] }))}</p>` : ''}
       <div class="eslots" id="eslots" aria-live="polite"></div>
       <div class="etiles">${tiles.map((x, i) => `<button class="etile" data-tile="${i}" lang="${esc(st.learning)}">${up(x)}</button>`).join('')}</div>
+      <button class="btn sec ehear" id="ehear" type="button">🔊 ${esc(t('ph.hearAgain'))}</button>
       <div class="eact"><button class="btn sec" id="eundo" type="button">⌫ ${esc(t('ph.echoUndo'))}</button><button class="btn sec" id="eclear" type="button">${esc(t('ph.echoClear'))}</button></div>
       <p class="xstat" id="estat" aria-live="polite"></p>`;
     announce(t('ph.echoSpell'));
@@ -411,6 +412,7 @@ $('main').addEventListener('click', e => {
   if (c && st.phase === 'echo') {
     const tile = e.target.closest('[data-tile]');
     if (tile) { sock.emit('p:tile', { id: c.id, i: +tile.dataset.tile }); return; }
+    if (e.target.closest('#ehear')) { sock.emit('p:again'); return; }
     if (e.target.closest('#eundo')) { sock.emit('p:tile', { id: c.id, undo: true }); return; }
     if (e.target.closest('#eclear')) { sock.emit('p:tile', { id: c.id, clear: true }); return; }
   }

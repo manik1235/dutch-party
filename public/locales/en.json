@@ -274,5 +274,7 @@
   "ph.echoClear": "Clear",
   "ph.echoRight": "Right! {place}",
   "ph.echoNotQuite": "Not quite. Fix it!",
-  "fx.echoWrong": "Not quite!"
+  "fx.echoWrong": "Not quite!",
+  "tv.sayAgain": "Say it again",
+  "ph.hearAgain": "Hear it again"
 }

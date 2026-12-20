@@ -274,5 +274,7 @@
   "ph.echoClear": "Wissen",
   "ph.echoRight": "Goed! {place}",
   "ph.echoNotQuite": "Net niet. Verbeter het!",
-  "fx.echoWrong": "Net niet!"
+  "fx.echoWrong": "Net niet!",
+  "tv.sayAgain": "Zeg het nog eens",
+  "ph.hearAgain": "Nog een keer horen"
 }
