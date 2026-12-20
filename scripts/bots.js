@@ -91,6 +91,7 @@ function bot(code, name) {
     if (st.paused) return;
     if (st.phase === 'turn' && st.turn === me.pid) setTimeout(() => s.emit('p:roll'), 30);
     if (st.phase === 'star' && st.turn === me.pid) setTimeout(() => s.emit('p:star', true), 30);
+    if (st.phase === 'intro' && st.mini.ready && !st.mini.ready[me.pid]) setTimeout(() => s.emit('p:ready'), 50 + Math.random() * 300);
   });
   s.on('q', q => {
     me.questions++;
@@ -167,11 +168,13 @@ function bot(code, name) {
   let pauseTested = false;
   let kickTested = false;
   const seenTeam = new Set();
+  let readySeen = false;
   const minisPlayed = [];
   let ended = false;
   host.on('state', async s => {
     st = s;
     checkMsg('state', s.msg);
+    if (s.phase === 'intro' && s.mini && s.mini.ready && Object.keys(s.mini.ready).length) readySeen = true;
     if (s.phase === 'listen' && s.reveal && !(s.reveal.word && s.reveal.meanings && s.reveal.meanings.en)) fail('listening game reveal is missing the word or its meanings');
     if (!seen.has(s.phase)) { seen.add(s.phase); log('phase: ' + s.phase); }
     if (s.phase === 'intro' && s.mini && minisPlayed[minisPlayed.length - 1] !== s.round + s.mini.type) minisPlayed.push(s.round + s.mini.type);
@@ -237,6 +240,7 @@ function bot(code, name) {
       if (ROUNDS >= 4 && new Set(firstFour).size !== 4) fail('a minigame repeated before all four were played: ' + firstFour.join(', '));
       for (const w of want) if (!seen.has(w)) fail('never reached phase "' + w + '"');
       if (!pauseTested && ROUNDS >= 2) fail('the speed minigame never ran, so pause was not tested');
+      if (!readySeen) fail('minigame intros never waited for players to be ready');
       if (!kickTested && ROUNDS >= 2 && PLAYERS >= 3) fail('removing a disconnected player was not tested');
       if (s.ranking.length !== s.players.length) fail('ranking has ' + s.ranking.length + ' entries for ' + s.players.length + ' players');
       if (late && !s.players.some(p => p.id === late.pid)) fail('the late player is missing at the end');

@@ -1,6 +1,9 @@
 {
 const sock = io();
 const $ = id => document.getElementById(id);
+// Reload when the game's code has changed since this page was loaded (see BUILD in server.js).
+let build = null;
+sock.on('build', b => { if (build && b !== build) location.reload(); build = b; });
 const t = I18N.t;
 const lang = code => t('lang.' + code);
 const store = {
@@ -8,7 +11,13 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* private mode */ } },
 };
 const canVib = 'vibrate' in navigator;
-let me = store.get('dp-me', null);          // { code, pid, name }
+// Who this phone is in the game. Kept per browser tab (sessionStorage), so two tabs in one browser stay
+// two different players through reloads. If it's lost, rejoining with the same name gets the player back.
+const tab = {
+  get(k, d) { try { const v = sessionStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { sessionStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* */ } },
+};
+let me = tab.get('dp-me', null);              // { code, pid, name }
 // This phone's settings. more = extra answer time in percent; words = show words in listening games;
 // big / hc / still = large text, high contrast, less movement.
 const opts = Object.assign({ snd: true, vib: true, say: false, more: 0, words: false, big: false, hc: false, still: false }, store.get('dp-opts', {}));
@@ -98,7 +107,7 @@ $('jf').onsubmit = e => {
     $('jbtn').disabled = false;
     if (!r || r.err) { $('jerr').textContent = I18N.msg((r && r.err) || { k: 'err.cantJoin' }); return; }
     me = { code: r.code, pid: r.pid, name };
-    store.set('dp-me', me);
+    tab.set('dp-me', me);
     if (params.get('room')) history.replaceState(null, '', '/');
     $('join').hidden = true; $('play').hidden = false;
   });
@@ -107,12 +116,12 @@ function rejoin() {
   if (!me) return showJoin();
   if (params.get('room') && params.get('room').toUpperCase() !== me.code) return showJoin();
   sock.emit('p:join', Object.assign({ code: me.code, pid: me.pid, name: me.name }, prefs()), r => {
-    if (!r || r.err) { me = null; store.set('dp-me', null); showJoin(r && r.err); return; }
+    if (!r || r.err) { me = null; tab.set('dp-me', null); showJoin(r && r.err); return; }
     $('join').hidden = true; $('play').hidden = false;
   });
 }
 sock.on('connect', rejoin);
-sock.on('kicked', () => { me = null; store.set('dp-me', null); st = null; showJoin({ k: 'err.kicked' }); });
+sock.on('kicked', () => { me = null; tab.set('dp-me', null); st = null; showJoin({ k: 'err.kicked' }); });
 
 // ----- sound, vibration and speech on this phone -----
 const VIB = { coin: [35], bonus: [25, 40, 25], correct: [40, 50, 40], wrong: [220], lose: [120, 70, 120], yourturn: [90, 60, 90, 60, 160], star: [60, 40, 60, 40, 220], levelup: [30, 30, 30, 30, 30, 30, 200], dice: [20, 30, 20, 30, 20] };
@@ -166,7 +175,7 @@ $('o-more').onchange = () => {
   opts.more = +$('o-more').value; store.set('dp-opts', opts);
   if (me) sock.emit('p:update', prefs());
 };
-$('leave').onclick = () => { sock.emit('p:leave'); me = null; store.set('dp-me', null); st = null; $('sheet').hidden = true; showJoin(); };
+$('leave').onclick = () => { sock.emit('p:leave'); me = null; tab.set('dp-me', null); st = null; $('sheet').hidden = true; showJoin(); };
 
 // ----- game state -----
 sock.on('state', s => {
@@ -225,7 +234,13 @@ function screen(p) {
       return `${who ? face(who.animal, 90) : ''}<h2>${e('ph.answering', { name: who ? who.name : '' })}</h2><p>${e('ph.knowIt')}</p>`;
     case 'intro':
       // Each minigame has a title (mini.<id>.title) and a phone intro (ph.<id>Intro) in the locale files.
-      return `<h3 class="ask">${e('mini.label')}</h3><h2>${e('mini.' + s.mini.type + '.title')}</h2><p>${e('ph.' + s.mini.type + 'Intro')}</p>`;
+    {
+      const ready = s.mini.ready || {};
+      const btn = !s.mini.ready ? '' : ready[p.id]
+        ? `<p>${e('ph.waitingOthers')}</p><p>${e('tv.readyCount', { n: s.players.filter(x => x.on && ready[x.id]).length, total: s.players.filter(x => x.on).length })}</p>`
+        : '<button class="btn" id="ready">' + e('ph.ready') + '</button>';
+      return `<h3 class="ask">${e('mini.label')}</h3><h2>${e('mini.' + s.mini.type + '.title')}</h2><p class="intro">${e('ph.' + s.mini.type + 'Intro')}</p>${btn}`;
+    }
     case 'tiles':
       return `<h2>${e('ph.waitTiles')}</h2>`;
     case 'listen':
@@ -252,6 +267,7 @@ function screen(p) {
 $('main').onclick = e => {
   const b = e.target.closest('button');
   if (!b || b.disabled) return;
+  if (b.id === 'ready') { b.disabled = true; sock.emit('p:ready'); return; }
   if (b.id === 'roll') { rolled = true; b.disabled = true; sock.emit('p:roll'); return; }
   if (b.id === 'buy') { b.disabled = true; sock.emit('p:star', true); return; }
   if (b.id === 'nobuy') { b.disabled = true; sock.emit('p:star', false); return; }

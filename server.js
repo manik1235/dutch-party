@@ -11,6 +11,19 @@ const crypto = require('crypto');
 const QR = require('qrcode');
 
 const PORT = +process.env.PORT || 3000;
+// A fingerprint of the game's code. Pages compare it when they (re)connect and reload themselves when
+// it has changed, so a phone never keeps running an old version after an update.
+const BUILD = (() => {
+  const h = crypto.createHash('sha1');
+  const walk = dir => fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name)).forEach(e => {
+    const f = path.join(dir, e.name);
+    if (e.isDirectory()) walk(f); else h.update(e.name).update(fs.readFileSync(f));
+  });
+  ['public', 'minigames', 'lib'].forEach(d => walk(path.join(__dirname, d)));
+  h.update(fs.readFileSync(__filename));
+  return h.digest('hex').slice(0, 10);
+})();
+const INTRO_MAX = 45000; // minigame instructions stay up until everyone is ready, or this long
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const WORDS_FILE = path.join(DATA, 'words.json');
 const PROFILES_FILE = path.join(DATA, 'players.json');
@@ -431,8 +444,20 @@ async function minigame(r, alive, mg) {
   });
   tv(r, { s: 'mini' });
   push(r);
-  await sleep(r, 6000);
+  // The instructions stay up until every connected player taps "I'm ready" (or the TV starts it).
+  const until = clock(r) + INTRO_MAX / SPEED;
+  r.mini.ready = {};
+  r.mini.left = Math.ceil(INTRO_MAX / 1000);
+  await sleep(r, 1500);
+  while (alive() && clock(r) < until) {
+    const waiting = r.players.filter(p => p.sock && !r.mini.ready[p.id]);
+    if (!waiting.length) break;
+    const left = Math.ceil((until - clock(r)) / 1000);
+    if (left !== r.mini.left) { r.mini.left = left; push(r); }
+    await sleep(r, 200);
+  }
   if (!alive()) return;
+  r.mini.ready = null;
   const out = await mg.run(gameContext(r, alive));
   if (!alive() || !out) return;
 
@@ -492,6 +517,7 @@ function toLobby(r) {
 // ---------- connections ----------
 
 io.on('connection', s => {
+  s.emit('build', BUILD);
   const hostRoom = () => (s.data.host ? rooms.get(s.data.code) : null);
   const me = () => {
     const r = rooms.get(s.data.code);
@@ -542,6 +568,7 @@ io.on('connection', s => {
 
   s.on('host:skip', () => {
     const r = hostRoom();
+    if (r && r.phase === 'intro' && r.mini && r.mini.ready) { r.players.forEach(p => { r.mini.ready[p.id] = true; }); return push(r); }
     if (!r || !r.turn) return;
     resolve(r, 'roll:' + r.turn, true);
     resolve(r, 'star:' + r.turn, false);
@@ -627,6 +654,10 @@ io.on('connection', s => {
     push(r);
   });
 
+  s.on('p:ready', () => {
+    const [r, p] = me();
+    if (r && r.phase === 'intro' && r.mini && r.mini.ready && !r.mini.ready[p.id]) { r.mini.ready[p.id] = true; push(r); }
+  });
   s.on('p:tile', o => { const [r, p] = me(); if (r && !r.paused && r.tap) r.tap(p, o); });
   s.on('p:roll', () => { const [r, p] = me(); if (r && !r.paused && r.phase === 'turn' && r.turn === p.id) resolve(r, 'roll:' + p.id, true); });
   s.on('p:star', buy => { const [r, p] = me(); if (r && !r.paused && r.phase === 'star' && r.turn === p.id) resolve(r, 'star:' + p.id, !!buy); });

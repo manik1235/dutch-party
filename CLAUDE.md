@@ -8,7 +8,8 @@ A Mario Party-style language-learning game for a family. The board runs on a TV 
 - **Fast testing:** `GAME_SPEED=4 npm start` makes every pause four times shorter.
 - **Automated check:** `npm test` runs `scripts/check-locales.js` (translations) and then `scripts/bots.js`, which starts its own server on a spare port with a temp data folder and plays a whole game with bots: every phase, pause during a minigame, a late joiner, back to the lobby. Run it after every change.
 - **Current host:** Andrew's Windows laptop (Node on Windows, not WSL). Later it moves to the home lab with `docker compose up -d --build`.
-- **Restarting:** after any change to `server.js`, restart the server. Reload the TV and phones after changes in `public/`.
+- **Restarting:** after any change, restart the server. Open pages compare `BUILD` (a fingerprint of the code, sent as `build` on connect) and reload themselves when it changed.
+- **Identity:** a phone's player id is kept in `sessionStorage` (per tab), and its settings in `localStorage`. If the id is lost, joining with the same name reclaims a disconnected player.
 
 ## How the code is laid out
 

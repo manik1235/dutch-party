@@ -217,5 +217,10 @@
   "tv.timeUp": "Time’s up!",
   "tv.teamIslands": {"one": "{n} island reached", "other": "{n} islands reached"},
   "tv.teamCrossed": "Made it across: bonus coins!",
-  "ph.yourStones": "Your stones, in the same places as on the TV"
+  "ph.yourStones": "Your stones, in the same places as on the TV",
+  "ph.ready": "I’m ready!",
+  "ph.waitingOthers": "Waiting for the others…",
+  "tv.readyCount": "{n} of {total} ready",
+  "tv.startsIn": "Starts in {n} s",
+  "tv.startNow": "Start now"
 }

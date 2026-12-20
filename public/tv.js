@@ -1,6 +1,9 @@
 {
 const sock = io();
 const $ = id => document.getElementById(id);
+// Reload when the game's code has changed since this page was loaded (see BUILD in server.js).
+let build = null;
+sock.on('build', b => { if (build && b !== build) location.reload(); build = b; });
 const t = I18N.t;
 let st = null;
 let started = false;
@@ -323,15 +326,16 @@ function renderGame() {
   $('paused').hidden = !st.paused;
   $('pause').hidden = st.phase === 'end';
   $('pause').textContent = st.paused ? t('tv.resume') : t('tv.pause');
-  // The team crossing replaces the board with its own.
-  const crossing = st.phase === 'tiles';
-  $('board').hidden = crossing;
-  $('crossing').hidden = !crossing;
-  if (crossing) $('crossing').innerHTML = crossingScreen(st);
+  // Minigame instructions and the team crossing replace the board with their own full-size screen.
+  const full = st.phase === 'tiles' || st.phase === 'intro';
+  $('board').hidden = full;
+  $('crossing').hidden = !full;
+  if (full) $('crossing').innerHTML = st.phase === 'intro' ? introScreen(st) : crossingScreen(st);
   renderBoard();
   $('round').textContent = t('tv.round', { n: Math.min(st.round, st.rounds), total: st.rounds });
   $('msg').textContent = I18N.msg(st.msg);
-  $('skip').hidden = !['turn', 'star'].includes(st.phase);
+  $('skip').hidden = !['turn', 'star'].includes(st.phase) && !(st.phase === 'intro' && st.mini.ready);
+  $('skip').textContent = st.phase === 'intro' ? t('tv.startNow') : t('tv.skip');
   const standings = st.players.map(p => {
     // A player whose phone has disconnected can be removed, with a second tap to confirm.
     const armed = kickArmed.id === p.id && Date.now() < kickArmed.until;
@@ -371,7 +375,7 @@ function center() {
     }
     case 'intro':
       // Each minigame has a title (mini.<id>.title) and a TV intro (tv.<id>Intro) in the locale files.
-      return `<h3>${esc(t('mini.label'))}</h3><h2>${esc(t('mini.' + s.mini.type + '.title'))}</h2><p>${esc(t('tv.' + s.mini.type + 'Intro', { lang: lang(s.learning) }))}</p>${s.mini.team ? `<div class="row">${s.players.map(x => `<div class="who">${face(x.animal, 64)}${esc(x.name)}</div>`).join('')}</div>` : ''}`;
+      return ''; // shown full size, see introScreen()
     case 'tiles':
       return ''; // the crossing has its own board, see crossingScreen()
     case 'listen': {
@@ -404,6 +408,18 @@ function center() {
       return '';
   }
 }
+// Minigame instructions. They stay up until everyone taps "I'm ready" on their phone (or the TV presses
+// Start now), with a time limit as a fallback.
+function introScreen(s) {
+  const ready = s.mini.ready || {};
+  const on = s.players.filter(x => x.on);
+  const n = on.filter(x => ready[x.id]).length;
+  return `<div class="xintro"><h3>${esc(t('mini.label'))}${s.mini.team ? ' · ' + esc(t('tv.team')) : ''}</h3><h2>${esc(t('mini.' + s.mini.type + '.title'))}</h2>
+    <p class="intro">${esc(t('tv.' + s.mini.type + 'Intro', { lang: lang(s.learning) }))}</p>
+    <div class="row">${s.players.map(x => `<div class="who${ready[x.id] ? ' ok' : ''}">${face(x.animal, 72)}${esc(x.name)}</div>`).join('')}</div>
+    <p class="rdy">${esc(t('tv.readyCount', { n, total: on.length }))}${s.mini.ready ? ' · ' + esc(t('tv.startsIn', { n: s.mini.left })) : ''}</p></div>`;
+}
+
 // ----- the team crossing (tile floor, sentence bridge) -----
 // It gets the whole board area: a river crossed from left to right. Past steps show the stones the team
 // chose, the current step shows its stones (top to bottom, in the same places as on the phones), future

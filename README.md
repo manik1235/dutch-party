@@ -42,6 +42,8 @@ npm start
 
   Choose which minigames to play with the **Minigames** field in the lobby, which opens a checklist. In **Random order** (the default) they're dealt like a shuffled deck: each one comes up once before any repeats, and never twice in a row. **In order** takes turns. The TV remembers these choices.
 
+  Before each minigame, its instructions stay on the TV until every player taps **I'm ready!** on their phone. The TV can also press **Start now**, and there's a time limit in case someone's away.
+
   How the team games work:
 
   - **Choosing stones:** at each step there are a few stones: the right next letter or word, and decoys.
@@ -185,6 +187,12 @@ Over https, phones can also keep their screen awake during the game.
 | `DATA_DIR` | `./data` (`/data` in Docker) | Where `players.json` and `words.json` live |
 | `PUBLIC_URL` | empty | Address used in the QR code, if phones should use a different address from the TV |
 | `GAME_SPEED` | `1` | For testing only: `4` makes every pause four times shorter |
+
+## Updating
+
+After you update the game's code and restart the server, open TV and phone pages notice the change and reload themselves, so nobody keeps playing an old version.
+
+Each browser tab is its own player, so for testing you can open the phone page twice in one browser. Each tab keeps its own player through reloads.
 
 ## Testing
 

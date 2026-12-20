@@ -217,5 +217,10 @@
   "tv.timeUp": "De tijd is om!",
   "tv.teamIslands": {"one": "{n} eiland bereikt", "other": "{n} eilanden bereikt"},
   "tv.teamCrossed": "Overgestoken: bonusmunten!",
-  "ph.yourStones": "Jouw stenen, op dezelfde plek als op de tv"
+  "ph.yourStones": "Jouw stenen, op dezelfde plek als op de tv",
+  "ph.ready": "Ik ben klaar!",
+  "ph.waitingOthers": "Wachten op de anderen…",
+  "tv.readyCount": "{n} van {total} klaar",
+  "tv.startsIn": "Begint over {n} s",
+  "tv.startNow": "Nu beginnen"
 }
