@@ -47,7 +47,8 @@ Ideas, grouped by theme, followed by the order to build them in. Tick items off 
 - [x] **Volume controls on the TV:** separate settings for music, effects and voice, with a mute option. The music quietly dips while the TV speaks a word.
 - **Music source:** generate it in the browser with Web Audio, like the sound effects (no files, no licensing). Alternatively use royalty-free tracks with a clear licence, stored in `public/audio/`.
 
-- [ ] **Rework the music.** The first version isn't to everyone's taste. Try other styles (or recorded, licensed tracks), and possibly a choice of tracks or "music off" by default.
+- [x] **Rework the music.** *(Second version: warmer instruments, ~40-second loops with sections, softer drums; no held pad in the lobby.)*
+- [ ] **Better music from free sources.** Replace or add to the generated tracks with real recorded music that's free to use: public domain or Creative Commons (for example CC0 or CC BY, with credits in the README), from libraries such as the Free Music Archive, OpenGameArt or Incompetech. Store the files in `public/audio/`, keep the same three moods (lobby, board, minigame), loop them cleanly, and keep the generated music as a fallback. Check each licence allows use in a home game and note it next to the file.
 
 ### 4. Languages
 
