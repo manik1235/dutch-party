@@ -102,6 +102,7 @@ h1,h2,h3,p{margin:0}
     </div>
     <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
       <button class="big" id="start" disabled data-i18n="tv.start"></button>
+      <button class="ghost mutebtn" id="mute2" data-i18n="tv.mute"></button>
       <button class="ghost" id="setbtn" data-i18n="tv.settings"></button>
       <button class="ghost" id="newroom" data-i18n="tv.newRoom"></button>
     </div>
@@ -288,7 +289,7 @@ h1,h2,h3,p{margin:0}
 .again{background:none;border:0;padding:1vmin;border-radius:50%;cursor:pointer;line-height:0}
 .again:hover,.again:focus-visible{background:rgba(255,210,63,.12)}
 .again svg{width:13vmin;height:13vmin}
-#mute.muted{background:#8b2e3a;border-color:#ff8b8f;color:#fff}
+button.mutebtn.muted{background:#8b2e3a;border-color:#ff8b8f;color:#fff}
 .xwait{display:grid;place-items:center;height:100%}
 .xintro{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2.4vmin;text-align:center;border-radius:2.4vmin;background:rgba(5,14,36,.85);border:2px solid var(--line);padding:3vmin 5vmin}
 .xintro h3{font-size:3vmin;color:var(--soft);font-weight:700;margin:0}
@@ -337,7 +338,7 @@ body.paused .timer i,body.paused .dice.roll{animation-play-state:paused}
   <div class="top">
     <span class="round" id="round"></span>
     <p class="msg" id="msg"></p>
-    <div class="hostbtns"><button class="ghost" id="mute" data-i18n="tv.mute"></button><button class="ghost" id="setbtn2" data-i18n="tv.settings"></button><button class="ghost" id="joinbtn" data-i18n="tv.join"></button><button class="ghost" id="pause" data-i18n="tv.pause"></button><button class="ghost" id="skip" data-i18n="tv.skip"></button><button class="ghost" id="end" data-i18n="tv.end"></button></div>
+    <div class="hostbtns"><button class="ghost mutebtn" id="mute" data-i18n="tv.mute"></button><button class="ghost" id="setbtn2" data-i18n="tv.settings"></button><button class="ghost" id="joinbtn" data-i18n="tv.join"></button><button class="ghost" id="pause" data-i18n="tv.pause"></button><button class="ghost" id="skip" data-i18n="tv.skip"></button><button class="ghost" id="end" data-i18n="tv.end"></button></div>
   </div>
   <div class="boardwrap"><div class="board" id="board"><div class="center" id="center"></div></div><div class="crossing" id="crossing" hidden></div></div>
   <aside class="standings" id="standings"></aside>

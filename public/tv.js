@@ -114,9 +114,13 @@ function applySound() {
   Voice.volume = sound.mute ? 0 : sound.voice / 100;
   $('vol-fx').value = sound.fx;
   $('vol-voice').value = sound.voice;
-  $('mute').textContent = t(sound.mute ? 'tv.unmute' : 'tv.mute');
-  $('mute').setAttribute('aria-pressed', sound.mute);
-  $('mute').classList.toggle('muted', !!sound.mute); // red, so a muted TV is obvious (it's remembered across reloads)
+  // Mute buttons in the lobby and in the game's top bar: red while muted, so a muted TV is obvious
+  // (it's remembered across reloads).
+  document.querySelectorAll('.mutebtn').forEach(b => {
+    b.textContent = t(sound.mute ? 'tv.unmute' : 'tv.mute');
+    b.setAttribute('aria-pressed', sound.mute);
+    b.classList.toggle('muted', !!sound.mute);
+  });
   try { localStorage.setItem('dp-tv-sound', JSON.stringify(sound)); } catch (e) { /* */ }
 }
 $('vol-music').oninput = () => { sound.music = +$('vol-music').value; applySound(); };
@@ -126,6 +130,7 @@ $('vol-voice').oninput = () => { sound.voice = +$('vol-voice').value; applySound
 $('vol-voice').onchange = () => say('Hallo!');
 const toggleMute = () => { sound.mute = !sound.mute; if (sound.mute) Voice.stop(); applySound(); };
 $('mute').onclick = toggleMute;
+$('mute2').onclick = toggleMute;
 document.addEventListener('keydown', e => { if ((e.key === 'm' || e.key === 'M') && !e.target.closest('select,input')) toggleMute(); });
 
 // ----- lobby controls -----
