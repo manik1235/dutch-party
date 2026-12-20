@@ -110,9 +110,11 @@ Ideas, grouped by theme, followed by the order to build them in. Tick items off 
 
 ### 6. Content
 
-- [ ] **Sentences and short phrases**, not just single words. *(36 starter sentences in `sentences.default.json`, used by the sentence bridge. Not yet used in board questions.)*
+- [x] **A bigger word list:** about 490 words (was 180) with 16 topics, 126 core words and 240 pictures: family, clothes, places, transport, days of the week, numbers to a thousand, question words, greetings and more.
+- [ ] **Sentences and short phrases**, not just single words. *(72 sentences in `sentences.default.json`, used by the sentence bridge. Not yet used in board questions.)*
 - [ ] **The flashcard decks as extra word lists:** the alphabet, vowels and combinations, plus everyone's own cards.
-- [ ] **Word topics** (food, home, family…), so a game can focus on one.
+- [ ] **Word topics** (food, home, family…), so a game can focus on one. *(Topics are in the word list and Woordregen uses them; still to do: a lobby setting to play one topic.)*
+- [ ] **Keep growing the lists:** more sentences per level, more words at levels 4-5, and articles (*de*/*het*) as a note or a question type.
 
 ### 7. Learning progress
 

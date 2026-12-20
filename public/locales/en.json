@@ -296,5 +296,10 @@
   "topic.nature": "Nature and weather",
   "topic.time": "Time",
   "topic.actions": "Doing words",
-  "topic.describing": "Describing words"
+  "topic.describing": "Describing words",
+  "topic.family": "Family and people",
+  "topic.clothes": "Clothes",
+  "topic.transport": "Getting around",
+  "topic.places": "Places",
+  "topic.questions": "Question words"
 }

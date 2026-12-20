@@ -160,11 +160,11 @@ The word list is `data/words.json`, created on first start. Edit it and the next
 - **`id`:** a permanent name for the word. It lets the game track progress per word, so don't change it once it's in use. New words can leave it out, and the game gives them one.
 - **`lvl`:** a level from 1 to 5.
 - **Language forms:** the word in each language, keyed by language code. A word can have more than two (for example `"de": "gemütlich"`).
-- **Optional extras:** `"core": true` for foundational words (`"core": false` to say a word isn't one), `"img": "🐶"` for a picture (an emoji for now), `"tags": ["food"]` for topics and `"note": "de hond"`. Woordregen uses these topics: `colours`, `animals`, `numbers`, `food`, `body`, `home`, `nature`, `time`, `actions` and `describing` (a topic needs at least 6 words); others such as `family` or `greetings` are fine too.
+- **Optional extras:** `"core": true` for foundational words (`"core": false` to say a word isn't one), `"img": "🐶"` for a picture (an emoji for now), `"tags": ["food"]` for topics and `"note": "de hond"`. Woordregen uses these topics: `colours`, `animals`, `numbers`, `family`, `food`, `body`, `clothes`, `home`, `transport`, `nature`, `places`, `time`, `questions`, `actions` and `describing` (a topic needs at least 6 words); others such as `greetings` are fine too.
 
 Keep each meaning unique within a language, or two right-looking answers can appear in one question. The game needs at least 20 valid words, and falls back to the built-in list if the file is broken.
 
-When a new version of the game comes with new words or core words, bring your list up to date with `npm run update-words`. It adds words from the built-in list that yours doesn't have, marks core words and adds pictures, without changing anything you've edited. Your old file is kept as a backup. Words you deleted come back, so check the list it prints.
+When a new version of the game comes with new words, sentences or core words, bring your lists up to date with `npm run update-words`. It adds words and sentences from the built-in lists that yours don't have, marks core words and adds pictures and topics, without changing anything you've edited. Your old file is kept as a backup. Words you deleted come back, so check the list it prints.
 
 Word lists in the old format (`{"nl": …, "en": …, "lvl": …}` with no `id`) are converted automatically when the game starts. The original is kept as `words.before-<date>.json`. The same happens to `players.json`, whose single level became a level per learning language.
 

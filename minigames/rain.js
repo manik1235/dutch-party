@@ -22,7 +22,7 @@ const CATCH_TO = 0.97;    // …until it's this far
 const MIN_WORDS = 6;      // a topic needs at least this many words to be someone's target
 
 // Topics that make good targets, easiest first. Players at higher levels get the later ones.
-const TOPICS = ['colours', 'animals', 'numbers', 'food', 'body', 'home', 'nature', 'time', 'actions', 'describing'];
+const TOPICS = ['colours', 'animals', 'numbers', 'family', 'food', 'body', 'clothes', 'home', 'transport', 'nature', 'places', 'time', 'questions', 'actions', 'describing'];
 
 module.exports = {
   id: 'rain',
