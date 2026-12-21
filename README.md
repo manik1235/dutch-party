@@ -97,7 +97,9 @@ The game remembers how each player does on every word, and uses that to choose t
 - **Words you know come back less often:** after a day, then a few days, then weeks. A word only moves up when you get it right after that wait, so "known" means you still remembered it on another day.
 - **New words are mixed in slowly.** When you're missing a lot of words, the game practises those before adding new ones.
 - **Core words** are the basics (numbers, family, *zijn*, *hebben*, *ja*, *nee*…). They come first among new words, and keep coming back even at higher levels until you know them well.
+- **Minigames use it too.** The word everyone shares (in the listening game, Echo, Lingo, Teken het and the tile floor) is more often one the players present are learning, and less often one everyone already knows. Spelling a word right in Echo, or guessing a drawing right in Teken het, counts as practising that word.
 - **My words:** the book button at the top of your phone shows how many words you know, are practising and haven't met yet, your core words, your tricky words and your streak (days played in a row).
+- **Practise my tricky words:** a button in My words starts a short round of up to 8 of your tricky words, on your own phone, without a timer. It works any time, even during someone else's turn; it counts for learning but not for coins or levels, and it closes when the game needs you.
 - **End of the game:** your phone shows how many you got right, any words you now know, and the words to practise. The TV shows each player's score too.
 
 Progress is saved per player and per learning language in `data/players.json`. Levels still move with "3 right in a row" for now.

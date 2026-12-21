@@ -504,5 +504,14 @@
   "msg.bridgeClosed": "The bridge is closed again: the short way is open.",
   "msg.bridgeDetour": "The bridge is open, so {name} goes {way}",
   "tv.bridgeOpenMeans": "the bridge is open",
-  "tv.bridgeClosedMeans": "the bridge is closed again"
+  "tv.bridgeClosedMeans": "the bridge is closed again",
+  "ph.practise": "Practise my tricky words",
+  "ph.practiseBusy": "Answer the game's question first, then try again.",
+  "ph.practiseNone": "No tricky words right now. Play a bit, and the words you miss will show up here.",
+  "ph.practiseDone": "Practice done!",
+  "ph.practiseScore": "{n} of {total} right",
+  "ph.practiseLearned": "You now know: {words}",
+  "ph.practiseAgain": "Practise again",
+  "ph.practiseBack": "Back to my words",
+  "ph.practiseOf": "Word {n} of {total}"
 }

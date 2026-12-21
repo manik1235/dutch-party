@@ -190,13 +190,65 @@ function showWords() {
       <p class="streak">🔥 ${esc(t('ph.streak', { n: d.streak }))}${d.best > d.streak ? ` <small>${esc(t('ph.bestStreak', { n: d.best }))}</small>` : ''}</p>
       <div class="counts"><div class="k"><b>${d.known}</b><small>${esc(t('ph.knownCount'))}</small></div><div class="l"><b>${d.learning}</b><small>${esc(t('ph.learningCount'))}</small></div><div><b>${d.fresh}</b><small>${esc(t('ph.newCount'))}</small></div></div>
       ${d.core ? `<h4>${esc(t('ph.coreKnown', { n: d.coreKnown, total: d.core }))}</h4><div class="meter" role="img" aria-label="${pct}%"><i style="width:${pct}%"></i></div><p class="hint">${esc(t('ph.coreHint'))}</p>` : ''}
+      ${d.practice ? `<button class="btn" id="practise" type="button">🎯 ${esc(t('ph.practise'))}</button>` : ''}
       <h4>${esc(t('ph.tricky'))}</h4>${d.tricky.length ? wordList(d.tricky, true) : `<p class="hint">${esc(t('ph.noTricky'))}</p>`}
       <h4>${esc(t('ph.recentLearned'))}</h4>${d.recent.length ? wordList(d.recent) : `<p class="hint">${esc(t('ph.noLearned'))}</p>`}`;
   });
 }
 $('mywords').onclick = showWords;
-$('wclose').onclick = () => { $('wsheet').hidden = true; };
-$('wsheet').onclick = e => { if (e.target === $('wsheet')) $('wsheet').hidden = true; };
+
+// ----- "Practise my tricky words": a short round in the words sheet, one question at a time.
+// No timer, no coins: it only counts for learning (see practiceNext() in lib/questions.js). A game
+// question, or your turn, closes it (the round can be started again; it picks the words afresh).
+let practising = null; // the question on screen
+function practise(start) {
+  sock.emit('p:practice', { start }, d => {
+    if (!d || d.err || $('wsheet').hidden) return;
+    if (d.busy) { $('wbody').innerHTML = `<p class="hint">${esc(t('ph.practiseBusy'))}</p>`; return; }
+    if (d.none) { $('wbody').innerHTML = `<h4>${esc(t('ph.practise'))}</h4><p class="hint">${esc(t('ph.practiseNone'))}</p>`; return; }
+    if (d.done) {
+      practising = null;
+      $('wbody').innerHTML = `<h4>${esc(t('ph.practiseDone'))}</h4><p class="pscore">${esc(t('ph.practiseScore', { n: d.right, total: d.total }))}</p>
+        ${d.learned.length ? `<p>${esc(t('ph.practiseLearned', { words: d.learned.join(', ') }))}</p>` : ''}
+        <button class="btn" id="practise" type="button">🎯 ${esc(t('ph.practiseAgain'))}</button><button class="btn sec" id="pback" type="button">${esc(t('ph.practiseBack'))}</button>`;
+      announce(t('ph.practiseScore', { n: d.right, total: d.total }));
+      return;
+    }
+    const q = practising = d.q;
+    const ask = askText(q);
+    $('wbody').innerHTML = `<p class="hint">${esc(t('ph.practiseOf', { n: q.n, total: q.total }))}</p>
+      <p class="ask">${esc(ask)}</p><div class="prompt">${esc(q.prompt)}</div>
+      <div class="opts${q.options.every(o => o.length <= 12) ? ' two' : ''}">${q.options.map((o, i) => `<button class="opt" data-popt="${i}" type="button">${esc(o)}</button>`).join('')}</div>
+      <p class="feedback" id="pfb" aria-live="assertive"></p>`;
+    if (opts.say && q.word) Voice.say(q.word);
+    announce(ask + ' ' + q.prompt);
+  });
+}
+$('wbody').addEventListener('click', e => {
+  if (e.target.closest('#practise')) return practise(true);
+  if (e.target.closest('#pback')) return showWords();
+  const b = e.target.closest('[data-popt]');
+  if (!b || !practising) return;
+  const q = practising;
+  document.querySelectorAll('[data-popt]').forEach(x => { x.disabled = true; });
+  sock.emit('p:practiceAnswer', { id: q.id, i: +b.dataset.popt }, r => {
+    if (!r || r.err || practising !== q) return;
+    document.querySelectorAll('[data-popt]').forEach(x => {
+      if (q.options[+x.dataset.popt] === r.answer) x.classList.add('right');
+      else if (x === b) x.classList.add('wrong');
+    });
+    const fb = $('pfb');
+    fb.textContent = r.correct ? t('fb.right') : t('fb.wrong', { answer: r.answer });
+    fb.className = 'feedback ' + (r.correct ? 'ok' : 'bad');
+    feel(r.correct ? 'correct' : 'wrong');
+    if (opts.say && r.word && r.from !== r.learning) Voice.say(r.word);
+    setTimeout(() => { if (practising === q && !$('wsheet').hidden) practise(false); }, r.correct ? 900 : 2000);
+  });
+});
+// The game needs this phone: close the practice round.
+function stopPractising() { if (practising && !$('wsheet').hidden) { practising = null; $('wsheet').hidden = true; } }
+$('wclose').onclick = () => { $('wsheet').hidden = true; practising = null; };
+$('wsheet').onclick = e => { if (e.target === $('wsheet')) { $('wsheet').hidden = true; practising = null; } };
 
 // ----- game state -----
 sock.on('state', s => {
@@ -213,6 +265,7 @@ let lastSaid = '';
 function render() {
   const p = mine();
   if (!p || !textReady) return;
+  if (st.turn === p.id && st.phase === 'turn') stopPractising(); // your turn: back to the game
   $('pz').hidden = !st.paused;
   document.body.classList.toggle('paused', !!st.paused);
   $('who').innerHTML = `${face(p.animal, 40)}<div><b>${esc(p.name)}</b><small>${esc(t('level.' + p.level))}</small></div>`;
@@ -339,6 +392,7 @@ Object.assign(UI, {
 
 sock.on('q', q => {
   q.recv = Date.now();
+  stopPractising();
   // The same question sent again after a pause: just restart its timer with the time left.
   if (curQ && curQ.id === q.id) {
     const t = document.querySelector('#main .timer');

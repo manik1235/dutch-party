@@ -53,7 +53,7 @@ module.exports = {
 
     for (let k = 0; k < WORDS; k++) {
       if (!alive()) return null;
-      const w = g.pick(pool.filter(x => !used.has(x.id))) || g.pick(pool);
+      const w = g.sharedWord(pool, used);
       used.add(w.id);
       const word = letters(w[learn]);
       Object.assign(lingo, { rows: [], draft: [word[0]], reveal: null, known: { [word[0]]: 'g' } });

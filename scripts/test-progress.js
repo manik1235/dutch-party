@@ -88,5 +88,24 @@ const rand = () => { seed = (seed * 1103515245 + 12345) >>> 0; return seed / 2 *
   check(prof.streak.days === 1 && prof.streak.best === 2, 'a missed day restarts the streak');
 }
 
+// 6. Shared words (minigames) favour what the group is learning; practice rounds pick tricky words.
+{
+  const now = 1e12;
+  const pool = words.slice(0, 6);
+  const [a, b, ...rest] = pool;
+  // Two players: both know `a` well (not due); `b` was missed by one of them and is due again.
+  const known = { r: 6, w: 0, box: 5, last: now - 1e6, due: now + 1e9 };
+  const p1 = { [a.id]: { ...known }, [b.id]: { r: 1, w: 2, box: 1, last: now - 1e6, due: now - 1, miss: true } };
+  const p2 = { [a.id]: { ...known } };
+  for (const w of rest) { p1[w.id] = { ...known }; p2[w.id] = { ...known }; }
+  const n = { [a.id]: 0, [b.id]: 0 };
+  let seed = 7;
+  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 2000; i++) { const w = P.chooseShared(pool, [p1, p2], { now, rand }); if (w.id in n) n[w.id]++; }
+  check(n[b.id] > n[a.id] * 5, `a missed, due word should come up much more than a known one (${n[b.id]} vs ${n[a.id]})`);
+  const list = P.practiceList(pool, p1, 8, now);
+  check(list.length === 1 && list[0].id === b.id, 'the practice round is the missed word, not the known ones');
+}
+
 if (failed) { console.log(`Progress checks: ${failed} problem(s).`); process.exit(1); }
 console.log('Progress checks passed.');

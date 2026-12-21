@@ -501,5 +501,14 @@
   "msg.bridgeClosed": "De brug is weer dicht: de korte weg is open.",
   "msg.bridgeDetour": "De brug is open, dus {name} gaat {way}",
   "tv.bridgeOpenMeans": "de brug is open",
-  "tv.bridgeClosedMeans": "de brug is weer dicht"
+  "tv.bridgeClosedMeans": "de brug is weer dicht",
+  "ph.practise": "Oefen mijn lastige woorden",
+  "ph.practiseBusy": "Beantwoord eerst de vraag van het spel en probeer het dan opnieuw.",
+  "ph.practiseNone": "Nu geen lastige woorden. Speel nog wat: de woorden die je mist, komen hier te staan.",
+  "ph.practiseDone": "Klaar met oefenen!",
+  "ph.practiseScore": "{n} van de {total} goed",
+  "ph.practiseLearned": "Nu ken je: {words}",
+  "ph.practiseAgain": "Nog een keer oefenen",
+  "ph.practiseBack": "Terug naar mijn woorden",
+  "ph.practiseOf": "Woord {n} van {total}"
 }

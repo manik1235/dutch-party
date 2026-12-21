@@ -62,6 +62,7 @@ A Mario Party-style language-learning game for a family. The board runs on a TV 
 1. **`minigames/<id>.js`:** the rules. Copy a similar game.
    - Use `g.taps({ until, onTap, onTick })` for the waiting loop. It handles the pause, the countdown on the TV, the last-seconds tick, and clearing up.
    - Use `g.seconds(n)` for every time limit. It respects each player's "more time" setting.
+   - For a word everyone shares, use `g.sharedWord(pool, used)`: it favours what the players present are learning. When a player shows they know a word (spelled it, recognised it), call `g.practised(p, word)` so it counts towards their progress. Only count successes, and only a player's own.
    - Put the game's state in `r.mini.<something>` and set `r.phase` to the game's phase.
    - Add `module.exports.test = { play, check, done }` at the end, for the bots.
 2. **`minigames/index.js`:** add it to the list. Set `sides`, `minPlayers` and `learning` if they apply.

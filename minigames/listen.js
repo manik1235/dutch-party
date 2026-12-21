@@ -14,10 +14,12 @@ module.exports = {
     const base = Math.min(...g.players().map(p => p.level));
     const learn = g.roomLearning();
     r.mini.n = 4;
+    const used = new Set();
     for (let i = 0; i < 4; i++) {
       if (!alive()) return null;
       const pool = r.words.filter(w => w.lvl <= Math.min(5, base + 1) && w[learn]);
-      const w = g.pick(pool);
+      const w = g.sharedWord(pool, used);
+      used.add(w.id);
       Object.assign(r, { phase: 'listen', reveal: null, msg: g.M('msg.word', { i: i + 1, n: 4 }) });
       r.mini.i = i + 1;
       g.players().forEach(p => { p.answered = false; });

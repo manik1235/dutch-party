@@ -82,6 +82,27 @@ async function checkProgress(s, all) {
   const d = await new Promise(res => bots[0].s.emit('p:progress', null, res));
   if (!d || d.err || d.known + d.learning + d.fresh !== d.total || !(d.learning + d.known > 0) || !(d.streak >= 1)) fail('the progress screen data looks wrong: ' + JSON.stringify(d && { ...d, tricky: d.tricky && d.tricky.length, recent: d.recent && d.recent.length }));
   else log(`progress for ${bots[0].name}: ${d.known} known, ${d.learning} practising, ${d.fresh} new, ${d.tricky.length} tricky, streak ${d.streak}`);
+  await checkPractice(bots[0], d);
+}
+
+// A "practise my tricky words" round, answered right, on the first bot's phone.
+async function checkPractice(b, before) {
+  const call = (ev, o) => new Promise(res => b.s.emit(ev, o, res));
+  let d = await call('p:practice', { start: true });
+  if (!before.practice) { if (!d.none) fail('practice: offered no words, but a round started'); return; }
+  if (!d.q) return fail('practice: no first question: ' + JSON.stringify(d));
+  let n = 0, total = d.q.total;
+  while (d.q && n < 20) {
+    n++;
+    const q = d.q;
+    const r = await call('p:practiceAnswer', { id: q.id, i: Math.floor(Math.random() * q.options.length) });
+    if (!r || r.err || typeof r.correct !== 'boolean' || !r.answer) return fail('practice: a bad answer reply: ' + JSON.stringify(r));
+    const again = await call('p:practiceAnswer', { id: q.id, i: 0 });
+    if (!again.err) fail('practice: the same question was answered twice');
+    d = await call('p:practice', {});
+  }
+  if (!d.done || d.total !== total || n !== total) return fail('practice: the round did not end after its words: ' + JSON.stringify(d));
+  log(`practice round: ${d.right} of ${d.total} right`);
 }
 
 function checkConvertedData() {

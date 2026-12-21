@@ -142,8 +142,8 @@ Ideas, grouped by theme, followed by the order to build them in. Tick items off 
 - [x] **Mark core words.** 53 foundational words are flagged in the word list (numbers, family, *zijn*, *hebben*, *ja*, *nee*…). They come first among new words and keep coming back at higher levels until known. `npm run update-words` brings an existing `data/words.json` up to date.
 - [x] **A progress screen per player:** "My words" on the phone (known, practising, new, core words, tricky words, streak), and a summary at the end of each game on the phone and TV.
 - [ ] **Base levels on known words.** A player's level could follow how many words they really know, instead of only the "3 right in a row" rule.
-- [ ] **A "practise my tricky words" mode,** for example a solo practice round from the phone.
-- [ ] **Use progress in the team games and the listening game:** the shared word could favour words the group is learning, and spelling a word could count as practising it.
+- [x] **A "practise my tricky words" mode:** a solo round of up to 8 tricky words from My words on the phone, any time the game isn't asking that player something.
+- [x] **Use progress in the minigames:** shared words favour what the players present are learning (`chooseShared` in `lib/progress.js`), and a right spelling in Echo or a right guess in Teken het counts as practice. Still open: counting team successes (Lingo, the tile floor) for whoever contributed.
 - [ ] **Play-test the pace:** check with the family whether new words come too fast or too slow, and tune the waits in `lib/progress.js`.
 
 ### 8. Infrastructure

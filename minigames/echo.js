@@ -63,7 +63,7 @@ module.exports = {
 
     for (let k = 0; k < WORDS; k++) {
       if (!alive()) return null;
-      const w = g.pick(pool.filter(x => !used.has(x.id))) || g.pick(pool);
+      const w = g.sharedWord(pool, used);
       used.add(w.id);
       const tokens = letters(w[learn].toLowerCase());
       const word = tokens.join('');
@@ -109,6 +109,7 @@ module.exports = {
               echo.order.push(p.id);
               const place = echo.order.length;
               echo.done[p.id] = { place };
+              g.practised(p, w); // spelled right: it counts as practising the word
               r.mini.scores[p.id] = (r.mini.scores[p.id] || 0) + 2 + (place === 1 ? 2 : place === 2 ? 1 : 0);
               g.fx(p, place === 1 ? 'bonus' : 'correct', place === 1 ? 'fx.fastest' : null);
               g.tv({ s: 'coin' });

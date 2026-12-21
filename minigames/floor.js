@@ -26,7 +26,7 @@ module.exports = {
     return runCrossing(g, {
       kind: 'letters', islands: 3, seconds: 90, perIsland: 2, bonus: 4,
       pickItem: used => {
-        const w = g.pick(pool.filter(x => !used.has(x.id))) || g.pick(pool);
+        const w = g.sharedWord(pool, used);
         return w && { id: w.id, tokens: letters(w[learn]), clue: g.meanings(w, learn), spoken: w[learn], show: w[learn], lang: learn };
       },
       decoys: (item, step, n) => g.shuffle(ALPHABET.filter(a => a !== item.tokens[step])).slice(0, n),

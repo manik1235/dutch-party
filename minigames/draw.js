@@ -52,7 +52,7 @@ module.exports = {
       if (!members.length) continue;
       const drawer = members[team.next++ % members.length];
       // The word, and three others from the same topic where possible (so the options are close).
-      const w = g.pick(pool.filter(x => !used.has(x.id))) || g.pick(pool);
+      const w = g.sharedWord(pool, used);
       used.add(w.id);
       const topic = (w.tags || [])[0];
       const near = g.shuffle(pool.filter(x => x.id !== w.id && topic && (x.tags || []).includes(topic)));
@@ -98,6 +98,7 @@ module.exports = {
             team.score += DRAWER;
             if (!first) first = p.id;
             g.fx(p, 'correct');
+            g.practised(p, w); // recognised the word: it counts as practice
             g.tv({ s: 'coin' });
           } else {
             g.fx(p, 'wrong');
