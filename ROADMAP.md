@@ -57,7 +57,7 @@ Ideas, grouped by theme, followed by the order to build them in. Tick items off 
 - [x] **Each phone picks its own interface language.** Two players with different native languages can play in the same room, each reading their phone in their own language. The TV has its own language setting.
 - [x] **Each phone says which language the player speaks and which they're learning** ("I speak" / "I'm learning", only Dutch to learn for now). The server stores both on the player as `speaks` and `learning`, ready for step 5.
 - [x] **Answers in each player's own language.** A Dutch prompt is answered in English on one phone and in German on another.
-- [ ] **Learning languages other than Dutch.** Turn the word list into word packs per language pair: *(The data and the game support it now; to switch on a language, add its words, a TV voice for it, and add it to `LEARNABLE` in `server.js`.)*
+- [ ] **Learning languages other than Dutch.** Turn the word list into word packs per language pair: *(The data and the game support it now; to switch on a language, add its words, a TV voice for it, and add it to `LEARNABLE` in `lib/rules.js`.)*
   - Each word has an id, a level, the word in the learning language and its translations.
   - The room picks the language being learned, and the TV voice follows it.
 - [ ] **Locale-aware sorting, capitalisation and quotation marks.** For example, Dutch „…” versus English “…”.

@@ -12,15 +12,21 @@ A Mario Party-style language-learning game for a family. The board runs on a TV 
 
 ## Testing
 
-- **`npm test`** runs four checks, in order:
+- **After pulling a change to `package.json`:** `npm install`, or the checks won't start (the game itself only needs its three dependencies).
+- **`npm run quick`** (under a minute) runs the fast checks:
+  - `npm run lint` (ESLint): misspelt or missing names, unused code.
   - `scripts/check-locales.js`: every text key the code uses exists, in every language, with the same placeholders.
+  - `scripts/check-styles.js`: no two game screens use the same class or animation name.
   - `scripts/test-progress.js`: spaced repetition, with a simulated learner.
   - `scripts/test-verbs.js`: every verb in `minigames/verbs.nl.js` against its explanation, and the answer options.
-  - `scripts/bots.js`: starts its own server (spare port, temp data folder) and plays a 15-round game with bots on De grachten. Every minigame runs, plus duels, the drawbridge, pause (from the TV and from phones), a late joiner, a removed player, the practice round, saved progress, back to the lobby, and minigame mode. It takes a few minutes.
-- **One minigame, quickly:** `node scripts/bots.js --only hide` (or `--only hide,lingo`). Other options: `--players`, `--rounds`, `--board`, `--speed`.
-- **Screens:** the bots don't look at the pages. For anything visual, also play a round with `GAME_SPEED=4`, the TV and two phones (two browser tabs work).
+  - `scripts/test-server.js`: a damaged `players.json`, odd player names, and removing a player the game is waiting for.
+- **`npm test`** (about 8 minutes) runs those, and then:
+  - `scripts/bots.js`: starts its own server (spare port, temp data folder) and plays a 15-round game with bots on De grachten. Every minigame runs, plus duels, the drawbridge, pause from phones, a late joiner, a removed player, the practice round, saved progress, back to the lobby, and minigame mode. If there are ever more than 15 minigames, raise `ROUNDS`.
+  - `npm run screens` (`scripts/test-screens.js`): plays every minigame and a short board game in Edge or Chrome, with real TV and phone pages. It finds page errors, screens that spill over, animations that replay on every redraw, and trouble with a phone whose clock is wrong. It's skipped, with a message, if there's no browser (`BROWSER_PATH` sets another one).
+- **One minigame, quickly:** `node scripts/bots.js --only hide` and `node scripts/test-screens.js --only hide` (or `--only hide,lingo`; `board` for the board game). Bots also take `--players`, `--rounds`, `--board` and `--speed`.
+- **Looking at a screen:** `node scripts/test-screens.js --only hide --shots shots` saves a picture of every phase on the TV and phones. The checks can't tell whether something looks good, so look at them after any visual change (and don't commit them).
 - **Sound problems:** `/soundcheck.html` tests the TV's audio and voice. Check the TV's mute (the M key) first: last time, that was it.
-- **Before committing:** `node --check` every changed `.js` file, then `npm test`. Commit with a message that says what changed and why.
+- **Before committing:** `npm run quick`, and `npm test` for anything that touches the game. Commit with a message that says what changed and why.
 
 ## How the code is laid out
 
@@ -35,16 +41,20 @@ A Mario Party-style language-learning game for a family. The board runs on a TV 
   - `lib/util.js`: `rnd`, `pick`, `shuffle`, `id`.
   - Which file requires which: `sockets` → `game` → `questions` → `rooms` → `players` → `rules`. A file never requires one to its left, so there are no require loops.
 - **Each room has a game clock**, `clock(r)`, which stops while the game is paused. Use `sleep(r, ms)`, `wait(r, key, ms)` and `clock(r)` for game timing, never `setTimeout` or `Date.now()`, or that timer won't freeze when the game is paused.
+- **The server's time and a screen's time are different clocks.** A phone can be minutes off, and the TV will be a different machine from the server in the home lab. Never compare a time in the state with `Date.now()` on a page. To show something for a moment, use `UI.age(key)` (how long ago this screen first saw it, with the server's time as part of the key). For what players can do, send it in the state (like `cook.busy`).
+- **A room's game fields** are listed once, in `freshGame()` in `lib/rooms.js`, which resets them at the start of a game and in the lobby. Add new ones there.
+- **Waiting for a player:** `wait()` keys end in `:` + the player's id (`roll:…`, `fork:…`), so removing that player ends the wait. After it, check they're still in `r.players`.
+- **Errors:** in a message from a page, they're logged and the game goes on (`guarded()` in `lib/sockets.js`). In the game itself, the room goes back to the lobby.
 - **`r.gen` changes when a game ends or returns to the lobby.** Long-running game code checks `alive()` after every `await`.
 - **Waiting for the TV's voice:** `speak(r, text)` (or `g.speak`) says something on the TV and waits until the TV reports it finished (`host:said`, at most 7 s). Use it before anything that would cut the voice off, such as names before a duel. `tv(r, { say })` just speaks and carries on.
-- **Waiting for everyone:** when a minigame waits for each player (Vervoeg!'s Ready), set `r.onSkip` so the TV's Skip/Next button can move on. `setUp()` and `toLobby()` clear it.
+- **Waiting for everyone:** when a minigame waits for each player (Vervoeg!'s Ready), set `r.onSkip` so the TV's Skip/Next button can move on. Clear it when the wait is over.
 - **Pausing** works from the TV and from any phone. A change is ignored for `PAUSE_SETTLE` (1.2 s) after the last one, so two people tapping at once don't flip it back and forth.
 - **Minigame mode** (`host:play` → `runMinigame()`): one minigame with the players in the lobby, 5 coins each, straight back to the lobby. `r.solo` is the minigame's id. It never shows the board. Learning progress still counts.
 - **`minigames/`:** one file per minigame: its rules, on the server. `minigames/index.js` lists them and describes the shape of a minigame. `run(g)` gets the game context, `gameContext()` in `lib/game.js`.
 - **`public/games/`:** one file per minigame screen: what the TV and the phones show. `Games` in `public/common.js` describes the shape. The server sends them all as `/games.js`. Screens that aren't minigames live here too (`pass.js`). The tile floor and the sentence bridge share one screen (`crossing.js`) and one engine (`minigames/crossing.js`).
 - **`public/tv.html`, `tv.js`:** the TV. Lobby, board, standings, the minigame intro and results, the shared (community) sounds and the Dutch voice.
   - `#stage` is a full-screen layer over the board. It's used for the intro, games whose screen is `full`, minigame mode, and the results (`miniend`, `end`). Everything else is the centre panel `#center` over the board.
-  - **`#stage` is redrawn on every state update** (at least once a second while a timer runs). A CSS animation on something in it replays on every redraw, so animate only on the draw where the thing is new (see `shownGuess` in `public/games/hide.js`).
+  - **`#stage` is redrawn on every state update** (at least once a second while a timer runs). A CSS animation on something in it would replay on every redraw, so `keepMotion()` in `tv.js` carries animations on from where they were. It leaves alone anything with its own `animation-delay` in a `style` attribute. Transitions don't survive a redraw (see `slideBikes()` in `race.js`).
 - **`public/phone.html`, `phone.js`:** the controller. Each player's own sounds and vibration play here. Also the pause button and the "Practise my tricky words" round in My words (`p:practice`, handled by `practiceNext()`/`practiceAnswer()` in `lib/questions.js`: no coins or levels).
 - **`public/common.js`:** shared by both pages. Characters (SVG faces), sound effects (Web Audio, no files), the `Voice` helper, and the `Games` registry.
 - **`public/music.js`:** background music for the TV (a small Web Audio sequencer). `track()` in `tv.js` picks the track: a minigame's own `music`, or `MUSIC` for the board.
@@ -73,12 +83,11 @@ A Mario Party-style language-learning game for a family. The board runs on a TV 
    - Put the game's state in `r.mini.<something>` and set `r.phase` to the game's phase.
    - Add `module.exports.test = { play, check, done }` at the end, for the bots.
 2. **`minigames/index.js`:** add it to the list. Set `sides`, `minPlayers` and `learning` if they apply.
-3. **`public/games/<id>.js`:** `Games.add({ id, phases, tv, phone })`, with the CSS for each page inside. No other file in `public/` needs to change.
+3. **`public/games/<id>.js`:** `Games.add({ id, phases, tv, phone })`, with the CSS for each page inside. All games' styles are on the page together, so give classes and `@keyframes` names no other game uses. No other file in `public/` needs to change.
 4. **`public/locales/en.json` and `nl.json`:** `mini.<id>.title`, `msg.mini<Id>`, `tv.<id>Intro` and `ph.<id>Intro`, plus the game's own texts.
 5. **Test it:**
-   - `node scripts/bots.js --only <id>`.
-   - Play it in the browser.
-   - Then run the full `npm test`. If there are now more minigames than 15 rounds can fit, raise `ROUNDS` in `bots.js`.
+   - `node scripts/bots.js --only <id>`, then `node scripts/test-screens.js --only <id> --shots shots`, and look at the pictures.
+   - Then run the full `npm test`.
 6. **Docs:** a line in README.md (the game list) and ROADMAP.md (tick it off). Also a line here, if it has a trick worth knowing.
 
 ### Minigames with a trick worth knowing
@@ -112,10 +121,11 @@ Every so often, check that this file and the code's layout still fit how the gam
   4. Present the findings to Andrew before changing code. Updating this file alone needs no approval.
 - **Then** update the line below with today's date and the new HEAD.
 
-Last review: 2026-12-21, at commit 941cca2.
+Last review: 2026-12-21, at commit 790f7ea (findings fixed in the commits right after it).
 
 ## Saved data in `data/` (not in git)
 
+- **Saving is careful, and should stay so:** `writeJson()` in `lib/data.js` writes a new file and swaps it in. `players.backup.json` is a copy made at every start. A damaged `players.json` is kept as `players.damaged-<date>.json`, and the backup is used.
 - **`players.json`:** players saved by name, with a level per learning language (`{ "levels": { "nl": 3 } }`). Learning progress is in `progress[lang][wordId]`.
 - **`words.json`:** the editable word list, copied from `words.default.json` on first start. Each word is a concept with a permanent `id`, a level and its form per language code, for example `{ "id": "dog", "lvl": 1, "nl": "hond", "en": "dog" }`. It can also have `img`, `tags` and `core`. `npm run update-words` adds new built-in words to an existing list.
 - **`sentences.json`:** sentences for the sentence bridge, in the same format.
@@ -131,7 +141,7 @@ Last review: 2026-12-21, at commit 941cca2.
   - Every spoken word also appears as text somewhere.
   - Tap targets are at least 44px.
   - Honour `prefers-reduced-motion`.
-  - Every timer respects "more time" (`g.seconds()` does this).
+  - Every time limit for answering respects "more time" (`g.seconds()` and `makeQuestion` do this). Not yet: the 30 seconds of Snel, snel! as a whole (each question in it does), and the waits for rolling, buying a star and choosing a way.
   - Phone screens announce changes through `UI.announce()` (a screen-reader live region), not by making the whole screen live.
 - **Text players see lives in `public/locales/<lang>.json`, never in code:**
   - **In the browser:** use `I18N.t('key', { name, n })`, or `data-i18n="key"` (and `data-i18n-aria`, `-alt`, `-title`, `-placeholder`) in HTML.

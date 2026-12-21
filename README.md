@@ -40,7 +40,7 @@ npm start
   - **De grachten (the canals):** a loop along the Amsterdam quays with two forks, where you choose a way on your phone: *langs de gracht* (the long way, more spaces) or *over de brug* (shorter, but with a red space), and later *langs de grachtenpanden* (questions) or *over de bloemenmarkt* (coins). The bridge is a drawbridge: some rounds it opens for the boats (*De brug is open!*), and then nobody can take the short way until it closes again. Landmarks along the way have their Dutch names (*de brug*, *het grachtenpand*, *de bloemenmarkt*…), and landing next to one makes the TV say it.
   - **Random:** a different board each game.
 - **On any board:** the TV zooms in on whoever is moving, characters hop from space to space, and the sky goes from day to night over the rounds (with windows lighting up along the canals). With "less movement" in the system settings, the TV doesn't zoom.
-- **Minigames:** after every round there's a minigame, taking turns between four:
+- **Minigames:** after every round there's a minigame. There are twelve:
   - **Luister goed!** The TV says a Dutch word and everyone picks its meaning. A right answer is a point, and the fastest right answer gets a bonus point.
   - **Snel, snel!** 30 seconds of questions, each at your own level.
   - **De tegelvloer** (team game): cross a river from island to island. For each stretch, the TV shows a clue like "tree", and the team spells the Dutch word (*boom*) one letter at a time, left to right. "ij" is one letter.
@@ -106,6 +106,8 @@ The game remembers how each player does on every word, and uses that to choose t
 - **End of the game:** your phone shows how many you got right, any words you now know, and the words to practise. The TV shows each player's score too.
 
 Progress is saved per player and per learning language in `data/players.json`. Levels still move with "3 right in a row" for now.
+
+The game keeps a copy of that file (`players.backup.json`) every time it starts. If `players.json` is ever damaged, for example by a power cut, the game says so, keeps the damaged file and carries on from the copy.
 
 ## Sounds
 
@@ -236,7 +238,11 @@ npm test
 
 To try one minigame, press its ▶ in the lobby's **Minigames** list (minigame mode). (`DP_MINIGAMES=floor,bridge` sets which minigames new rooms start with, for testing.)
 
-`npm test` first checks the translation files (every key the code uses exists, and every language has the same keys and placeholders as English). Then it checks the spaced repetition with a simulated learner (`scripts/test-progress.js`). Then it starts its own server on a spare port with a temporary data folder and plays a whole game with bot players. It checks that every minigame runs, pausing freezes the game, a late player can join, progress is saved, and the game returns to the lobby. That takes a few minutes. It never touches `data/` or a game that's running.
+`npm test` takes about 8 minutes and never touches `data/` or a game that's running. It does this:
+
+1. **Quick checks** (under a minute, also on their own with `npm run quick`): mistakes in the code, missing translations, clashing styles, the spaced repetition, the verbs, and the safety of saved progress.
+2. **A whole game with bots:** every minigame runs, pausing freezes the game, a late player can join, progress is saved, and the game returns to the lobby.
+3. **The screens** (also on their own with `npm run screens`): every minigame and a short board game in Edge or Chrome, looking for errors, text that doesn't fit and animations that misbehave. Skipped if neither browser is installed.
 
 To test one minigame quickly: `node scripts/bots.js --only hide` (or several: `--only hide,lingo`). Other options: `--players 5 --rounds 8 --board classic`.
 
@@ -251,7 +257,8 @@ To test one minigame quickly: `node scripts/bots.js --only hide` (or several: `-
 I used Socket.IO, not a game framework like Colyseus, because a turn-based party game doesn't need one. Socket.IO keeps everything in plain JavaScript with no build step, and it reconnects phones automatically when a screen locks.
 
 Ideas for later:
-- More minigames
-- Board events
+- More minigames and boards
 - Your flashcard decks as extra word lists
 - Sound effects recorded by the family
+
+The full list is in [ROADMAP.md](ROADMAP.md).

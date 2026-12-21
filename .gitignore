@@ -3,3 +3,4 @@ data/
 *.zip
 _to_delete/
 .env
+shots/
