@@ -12,10 +12,11 @@ A Mario Party-style language-learning game for a family. The board runs on a TV 
 
 ## Testing
 
-- **`npm test`** runs three checks, in order:
+- **`npm test`** runs four checks, in order:
   - `scripts/check-locales.js`: every text key the code uses exists, in every language, with the same placeholders.
   - `scripts/test-progress.js`: spaced repetition, with a simulated learner.
-  - `scripts/bots.js`: starts its own server (spare port, temp data folder) and plays a 15-round game with bots on De grachten. Every minigame runs, plus pause, a late joiner, a removed player, saved progress and back to the lobby. It takes a few minutes.
+  - `scripts/test-verbs.js`: every verb in `minigames/verbs.nl.js` against its explanation, and the answer options.
+  - `scripts/bots.js`: starts its own server (spare port, temp data folder) and plays a 15-round game with bots on De grachten. Every minigame runs, plus duels, the drawbridge, pause (from the TV and from phones), a late joiner, a removed player, the practice round, saved progress, back to the lobby, and minigame mode. It takes a few minutes.
 - **One minigame, quickly:** `node scripts/bots.js --only hide` (or `--only hide,lingo`). Other options: `--players`, `--rounds`, `--board`, `--speed`.
 - **Screens:** the bots don't look at the pages. For anything visual, also play a round with `GAME_SPEED=4`, the TV and two phones (two browser tabs work).
 - **Sound problems:** `/soundcheck.html` tests the TV's audio and voice. Check the TV's mute (the M key) first: last time, that was it.
@@ -35,10 +36,16 @@ A Mario Party-style language-learning game for a family. The board runs on a TV 
   - Which file requires which: `sockets` → `game` → `questions` → `rooms` → `players` → `rules`. A file never requires one to its left, so there are no require loops.
 - **Each room has a game clock**, `clock(r)`, which stops while the game is paused. Use `sleep(r, ms)`, `wait(r, key, ms)` and `clock(r)` for game timing, never `setTimeout` or `Date.now()`, or that timer won't freeze when the game is paused.
 - **`r.gen` changes when a game ends or returns to the lobby.** Long-running game code checks `alive()` after every `await`.
+- **Waiting for the TV's voice:** `speak(r, text)` (or `g.speak`) says something on the TV and waits until the TV reports it finished (`host:said`, at most 7 s). Use it before anything that would cut the voice off, such as names before a duel. `tv(r, { say })` just speaks and carries on.
+- **Waiting for everyone:** when a minigame waits for each player (Vervoeg!'s Ready), set `r.onSkip` so the TV's Skip/Next button can move on. `setUp()` and `toLobby()` clear it.
+- **Pausing** works from the TV and from any phone. A change is ignored for `PAUSE_SETTLE` (1.2 s) after the last one, so two people tapping at once don't flip it back and forth.
+- **Minigame mode** (`host:play` → `runMinigame()`): one minigame with the players in the lobby, 5 coins each, straight back to the lobby. `r.solo` is the minigame's id. It never shows the board. Learning progress still counts.
 - **`minigames/`:** one file per minigame: its rules, on the server. `minigames/index.js` lists them and describes the shape of a minigame. `run(g)` gets the game context, `gameContext()` in `lib/game.js`.
 - **`public/games/`:** one file per minigame screen: what the TV and the phones show. `Games` in `public/common.js` describes the shape. The server sends them all as `/games.js`. Screens that aren't minigames live here too (`pass.js`). The tile floor and the sentence bridge share one screen (`crossing.js`) and one engine (`minigames/crossing.js`).
 - **`public/tv.html`, `tv.js`:** the TV. Lobby, board, standings, the minigame intro and results, the shared (community) sounds and the Dutch voice.
-- **`public/phone.html`, `phone.js`:** the controller. Each player's own sounds and vibration play here.
+  - `#stage` is a full-screen layer over the board. It's used for the intro, games whose screen is `full`, minigame mode, and the results (`miniend`, `end`). Everything else is the centre panel `#center` over the board.
+  - **`#stage` is redrawn on every state update** (at least once a second while a timer runs). A CSS animation on something in it replays on every redraw, so animate only on the draw where the thing is new (see `shownGuess` in `public/games/hide.js`).
+- **`public/phone.html`, `phone.js`:** the controller. Each player's own sounds and vibration play here. Also the pause button and the "Practise my tricky words" round in My words (`p:practice`, handled by `practiceNext()`/`practiceAnswer()` in `lib/questions.js`: no coins or levels).
 - **`public/common.js`:** shared by both pages. Characters (SVG faces), sound effects (Web Audio, no files), the `Voice` helper, and the `Games` registry.
 - **`public/music.js`:** background music for the TV (a small Web Audio sequencer). `track()` in `tv.js` picks the track: a minigame's own `music`, or `MUSIC` for the board.
 - **The rest of `lib/`:**
@@ -80,7 +87,7 @@ A Mario Party-style language-learning game for a family. The board runs on a TV 
 - **Woordregen** (`rain`): every update carries `rain.now` (the game clock). The TV places each word from its age, so the words keep falling smoothly and stop when paused.
 - **Teken het** (`draw`): the drawer's strokes go straight to the TV as `tv({ ink })`, kept out of the state. The TV's `Ink` keeps them, so redrawing the screen doesn't lose the drawing.
 - **Vervoeg!** (`conj`): the forms come from `minigames/verbs.nl.js`, written by hand; the rules only *explain* them. `scripts/test-verbs.js` (part of `npm test`) checks that each verb's explanation builds exactly its stem and forms, so add verbs there with their `why`, and run it.
-- **Verstoppertje** (`hide`): the scene is written in Dutch, so it has `learning: ['nl']` and `nextMinigame()` (in `lib/game.js`) skips it in other rooms.
+- **Verstoppertje** (`hide`): the scene is written in Dutch, so it has `learning: ['nl']` and `nextMinigame()` (in `lib/game.js`) skips it in other rooms. Each round is a room or a garden (`scene`), and each thing lists the scenes it fits in. The TV shows only the latest guess; the full warm/cold list is on the phones.
 
 ### The board
 
@@ -92,6 +99,20 @@ A Mario Party-style language-learning game for a family. The board runs on a TV 
 ### Easter egg
 
 `seasonPass()` in `lib/game.js` shows a joke "Gouden Klomp Pass" store screen once, after the first turn of any player whose name contains "Aydan" (he asked whether the game would get a season pass). Nothing can be bought. Either button, or Skip, carries on. It's remembered as `seasonPass: true` in that player's profile in `data/players.json`; delete that to see it again. Keep it out of README.md, so it stays a surprise.
+
+## Housekeeping review
+
+Every so often, check that this file and the code's layout still fit how the game has grown. It's cheap, and it keeps the next session from working from stale notes.
+
+- **When:** at the start of a session, run `git log --oneline <hash>..HEAD | wc -l` with the hash below. At 15 commits or more, do the review before (or alongside) the next task. Also do it after adding three or more minigames in a row, or when any one file passes about 700 lines.
+- **What:**
+  1. Read this file against the code. Fix anything stale, and add tricks learnt since (a bug that took a while to find is usually one).
+  2. Look at file sizes (`wc -l lib/*.js public/*.js minigames/*.js public/games/*.js`) and repeated code across minigames. Suggest a split or a shared helper only where it would make the next change easier.
+  3. Check README.md and ROADMAP.md are current.
+  4. Present the findings to Andrew before changing code. Updating this file alone needs no approval.
+- **Then** update the line below with today's date and the new HEAD.
+
+Last review: 2026-12-21, at commit 941cca2.
 
 ## Saved data in `data/` (not in git)
 
