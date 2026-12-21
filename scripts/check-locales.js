@@ -45,6 +45,7 @@ const patterns = [
   /\bfx\([^)]*?'([a-z]+\.[\w.]+)'/g,
   /\bk:\s*'([a-z]+\.[\w.]+)'/g,
   /\bmsg:\s*'([a-z]+\.[\w.]+)'/g,
+  /\bcol:\s*'([a-z]+\.[\w.]+)'/g, // Vervoeg!'s rule labels
   /data-i18n(?:-\w+)?="([^"]+)"/g,
   /\?\s*'([a-z]+\.[A-Za-z][\w.]*)'\s*:\s*'([a-z]+\.[A-Za-z][\w.]*)'/g,
 ];
@@ -61,7 +62,7 @@ for (const f of files) {
   }
 }
 
-const dynamic = /^(level\.|lang\.|topic\.|board\.|mini\.\w+\.title$|tv\.\w+Intro$|ph\.\w+Intro$)/; // keys built from a level, language code or minigame id
+const dynamic = /^(level\.|lang\.|topic\.|board\.|conj\.(note|pron)\.|mini\.\w+\.title$|tv\.\w+Intro$|ph\.\w+Intro$)/; // keys built from a level, language code or minigame id
 const unused = Object.keys(en).filter(k => !used.has(k) && !dynamic.test(k) && k !== 'ordinal');
 if (unused.length) console.log('Not found in the code (fine if built at run time):\n  ' + unused.join('\n  '));
 

@@ -79,6 +79,7 @@ A Mario Party-style language-learning game for a family. The board runs on a TV 
 - **Crossings** (`floor`, `bridge`, phase `tiles`): everyone has to pick the same piece, and keep it for `AGREE_MS`, before it lands. The countdown stops while a piece is reeled in.
 - **Woordregen** (`rain`): every update carries `rain.now` (the game clock). The TV places each word from its age, so the words keep falling smoothly and stop when paused.
 - **Teken het** (`draw`): the drawer's strokes go straight to the TV as `tv({ ink })`, kept out of the state. The TV's `Ink` keeps them, so redrawing the screen doesn't lose the drawing.
+- **Vervoeg!** (`conj`): the forms come from `minigames/verbs.nl.js`, written by hand; the rules only *explain* them. `scripts/test-verbs.js` (part of `npm test`) checks that each verb's explanation builds exactly its stem and forms, so add verbs there with their `why`, and run it.
 - **Verstoppertje** (`hide`): the scene is written in Dutch, so it has `learning: ['nl']` and `nextMinigame()` (in `lib/game.js`) skips it in other rooms.
 
 ### The board

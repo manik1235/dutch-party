@@ -473,10 +473,13 @@ function renderGame() {
   $('pause').hidden = st.phase === 'end';
   // Minigame instructions, and most minigames (see public/games/), replace the board with a full-size screen.
   const game = Games.at(st.phase);
-  const full = st.phase === 'intro' || !!(game && game.tv && game.tv.full);
+  // In minigame mode the board never shows: games that usually sit in the board's centre panel (and
+  // the results) get the whole screen instead.
+  const ownScreen = st.phase === 'intro' || !!(game && game.tv && game.tv.full);
+  const full = ownScreen || !!st.solo;
   $('board').hidden = full;
   $('stage').hidden = !full;
-  if (full) $('stage').innerHTML = st.phase === 'intro' ? introScreen(st) : game.tv.screen(st);
+  if (full) $('stage').innerHTML = st.phase === 'intro' ? introScreen(st) : ownScreen ? game.tv.screen(st) : `<div class="center">${center()}</div>`;
   if (full && game && game.tv.after) game.tv.after($('stage'), st);
   renderBoard();
   $('round').textContent = st.solo ? t('tv.soloMode') : t('tv.round', { n: Math.min(st.round, st.rounds), total: st.rounds });
@@ -491,9 +494,9 @@ function renderGame() {
   }).join('');
   // Only redraw when something changed, so a button isn't replaced while someone is tapping it.
   if (standings !== $('standings').dataset.h) { $('standings').innerHTML = standings; $('standings').dataset.h = standings; }
-  $('center').innerHTML = center();
+  if (!st.solo) $('center').innerHTML = center();
   // A long word (welterusten, ziekenhuis…) shrinks to fit the panel instead of spilling out of it.
-  $('center').querySelectorAll('.word').forEach(el => {
+  document.querySelectorAll('.center .word').forEach(el => {
     el.style.fontSize = '';
     const room = el.clientWidth, need = el.scrollWidth;
     if (need > room) el.style.fontSize = (parseFloat(getComputedStyle(el).fontSize) * room / need * 0.96) + 'px';
@@ -589,8 +592,11 @@ Object.assign(UI, {
   clueSize: text => (text.length <= 22 ? '' : text.length <= 40 ? 'm' : 's'),
 });
 
-$('center').onclick = e => {
+// The centre panel's buttons, on the board or full size (minigame mode).
+const centreClick = e => {
   if (e.target.closest('#tolobby')) sock.emit('host:lobby');
   if (e.target.closest('#again')) sock.emit('host:again');
 };
+$('center').onclick = centreClick;
+$('stage').addEventListener('click', centreClick);
 }

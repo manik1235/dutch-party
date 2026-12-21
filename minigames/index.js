@@ -28,6 +28,7 @@ module.exports = [
   require('./lingo'),
   require('./draw'),
   require('./hide'),
+  require('./conj'),
   require('./floor'),
   require('./bridge'),
   require('./koken'),

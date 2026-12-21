@@ -6,7 +6,7 @@
   "private": true,
   "scripts": {
     "start": "node server.js",
-    "test": "node scripts/check-locales.js && node scripts/test-progress.js && node scripts/bots.js",
+    "test": "node scripts/check-locales.js && node scripts/test-progress.js && node scripts/test-verbs.js && node scripts/bots.js",
     "update-words": "node scripts/update-words.js"
   },
   "engines": {
