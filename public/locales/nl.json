@@ -69,7 +69,6 @@
   "tv.joinLate": "Nieuwe spelers doen mee vanaf de volgende beurt.",
   "tv.close": "Sluiten",
   "tv.paused": "Gepauzeerd",
-  "tv.pausedText": "Alles staat stil tot je verdergaat.",
   "tv.round": "Ronde {n} van {total}",
   "tv.rollOnPhone": "Gooi de dobbelsteen op je telefoon",
   "tv.moves": {
@@ -163,7 +162,6 @@
   "ph.done": "Klaar",
   "ph.tapSound": "Tik om het geluid aan te zetten",
   "ph.paused": "Gepauzeerd",
-  "ph.pausedText": "Het spel gaat verder zodra de tv verdergaat.",
   "ph.in": "Je doet mee!",
   "ph.pick": "Kies je figuur en je niveau, en wacht tot de tv begint.",
   "ph.easier": "Makkelijker",

@@ -195,6 +195,8 @@ function bot(code, name) {
   const host = connect();
   let firstState = null;
   host.on('state', s => { firstState = s; });
+  // Like a real TV: say when it has finished a line the game waits for (here at once).
+  host.on('tv', o => { if (o.key) host.emit('host:said', o.key); });
   const st0 = () => firstState;
   const { code } = await emit(host, 'host:create', null);
   log('room ' + code);

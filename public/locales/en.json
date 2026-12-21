@@ -72,7 +72,6 @@
   "tv.joinLate": "New players start on the next turn.",
   "tv.close": "Close",
   "tv.paused": "Paused",
-  "tv.pausedText": "Everything is frozen until you carry on.",
   "tv.round": "Round {n} of {total}",
   "tv.rollOnPhone": "Roll the dice on your phone",
   "tv.moves": {
@@ -166,7 +165,6 @@
   "ph.done": "Done",
   "ph.tapSound": "Tap to turn on sound",
   "ph.paused": "Paused",
-  "ph.pausedText": "The game carries on when the TV resumes.",
   "ph.in": "You’re in!",
   "ph.pick": "Pick your character and level, then wait for the TV to start.",
   "ph.easier": "Easier",

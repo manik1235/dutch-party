@@ -4,6 +4,12 @@ const t = I18N.t;
 
 // A bike drawn in SVG (so it always faces the finish), with the team's riders above it.
 const BIKE = c => `<svg class="bike" viewBox="0 0 64 40" aria-hidden="true"><g fill="none" stroke="#1b1f3b" stroke-width="3"><circle class="wheel" cx="13" cy="27" r="10"/><circle class="wheel" cx="51" cy="27" r="10"/></g><g fill="none" stroke="${c}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M13 27 L26 12 L44 12 L51 27 M26 12 L32 27 L44 12 M32 27 L13 27"/><path d="M24 7 h8 M44 12 l-2 -6 h6"/></g></svg>`;
+// The canal between the lanes, with a duck and a boat drifting along. The screen is redrawn on every
+// update, which would restart their drift each time (they'd jump back), so each one's place in its
+// drift comes from the clock instead.
+const drift = secs => `animation-delay:-${((Date.now() / 1000) % secs).toFixed(2)}s`;
+const canal = () => `<div class="canal" aria-hidden="true"><span style="${drift(30)}">🦆</span><span style="${drift(45)}">⛵</span></div>`;
+
 function raceScreen(s) {
   const c = s.mini.race;
   if (!c) return `<div class="xwait"><h2>${esc(t('mini.race.title'))}</h2></div>`;
@@ -15,7 +21,7 @@ function raceScreen(s) {
         <div class="lname"><b>${tm.emblem} ${esc(tm.name)}</b><span>${Math.round(tm.pos)}%</span></div>
         <div class="road"><div class="rider${wob}${won}" style="left:${(3 + tm.pos * 0.86).toFixed(1)}%"><div class="riders">${riders}</div>${BIKE(tm.colour)}</div><div class="finish" aria-hidden="true"></div></div>
       </div>`;
-  }).join('<div class="canal" aria-hidden="true"><span>🦆</span><span>⛵</span></div>');
+  }).join(canal());
   const winner = c.winner && c.winner !== 'tie' ? c.teams.find(x => x.id === c.winner) : null;
   const status = c.winner ? `<p class="xstat ok">${esc(winner ? t('msg.raceWins', { team: winner.name }) : t('msg.raceTie'))}</p>` : `<p class="xstat">${esc(t('tv.raceHint'))}</p>`;
   return `<div class="xhead">
@@ -74,7 +80,7 @@ Games.add({
 .rider.won .riders{animation:dance .7s ease-in-out infinite}
 .canal{height:4.6vmin;border-radius:1vmin;background:linear-gradient(#3b82c8,#2563a6);position:relative;overflow:hidden}
 .canal span{position:absolute;top:.4vmin;font-size:3.2vmin;animation:drift 30s linear infinite;transform:scaleX(-1)}
-.canal span:last-child{animation-duration:45s;animation-delay:-20s}
+.canal span:last-child{animation-duration:45s}
 @media (prefers-reduced-motion:reduce){.rider .wheel,.canal span,.rider.won .riders{animation:none}}`,
     full: true,
     screen: raceScreen,

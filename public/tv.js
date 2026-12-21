@@ -74,9 +74,12 @@ async function say(text, repeat) {
 sock.on('tv', o => {
   // Game screens may want these too (like Teken het's ink, which arrives this way).
   Games.all().forEach(g => { if (g.tv && g.tv.onTv) g.tv.onTv(o); });
-  if (!started) return;
+  // o.key: the game waits for this line to be said, so tell it when it's done (or at once, if there's no sound yet).
+  const said = () => { if (o.key) sock.emit('host:said', o.key); };
+  if (!started) return said();
   if (o.s) SFX.play(o.s);
-  if (o.say) setTimeout(() => say(o.say, o.repeat), o.delay || 0);
+  if (o.say) setTimeout(() => say(o.say, o.repeat).then(said), o.delay || 0);
+  else said();
 });
 
 // Voice names are long ("Microsoft Fenna Online (Natural) - Dutch (Netherlands)"), so show a short label.
@@ -388,7 +391,7 @@ function renderBoard() {
     const open = !!st.bridgeOpen;
     b.bridge.spaces.forEach(i => $('sp' + i).classList.toggle('shut', open));
     let sign = $('bridgesign');
-    if (!sign) { $('board').insertAdjacentHTML('beforeend', `<div class="bridgesign" id="bridgesign" style="left:${b.bridge.x}%;top:${b.bridge.y}%"></div>`); sign = $('bridgesign'); }
+    if (!sign) { $('board').insertAdjacentHTML('beforeend', `<div class="bridgesign${b.bridge.x > 70 ? ' edge' : ''}" id="bridgesign" style="left:${b.bridge.x}%;top:${b.bridge.y}%"></div>`); sign = $('bridgesign'); }
     sign.hidden = !open;
     const html = `<span class="bsi">🚧</span><span class="bst" lang="nl">De brug is open${I18N.lang === 'nl' ? '' : `<small>= ${esc(t('tv.bridgeOpenMeans'))}</small>`}</span>`;
     if (open && sign.innerHTML !== html) sign.innerHTML = html;
@@ -474,6 +477,12 @@ function renderGame() {
   // Only redraw when something changed, so a button isn't replaced while someone is tapping it.
   if (standings !== $('standings').dataset.h) { $('standings').innerHTML = standings; $('standings').dataset.h = standings; }
   $('center').innerHTML = center();
+  // A long word (welterusten, ziekenhuis…) shrinks to fit the panel instead of spilling out of it.
+  $('center').querySelectorAll('.word').forEach(el => {
+    el.style.fontSize = '';
+    const room = el.clientWidth, need = el.scrollWidth;
+    if (need > room) el.style.fontSize = (parseFloat(getComputedStyle(el).fontSize) * room / need * 0.96) + 'px';
+  });
 }
 
 // "What does this mean in English?" when the prompt is in the language being learned, otherwise

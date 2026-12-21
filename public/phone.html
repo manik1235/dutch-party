@@ -105,7 +105,6 @@ label{display:grid;gap:6px;font-weight:700;color:var(--soft)}
 @keyframes toast{0%{opacity:0;transform:translate(-50%,20px) scale(.8)}12%{opacity:1;transform:translate(-50%,0) scale(1.05)}20%{transform:translate(-50%,0) scale(1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-20px)}}
 #pz{position:fixed;inset:0;z-index:7;display:grid;place-items:center;text-align:center;background:rgba(5,12,30,.85);padding:24px}
 #pz h2{font-size:52px;font-weight:800;color:var(--gold);line-height:1}
-#pz p{color:var(--soft);margin-top:8px;font-size:18px}
 body.paused .timer i{animation-play-state:paused}
 .sound{position:fixed;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));background:var(--or);color:#1b1200;border:0;border-radius:16px;min-height:52px;font-weight:800;font-size:18px;z-index:8}
 </style>
@@ -186,7 +185,7 @@ select{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:
 </div>
 <div id="sr" class="sr" role="status" aria-live="polite"></div>
 <button class="sound" id="snd" hidden data-i18n="ph.tapSound"></button>
-<div id="pz" hidden><div><h2 data-i18n="ph.paused"></h2><p data-i18n="ph.pausedText"></p></div></div>
+<div id="pz" hidden><div><h2 data-i18n="ph.paused"></h2></div></div>
 
 <script src="/socket.io/socket.io.js"></script>
 <script src="/common.js"></script>
