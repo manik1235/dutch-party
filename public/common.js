@@ -159,7 +159,20 @@ const Voice = (() => {
 //              click() gets taps on the phone's screen while this game is on.
 // UI is filled in by the page (tv.js or phone.js) with what the screens need: the state, the socket,
 // player lookups, re-rendering and so on. Each game file is wrapped in { } so its names stay its own.
-const UI = {};
+const UI = {
+  // How long ago (in ms) this screen first saw `key`: for things that show for a moment after something
+  // happened. Never compare a time from the server with Date.now() here: a phone's or TV's clock can be
+  // well off the server's. Use the server's time only as part of the key.
+  age(key) {
+    const now = performance.now();
+    if (!UI.ages.has(key)) {
+      UI.ages.set(key, now);
+      if (UI.ages.size > 300) UI.ages.delete(UI.ages.keys().next().value);
+    }
+    return now - UI.ages.get(key);
+  },
+  ages: new Map(),
+};
 const Games = (() => {
   const byPhase = {};
   const page = document.documentElement.dataset.page; // 'tv' or 'phone'

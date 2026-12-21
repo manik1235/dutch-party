@@ -391,7 +391,7 @@ function renderBoard() {
   }
   if (free) {
     // A landmark just named: it pops, and shows its meaning too.
-    const lm = st.landmark && Date.now() - st.landmark.at < 3500 ? st.landmark.i : -1;
+    const lm = st.landmark && UI.age('landmark:' + st.landmark.at) < 3500 ? st.landmark.i : -1;
     b.landmarks.forEach((l, k) => {
       const el = $('lm' + k);
       const on = k === lm;
@@ -464,6 +464,27 @@ $('standings').onclick = e => {
   setTimeout(() => { if (kickArmed.id === id) { kickArmed = { id: null, until: 0 }; if (st && st.phase !== 'lobby') renderGame(); } }, 3100);
 };
 
+// Redrawing a screen makes new elements, and a new element's CSS animations start from the beginning: with
+// a redraw every second for the timer, everything would keep popping. So animations that were already on
+// screen carry on where they were (or stay finished). It's the same animation if it's on the same place, with the
+// same classes and text, in one redraw after another. Animations with their own animation-delay in
+// a style attribute time themselves, and are left alone.
+const motion = new Map(); // per redrawn element: animation -> when it started
+function keepMotion(root) {
+  const was = motion.get(root) || new Map(), now = performance.now(), is = new Map();
+  for (const a of root.getAnimations({ subtree: true })) {
+    const el = a.effect && a.effect.target;
+    if (!a.animationName || !el || el === root || el.style.animationDelay) continue;
+    let where = '';
+    for (let x = el; x && x !== root; x = x.parentElement) where += [...x.parentElement.children].indexOf(x) + '.';
+    const key = [where, el.className.baseVal == null ? el.className : el.className.baseVal, a.effect.pseudoElement, a.animationName, el.textContent].join('|');
+    const from = was.has(key) ? was.get(key) : now;
+    is.set(key, from);
+    if (from < now) a.currentTime = now - from;
+  }
+  motion.set(root, is);
+}
+
 function renderGame() {
   // Keep the TV's question timer in step with pauses.
   if (st.paused && !tvPausedAt) { tvPausedAt = Date.now(); Voice.stop(); }
@@ -481,6 +502,7 @@ function renderGame() {
   $('stage').hidden = !full;
   if (full) $('stage').innerHTML = st.phase === 'intro' ? introScreen(st) : ownScreen ? game.tv.screen(st) : `<div class="center">${center()}</div>`;
   if (full && game && game.tv.after) game.tv.after($('stage'), st);
+  if (full) keepMotion($('stage')); else motion.delete($('stage'));
   renderBoard();
   $('round').textContent = st.solo ? t('tv.soloMode') : t('tv.round', { n: Math.min(st.round, st.rounds), total: st.rounds });
   $('msg').textContent = I18N.msg(st.msg);
@@ -496,7 +518,7 @@ function renderGame() {
   }).join('');
   // Only redraw when something changed, so a button isn't replaced while someone is tapping it.
   if (standings !== $('standings').dataset.h) { $('standings').innerHTML = standings; $('standings').dataset.h = standings; }
-  if (!st.solo) $('center').innerHTML = center();
+  if (!st.solo) { $('center').innerHTML = center(); keepMotion($('center')); }
   // A long word (welterusten, ziekenhuis…) shrinks to fit the panel instead of spilling out of it.
   document.querySelectorAll('.center .word').forEach(el => {
     el.style.fontSize = '';

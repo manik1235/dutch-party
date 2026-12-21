@@ -68,8 +68,45 @@ async function savedPlayers() {
   await srv.stop();
 }
 
+async function oddNames() {
+  console.log('Odd names');
+  const srv = await start(tmp());
+  for (const n of ['constructor', '__proto__', 'toString']) {
+    const { reply } = await srv.join(n);
+    check(reply && reply.ok && !srv.exited, `"${n}" can join`);
+  }
+  await srv.stop();
+}
+
+// A player who lost their connection is removed by the TV while the game waits for them: it goes on.
+async function removedWhileWaiting() {
+  console.log('Removing a player the game is waiting for');
+  const srv = await start(tmp());
+  srv.host.emit('host:settings', { board: 'grachten', minigames: [], rounds: 15 });
+  const all = [];
+  for (const n of ['Aydan', 'Bram', 'Cas', 'Daan']) {
+    const b = await srv.join(n);
+    all.push(b);
+    b.s.on('state', x => {
+      if (x.phase === 'turn' && x.turn === b.pid) setTimeout(() => b.s.emit('p:roll'), 20);
+      if (x.phase === 'star' && x.turn === b.pid) b.s.emit('p:star', false);
+    });
+    b.s.on('q', q => b.s.emit('p:answer', { id: q.id, choice: 0 }));
+  }
+  srv.host.emit('host:start');
+  const remove = async pid => { all.find(b => b.pid === pid).s.disconnect(); await pause(150); srv.host.emit('host:kick', pid); };
+  await until(() => srv.st.phase === 'pass', 30000);
+  if (srv.st.phase === 'pass') { await remove(srv.st.pass.pid); check(await until(() => srv.st.phase !== 'pass', 20000) < 1500, 'during the store joke'); }
+  await until(() => srv.st.phase === 'fork' || srv.st.phase === 'end', 60000);
+  if (srv.st.phase === 'fork') { const f = srv.st.fork; await remove(f.pid); check(await until(() => !srv.st.fork, 25000) < 1500, 'while choosing a way at a fork'); }
+  check(!srv.exited, 'the server is still running');
+  await srv.stop();
+}
+
 (async () => {
   await savedPlayers();
+  await oddNames();
+  await removedWhileWaiting();
   console.log(failed ? `Server checks: ${failed} problem(s).` : 'Server checks passed.');
   process.exit(failed ? 1 : 0);
 })().catch(e => { console.log(e); process.exit(1); });

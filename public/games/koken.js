@@ -82,8 +82,7 @@ function drawKitchen() {
     const b = [...document.querySelectorAll('#main [data-ing]')].find(x => x.querySelector('span').textContent === ev.img);
     if (b) { b.classList.remove('ok', 'no'); void b.offsetWidth; b.classList.add(ev.type === 'in' ? 'ok' : 'no'); }
   }
-  const busy = ev && (ev.type === 'done' || ev.type === 'burnt') && Date.now() - ev.at < 2500;
-  document.querySelectorAll('#main [data-ing]').forEach(b => { b.disabled = !!busy; });
+  document.querySelectorAll('#main [data-ing]').forEach(b => { b.disabled = !!(c && c.busy); });
   UI.$('kstat').textContent = !ev ? '' : ev.type === 'done' ? t('tv.dishDone', { dish: ev.name }) : ev.type === 'burnt' ? t('tv.burnt') : ev.type === 'wrong' && ev.by === p.id ? t(ev.enough ? 'tv.tooMuch' : 'tv.mess') : '';
 }
 

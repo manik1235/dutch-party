@@ -19,7 +19,7 @@ function rainScreen(s) {
   const players = s.players.map(x => {
     const tp = c.topics[x.id];
     const last = c.last[x.id];
-    const flash = last && Date.now() - last.at < 900 ? (last.ok ? ' ok' : ' no') : '';
+    const flash = last && UI.age(`rain:${x.id}:${last.at}`) < 900 ? (last.ok ? ' ok' : ' no') : '';
     return `<div class="rp${flash}">${face(x.animal, 48)}<div><b>${esc(x.name)}</b><small>${tp ? esc(t('topic.' + tp)) : ''}</small></div><span class="rscore">${s.mini.scores[x.id] || 0}</span></div>`;
   }).join('');
   return `<div class="xhead">

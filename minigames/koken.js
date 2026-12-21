@@ -69,7 +69,7 @@ module.exports = {
     const end = g.clock() + g.seconds(SECONDS);
     r.phase = 'cook';
     r.msg = g.M('msg.tilesGo');
-    const cook = r.mini.cook = { dish: null, lines: [], hands: {}, deal: null, mess: 0, maxMess: MESSES, dishes: 0, pot: [], event: null };
+    const cook = r.mini.cook = { dish: null, lines: [], hands: {}, deal: null, mess: 0, maxMess: MESSES, dishes: 0, pot: [], event: null, busy: false };
     const event = (type, extra) => { cook.event = Object.assign({ type, at: Date.now() }, extra || {}); };
 
     // Deals the recipe's ingredients and a few others over the connected phones.
@@ -115,23 +115,23 @@ module.exports = {
     try {
       newDish();
       g.push();
-      let busy = false; // between dishes
+      // cook.busy: between dishes, when nobody can tap (the phones' buttons are off).
       let progress = g.clock();
       let over = false; // time's up (a dish that finishes after that doesn't start a new one)
       await g.taps({
         until: end,
         every: 200,
         onTick() {
-          if (busy) return;
+          if (cook.busy) return;
           // Someone who lost their connection still holds ingredients: deal again.
           const away = Object.keys(cook.hands).some(id => { const p = g.players().find(x => x.id === id); return !p || !p.sock; });
           const missing = g.players().some(p => p.sock && !cook.hands[p.id]);
           if (away || missing) { deal(); g.push(); }
           if (g.clock() - Math.max(progress, lastNudge) > NUDGE_MS / g.SPEED) sayRecipe(false);
         },
-        onLeave() { if (!busy) { deal(); g.push(); } },
+        onLeave() { if (!cook.busy) { deal(); g.push(); } },
         async onTap(p, o) {
-          if (busy || o.id !== cook.deal) return;
+          if (cook.busy || o.id !== cook.deal) return;
           const item = (cook.hands[p.id] || [])[o.i];
           if (!item) return;
           const line = cook.lines.find(l => l.id === item.id && l.got < l.need);
@@ -144,7 +144,7 @@ module.exports = {
             g.fx(p, 'coin');
             if (cook.lines.every(l => l.got >= l.need)) {
               // The dish is ready.
-              busy = true;
+              cook.busy = true;
               cook.dishes++;
               event('done', { img: cook.dish.img, name: cook.dish.name });
               g.tv({ s: 'fanfare', say: cook.dish.name, lang: learn, delay: 500 });
@@ -152,7 +152,7 @@ module.exports = {
               g.push();
               await g.sleep(2600);
               if (over || !alive()) return;
-              busy = false;
+              cook.busy = false;
               progress = g.clock();
               newDish();
             }
@@ -165,13 +165,13 @@ module.exports = {
           g.tv({ s: 'boo' });
           g.fx(p, 'lose');
           if (cook.mess >= MESSES) {
-            busy = true;
+            cook.busy = true;
             event('burnt', { img: cook.dish.img, name: cook.dish.name });
             g.tv({ s: 'aww' });
             g.push();
             await g.sleep(2600);
             if (over || !alive()) return;
-            busy = false;
+            cook.busy = false;
             progress = g.clock();
             newDish();
           }

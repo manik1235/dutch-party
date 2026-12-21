@@ -12,21 +12,15 @@ const HINT_NL = { thing: 'Warm! Goed voorwerp.', prep: 'Warm! Goed woordje.', co
 // Where the four things stand: x across the scene, y where they touch the floor (both %), size in vmin.
 // Further back (higher up) is a little smaller.
 const SPOTS = [{ x: 17, y: 70, s: 21 }, { x: 40, y: 86, s: 19 }, { x: 62, y: 66, s: 20 }, { x: 84, y: 84, s: 18 }];
-// The TV redraws every second (for the timer), so the latest-guess tag only pops in on the draw where
-// that guess is new; after that it stays still.
-let shownGuess = '';
 function hideScene(c) {
   const hider = UI.player(c.hider);
   const at = c.reveal ? c.spots[c.reveal.spot] : null;
   const last = [...c.tries].reverse().find(tr => tr.spot != null);
   const lastSpot = last && !c.reveal ? c.spots[last.spot] : null;
-  const guessKey = lastSpot ? `${c.hider}|${c.tries.length}|${last.by}|${last.spot}` : '';
-  const isNew = guessKey !== shownGuess;
-  shownGuess = guessKey;
   const things = c.things.map((th, k) => {
     const pos = SPOTS[k % SPOTS.length];
     const who = lastSpot && lastSpot.thing === th.id && UI.player(last.by);
-    const tried = who ? `<span class="htag ${last.hint}${isNew ? ' pop' : ''}" lang="nl">${face(who.animal, 30)}${esc(lastSpot.prep)}</span>` : '';
+    const tried = who ? `<span class="htag ${last.hint}" lang="nl">${face(who.animal, 30)}${esc(lastSpot.prep)}</span>` : '';
     const here = at && at.thing === th.id && hider ? `<span class="hface at-${at.prep}">${face(hider.animal, 60)}</span>` : '';
     return `<div class="hobj${pos.x > 70 ? ' right' : ''}" style="left:${pos.x}%;top:${pos.y}%;--s:${pos.s}vmin"><span class="hemo">${th.img}</span>${here}${tried}<b class="hname" lang="nl">${esc(th.nl)}</b></div>`;
   }).join('');
@@ -116,8 +110,7 @@ Games.add({
 /* A spot around a thing, as a tag (a try) or the hider's face (the reveal). */
 .htag,.hface{position:absolute;z-index:4}
 /* The latest guess: over the thing (the floor and the name are below it). */
-.htag{left:50%;top:0;transform:translate(-50%,-115%);display:inline-flex;align-items:center;gap:.6vmin;padding:.4vmin 1.6vmin .4vmin .5vmin;border-radius:999px;font-size:3vmin;font-weight:800;white-space:nowrap;background:#1b1f3b;color:#fff;border:.35vmin solid #888}
-.htag.pop{animation:tagpop .35s ease-out}
+.htag{left:50%;top:0;transform:translate(-50%,-115%);display:inline-flex;align-items:center;gap:.6vmin;padding:.4vmin 1.6vmin .4vmin .5vmin;border-radius:999px;font-size:3vmin;font-weight:800;white-space:nowrap;background:#1b1f3b;color:#fff;border:.35vmin solid #888;animation:tagpop .35s ease-out}
 @keyframes tagpop{from{transform:translate(-50%,-115%) scale(.4);opacity:0}}
 .htag.thing,.htag.prep{border-color:#ffa94d;color:#ffd08a}
 .htag.found{border-color:#5ee08f;color:#5ee08f}

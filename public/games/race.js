@@ -39,7 +39,7 @@ function raceScreen(s) {
   if (!c) return `<div class="xwait"><h2>${esc(t('mini.race.title'))}</h2></div>`;
   const lanes = c.teams.map(tm => {
     const riders = tm.members.map(id => { const p = UI.player(id); return p ? face(p.animal, 44) : ''; }).join('');
-    const wob = c.wobble[tm.id] && Date.now() - c.wobble[tm.id] < 900 ? ' wobble' : '';
+    const wob = c.wobble[tm.id] && UI.age(`wobble:${tm.id}:${c.wobble[tm.id]}`) < 900 ? ' wobble' : '';
     const won = c.winner === tm.id ? ' won' : '';
     return `<div class="lane-r" style="--team:${tm.colour}">
         <div class="lname"><b>${tm.emblem} ${esc(tm.name)}</b><span>${Math.round(tm.pos)}%</span></div>

@@ -16,7 +16,7 @@ function duelScreen(s) {
   const side = (x, id) => {
     const won = res && res.winner === id, lost = res && res.winner && res.winner !== id;
     const tick = d.asking && x.answered ? '<i class="dtick" aria-hidden="true">✓</i>' : '';
-    return `<div class="dside${won ? ' won' : ''}${lost ? ' lost' : ''}">${face(x.animal, res ? 60 : 96)}${tick}<b>${esc(x.name)}</b>${res ? `<small>${esc(t(res.right[id] ? 'tv.duelRight' : 'tv.duelWrong'))}</small>` : ''}</div>`;
+    return `<div class="dfighter${won ? ' won' : ''}${lost ? ' lost' : ''}">${face(x.animal, res ? 60 : 96)}${tick}<b>${esc(x.name)}</b>${res ? `<small>${esc(t(res.right[id] ? 'tv.duelRight' : 'tv.duelWrong'))}</small>` : ''}</div>`;
   };
   const vs = `<div class="dvs">${side(a, d.a)}<span class="dsword" aria-hidden="true">⚔</span>${side(b, d.b)}</div>`;
   if (res) {
@@ -36,15 +36,15 @@ Games.add({
   tv: {
     css: `
 .dvs{display:flex;align-items:center;justify-content:center;gap:3vmin;margin:.6vmin 0}
-.dside{position:relative;display:grid;justify-items:center;gap:.4vmin;transition:transform .4s,opacity .4s}
-.dside b{font-size:2.8vmin}.dside small{font-size:2vmin;color:var(--soft)}
-.dside.won{transform:scale(1.15)}.dside.won b{color:var(--gold)}
-.dside.lost{opacity:.5}
+.dfighter{position:relative;display:grid;justify-items:center;gap:.4vmin;transition:transform .4s,opacity .4s}
+.dfighter b{font-size:2.8vmin}.dfighter small{font-size:2vmin;color:var(--soft)}
+.dfighter.won{transform:scale(1.15)}.dfighter.won b{color:var(--gold)}
+.dfighter.lost{opacity:.5}
 .dtick{position:absolute;top:0;right:0;background:#5ee08f;color:#0b1a3a;border-radius:50%;width:3.6vmin;height:3.6vmin;display:grid;place-items:center;font-style:normal;font-weight:900}
 .dsword{font-size:6vmin}
 .dnl{margin:.6vmin 0 0}.dmean{color:var(--soft);margin:0}
 .dword{font-size:3.4vmin;margin:.8vmin 0}.dcoins{color:var(--gold);font-size:3vmin;font-weight:800;margin:0}
-@media (prefers-reduced-motion: reduce){.dside{transition:none}}`,
+@media (prefers-reduced-motion: reduce){.dfighter{transition:none}}`,
     music: 'board', // a board moment, not a minigame
     screen: duelScreen,
   },
