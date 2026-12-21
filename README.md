@@ -53,7 +53,9 @@ npm start
   - **Verstoppertje** (one against the rest, 2 or more players): one player secretly hides in a scene with four things (*het bed, de boom, de doos*…), for example *onder het bed* or *achter de boom*. The others take turns guessing where, with four tries. After a miss the TV gives a Dutch hint: *Goed voorwerp* (right thing, wrong place word), *Goed woordje* (right place word, wrong thing) or *Koud!*. The sooner they find the hider, the more they score; the hider scores for every miss. Everyone hides once (up to three rounds). Practises *onder, op, in, achter, naast, voor*. Beginners also see what each phrase means. Only in rooms learning Dutch for now.
   - **Koken** (team game): cook as many dishes as you can. The TV shows a recipe in Dutch and reads it out (*twee eieren, melk, boter*). The ingredients are spread over the phones as pictures, with a few that aren't in the recipe. Whoever has an ingredient taps it into the pot, as many times as the recipe says. Three wrong ones and the dish burns, and a new recipe comes up. Phones at levels 1 and 2 also show each ingredient's name in your own language; higher levels see only the picture. Everyone gets 3 coins per dish, up to 12.
 
-  Choose which minigames to play with the **Minigames** field in the lobby, which opens a checklist. In **Random order** (the default) they're dealt like a shuffled deck: each one comes up once before any repeats, and never twice in a row. **In order** takes turns. The TV remembers these choices.
+  Choose which minigames to play with the **Minigames** field in the lobby, which opens a checklist. In **Random order** (the default) they're dealt like a shuffled deck: each one comes up once before any repeats, and never twice in a row. **In order** takes turns. The TV remembers these choices. You can also untick them all, for just the board.
+
+  **Minigame mode:** the ▶ next to each minigame in that list plays just that one, straight away, with everyone in the lobby, and then comes back to the lobby. It's handy for trying a game out (or testing one). Everyone starts with 5 coins, nothing carries over, and learning progress counts as usual.
 
   Before each minigame, its instructions stay on the TV until every player taps **I'm ready!** on their phone. The TV can also press **Start now**, and there's a time limit in case someone's away.
 
@@ -69,7 +71,7 @@ npm start
   - **Rewards:** coins for each island reached, plus a bonus for reaching the far side before time runs out. If time runs out first, you keep what you earned.
 - **Prizes:** 10 coins for 1st place, 5 for 2nd and 3 for 3rd. In team games, everyone gets 2 coins per island (3 in the sentence bridge), plus 4 for making it across, up to 12.
 - **Winning:** most stars wins, and coins break a tie.
-- **Pausing:** press **Pause** on the TV (or P / the space bar). Dice, questions and minigame timers all freeze, and the phones show a pause screen until you resume.
+- **Pausing:** anyone can pause: the pause button on the TV (or P / the space bar), or the one at the top of any phone. Anyone can carry on too. Right after a change, another tap is ignored for a moment, so two people pressing at once don't flip it back and forth. Dice, questions and minigame timers all freeze, and the phones show a pause screen until you resume.
 
 ## Levels
 
@@ -231,7 +233,7 @@ npm install
 npm test
 ```
 
-To try one minigame, choose only that one under **Minigames** in the lobby. (`DP_MINIGAMES=floor,bridge` sets which minigames new rooms start with, for testing.)
+To try one minigame, press its ▶ in the lobby's **Minigames** list (minigame mode). (`DP_MINIGAMES=floor,bridge` sets which minigames new rooms start with, for testing.)
 
 `npm test` first checks the translation files (every key the code uses exists, and every language has the same keys and placeholders as English). Then it checks the spaced repetition with a simulated learner (`scripts/test-progress.js`). Then it starts its own server on a spare port with a temporary data folder and plays a whole game with bot players. It checks that every minigame runs, pausing freezes the game, a late player can join, progress is saved, and the game returns to the lobby. That takes a few minutes. It never touches `data/` or a game that's running.
 

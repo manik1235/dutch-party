@@ -105,6 +105,7 @@ label{display:grid;gap:6px;font-weight:700;color:var(--soft)}
 @keyframes toast{0%{opacity:0;transform:translate(-50%,20px) scale(.8)}12%{opacity:1;transform:translate(-50%,0) scale(1.05)}20%{transform:translate(-50%,0) scale(1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-20px)}}
 #pz{position:fixed;inset:0;z-index:7;display:grid;place-items:center;text-align:center;background:rgba(5,12,30,.85);padding:24px}
 #pz h2{font-size:52px;font-weight:800;color:var(--gold);line-height:1}
+#pz .btn{margin-top:28px;min-width:200px}
 body.paused .timer i{animation-play-state:paused}
 .sound{position:fixed;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));background:var(--or);color:#1b1200;border:0;border-radius:16px;min-height:52px;font-weight:800;font-size:18px;z-index:8}
 </style>
@@ -112,6 +113,7 @@ body.paused .timer i{animation-play-state:paused}
   <div class="bar">
     <div class="who" id="who"></div>
     <div class="nums" id="nums"></div>
+    <button class="gear" id="pzbtn" data-i18n-aria="ph.pause" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg></button>
     <button class="gear" id="mywords" data-i18n-aria="ph.myWords"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v15H6.5A2.5 2.5 0 0 0 4 20.5 2.5 2.5 0 0 0 6.5 23H19v-5"/><path d="M9 8h6M9 12h4"/></svg></button>
     <button class="gear" id="gear" data-i18n-aria="ph.settings"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
   </div>
@@ -185,7 +187,7 @@ select{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:
 </div>
 <div id="sr" class="sr" role="status" aria-live="polite"></div>
 <button class="sound" id="snd" hidden data-i18n="ph.tapSound"></button>
-<div id="pz" hidden><div><h2 data-i18n="ph.paused"></h2></div></div>
+<div id="pz" hidden><div><h2 data-i18n="ph.paused"></h2><button class="btn" id="pzgo" type="button" data-i18n="ph.resume"></button></div></div>
 
 <script src="/socket.io/socket.io.js"></script>
 <script src="/common.js"></script>

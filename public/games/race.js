@@ -10,7 +10,31 @@ const BIKE = c => `<svg class="bike" viewBox="0 0 64 40" aria-hidden="true"><g f
 const drift = secs => `animation-delay:-${((Date.now() / 1000) % secs).toFixed(2)}s`;
 const canal = () => `<div class="canal" aria-hidden="true"><span style="${drift(30)}">🦆</span><span style="${drift(45)}">⛵</span></div>`;
 
+// The bikes slide to each new place. The screen is rebuilt on every update, which would make a new
+// bike appear at its new place at once, so: note where each bike is on screen just before the rebuild
+// (part-way through a slide, perhaps), and in after() start the new one there and let it slide on.
+let wasAt = {};
+function noteBikes() {
+  wasAt = {};
+  document.querySelectorAll('#stage .rider[data-team]').forEach(el => {
+    const road = el.parentElement.getBoundingClientRect(), me = el.getBoundingClientRect();
+    if (road.width) wasAt[el.dataset.team] = ((me.left + me.width / 2 - road.left) / road.width) * 100;
+  });
+}
+function slideBikes(root) {
+  root.querySelectorAll('.rider[data-team]').forEach(el => {
+    const from = wasAt[el.dataset.team], to = el.style.left;
+    if (from == null || Math.abs(from - parseFloat(to)) < 0.1) return;
+    el.style.transition = 'none';
+    el.style.left = from.toFixed(2) + '%';
+    void el.offsetWidth; // apply that position before sliding on
+    el.style.transition = '';
+    el.style.left = to;
+  });
+}
+
 function raceScreen(s) {
+  noteBikes();
   const c = s.mini.race;
   if (!c) return `<div class="xwait"><h2>${esc(t('mini.race.title'))}</h2></div>`;
   const lanes = c.teams.map(tm => {
@@ -19,7 +43,7 @@ function raceScreen(s) {
     const won = c.winner === tm.id ? ' won' : '';
     return `<div class="lane-r" style="--team:${tm.colour}">
         <div class="lname"><b>${tm.emblem} ${esc(tm.name)}</b><span>${Math.round(tm.pos)}%</span></div>
-        <div class="road"><div class="rider${wob}${won}" style="left:${(3 + tm.pos * 0.86).toFixed(1)}%"><div class="riders">${riders}</div>${BIKE(tm.colour)}</div><div class="finish" aria-hidden="true"></div></div>
+        <div class="road"><div class="rider${wob}${won}" data-team="${esc(tm.id)}" style="left:${(3 + tm.pos * 0.86).toFixed(1)}%"><div class="riders">${riders}</div>${BIKE(tm.colour)}</div><div class="finish" aria-hidden="true"></div></div>
       </div>`;
   }).join(canal());
   const winner = c.winner && c.winner !== 'tie' ? c.teams.find(x => x.id === c.winner) : null;
@@ -84,6 +108,7 @@ Games.add({
 @media (prefers-reduced-motion:reduce){.rider .wheel,.canal span,.rider.won .riders{animation:none}}`,
     full: true,
     screen: raceScreen,
+    after: root => slideBikes(root),
   },
   phone: {
     css: `

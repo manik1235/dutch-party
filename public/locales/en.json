@@ -50,7 +50,7 @@
   "tv.minigames": "Minigames",
   "tv.minisChosen": "{n} of {total} chosen",
   "tv.order": "Order",
-  "tv.minisHint": "Choose the minigames to play. At least one stays on.",
+  "tv.minisHint": "Choose the minigames to play between rounds.",
   "tv.order.shuffle": "Random order",
   "tv.order.inorder": "In order",
   "tv.team": "team",
@@ -511,5 +511,13 @@
   "ph.practiseLearned": "You now know: {words}",
   "ph.practiseAgain": "Practise again",
   "ph.practiseBack": "Back to my words",
-  "ph.practiseOf": "Word {n} of {total}"
+  "ph.practiseOf": "Word {n} of {total}",
+  "ph.pause": "Pause the game",
+  "ph.resume": "Resume",
+  "tv.menu": "Menu",
+  "tv.playNow": "Play {game} now",
+  "tv.playNeedsPlayers": "Players need to join first",
+  "tv.playWrongLang": "Only in Dutch for now",
+  "tv.soloMode": "Minigame mode",
+  "tv.playHint": "▶ plays one minigame straight away, with everyone in the lobby."
 }

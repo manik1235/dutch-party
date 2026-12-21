@@ -122,7 +122,9 @@ function applySound() {
   // Mute buttons in the lobby and in the game's top bar: red while muted, so a muted TV is obvious
   // (it's remembered across reloads).
   document.querySelectorAll('.mutebtn').forEach(b => {
-    b.textContent = t(sound.mute ? 'tv.unmute' : 'tv.mute');
+    // The top bar's is an icon (with its words for screen readers); the lobby's has words.
+    if (b.classList.contains('icon')) { b.textContent = sound.mute ? '🔇' : '🔊'; b.title = t(sound.mute ? 'tv.unmute' : 'tv.mute').replace('🔇', '').trim(); b.setAttribute('aria-label', b.title); }
+    else b.textContent = t(sound.mute ? 'tv.unmute' : 'tv.mute');
     b.setAttribute('aria-pressed', sound.mute);
     b.classList.toggle('muted', !!sound.mute);
   });
@@ -161,6 +163,8 @@ $('minibtn').onclick = () => showMinis(true);
 $('miniclose').onclick = () => showMinis(false);
 $('miniov').onclick = e => { if (e.target === $('miniov')) showMinis(false); };
 $('minis').onclick = e => {
+  const play = e.target.closest('[data-play]');
+  if (play) { if (!play.disabled) { showMinis(false); sock.emit('host:play', play.dataset.play); } return; }
   const b = e.target.closest('[data-mini]');
   if (!b || !st) return;
   const on = new Set(st.settings.minigames);
@@ -176,9 +180,14 @@ $('resume').onclick = togglePause;
 document.addEventListener('keydown', e => {
   if ((e.key === 'p' || e.key === 'P' || e.key === ' ') && !covers.size && !e.target.closest('button,select,input')) { e.preventDefault(); togglePause(); }
 });
+// The menu (☰): join, TV settings and ending the game. Closes on a choice, a tap outside it, or Escape.
+const showMenu = open => { $('menu').hidden = !open; $('menubtn').setAttribute('aria-expanded', open); if (open) $('menu').querySelector('button').focus(); };
+$('menubtn').onclick = e => { e.stopPropagation(); showMenu($('menu').hidden); };
+document.addEventListener('click', e => { if (!$('menu').hidden && !e.target.closest('.menuwrap')) showMenu(false); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('menu').hidden) { showMenu(false); $('menubtn').focus(); } });
 let endArmed = 0;
 $('end').onclick = () => {
-  if (Date.now() - endArmed < 3000) { sock.emit('host:lobby'); $('end').textContent = t('tv.end'); return; }
+  if (Date.now() - endArmed < 3000) { showMenu(false); sock.emit('host:lobby'); $('end').textContent = t('tv.end'); return; }
   endArmed = Date.now();
   $('end').textContent = t('tv.endConfirm');
   setTimeout(() => { $('end').textContent = t('tv.end'); }, 3000);
@@ -234,7 +243,7 @@ function showJoin(on) {
   $('code2').textContent = st.code;
   $('url2').textContent = t('tv.orGoTo', { url: j.short });
 }
-$('joinbtn').onclick = () => showJoin($('joinov').hidden);
+$('joinbtn').onclick = () => { showMenu(false); showJoin($('joinov').hidden); };
 $('joinclose').onclick = () => showJoin(false);
 
 // TV settings: voice, screen language and volume. Opened from the lobby or during a game.
@@ -244,7 +253,7 @@ function showSettings(on) {
   if (on) { fillVoices(); applySound(); setTimeout(() => $('setclose').focus(), 0); }
 }
 $('setbtn').onclick = () => showSettings(true);
-$('setbtn2').onclick = () => showSettings(true);
+$('setbtn2').onclick = () => { showMenu(false); showSettings(true); };
 $('setclose').onclick = () => showSettings(false);
 $('setov').onclick = e => { if (e.target === $('setov')) showSettings(false); };
 document.addEventListener('keydown', e => {
@@ -278,7 +287,14 @@ function renderLobby() {
     ? st.players.map(p => `<div class="pcard${p.on ? '' : ' off'}">${face(p.animal, 52)}<div><b>${esc(p.name)}</b><small>${esc(levelLine(p))}</small></div><button data-kick="${esc(p.id)}" aria-label="${esc(t('tv.remove', { name: p.name }))}">×</button></div>`).join('')
     : `<p class="empty">${esc(t('tv.waitingPlayers'))}</p>`;
   $('rounds').value = String(st.settings.rounds);
-  const minis = st.minigames.map(m => `<button class="mrow" data-mini="${esc(m.id)}" aria-pressed="${st.settings.minigames.includes(m.id)}"><span class="box" aria-hidden="true"></span>${esc(t('mini.' + m.id + '.title'))}${m.team ? `<small>${esc(t('tv.team'))}</small>` : ''}${m.minPlayers > 1 ? `<small>${esc(t('tv.sidesMin', { n: m.minPlayers }))}</small>` : ''}</button>`).join('');
+  // Each minigame: a tick to include it in games, and ▶ to play just that one now (minigame mode), which
+  // needs enough players in the lobby (and the right learning language, for games written in one).
+  const inLobby = st.players.filter(x => x.on).length;
+  const minis = st.minigames.map(m => {
+    const title = t('mini.' + m.id + '.title');
+    const why = !inLobby ? t('tv.playNeedsPlayers') : m.minPlayers > inLobby ? t('tv.sidesMin', { n: m.minPlayers }) : m.learning && !m.learning.includes(st.learning) ? t('tv.playWrongLang') : '';
+    return `<div class="mline"><button class="mrow" data-mini="${esc(m.id)}" aria-pressed="${st.settings.minigames.includes(m.id)}"><span class="box" aria-hidden="true"></span>${esc(title)}${m.team ? `<small>${esc(t('tv.team'))}</small>` : ''}${m.minPlayers > 1 ? `<small>${esc(t('tv.sidesMin', { n: m.minPlayers }))}</small>` : ''}</button><button class="mplay" data-play="${esc(m.id)}" aria-label="${esc(t('tv.playNow', { game: title }))}" title="${esc(why || t('tv.playNow', { game: title }))}"${why ? ' disabled' : ''}>▶</button></div>`;
+  }).join('');
   $('minibtn').textContent = (st.settings.minigames.length ? t('tv.minisChosen', { n: st.settings.minigames.length, total: st.minigames.length }) + ' · ' + t('tv.order.' + st.settings.order) : t('tv.minisNone'));
   // A note when some chosen games need more players than have joined (they're skipped until there are enough).
   const here = st.players.filter(x => x.on).length;
@@ -455,7 +471,6 @@ function renderGame() {
   document.body.classList.toggle('paused', !!st.paused);
   $('paused').hidden = !st.paused;
   $('pause').hidden = st.phase === 'end';
-  $('pause').textContent = st.paused ? t('tv.resume') : t('tv.pause');
   // Minigame instructions, and most minigames (see public/games/), replace the board with a full-size screen.
   const game = Games.at(st.phase);
   const full = st.phase === 'intro' || !!(game && game.tv && game.tv.full);
@@ -464,7 +479,7 @@ function renderGame() {
   if (full) $('stage').innerHTML = st.phase === 'intro' ? introScreen(st) : game.tv.screen(st);
   if (full && game && game.tv.after) game.tv.after($('stage'), st);
   renderBoard();
-  $('round').textContent = t('tv.round', { n: Math.min(st.round, st.rounds), total: st.rounds });
+  $('round').textContent = st.solo ? t('tv.soloMode') : t('tv.round', { n: Math.min(st.round, st.rounds), total: st.rounds });
   $('msg').textContent = I18N.msg(st.msg);
   $('skip').hidden = !['turn', 'star', 'fork', 'pass'].includes(st.phase) && !(st.phase === 'intro' && st.mini.ready);
   $('skip').textContent = st.phase === 'intro' ? t('tv.startNow') : t('tv.skip');

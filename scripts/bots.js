@@ -295,15 +295,23 @@ function bot(code, name) {
     // Pause during the timed minigame: nothing may change while paused, and it must carry on after.
     if (!pauseTested && s.phase === 'speed' && !s.paused) {
       pauseTested = true;
-      host.emit('host:pause', true);
+      // From two phones at once (both just pause), then an unpause straight after, which must be
+      // ignored (the settle time), then resume from a phone.
+      // (bots[] may be down to two by now: the TV removes one earlier in the test.)
+      const [b1, b2] = bots;
+      b1.s.emit('p:pause', true);
+      b2.s.emit('p:pause', true);
       await pause(300);
+      b1.s.emit('p:pause', false);
       const before = JSON.stringify([st.phase, st.mini.left, st.mini.scores]);
       await pause(1500);
       const after = JSON.stringify([st.phase, st.mini.left, st.mini.scores]);
-      if (!st.paused) fail('pause did not stick');
+      if (!st.paused) fail('pause did not stick (two phones pausing at once, then a quick unpause)');
       if (before !== after) fail('the game changed while paused: ' + before + ' → ' + after);
-      host.emit('host:pause', false);
-      log('pause and resume during the minigame: ok');
+      b2.s.emit('p:pause', false);
+      await pause(300);
+      if (st.paused) fail('a phone could not resume the game');
+      log('pause and resume from phones during the minigame: ok');
     }
 
     for (const x of tests) if (x.check) x.check(s, notes.get(x), failIn(s), log);
@@ -334,7 +342,7 @@ function bot(code, name) {
       log(`board: ${duels} duels, the drawbridge opened ${bridgeOpened} times`);
       if (BOARD === 'grachten') {
         log(`board ${BOARD}: ${forksSeen} fork updates, landmarks named: ${landmarksSeen.size}`);
-        if (!forksSeen) fail('nobody reached a fork on De grachten');
+        if (!forksSeen && ROUNDS >= 5) fail('nobody reached a fork on De grachten'); // a short game may not get there
         if (!landmarksSeen.size) fail('no landmark was ever named');
       }
       for (const w of want) if (!seen.has(w)) fail('never reached phase "' + w + '"');
@@ -360,9 +368,27 @@ function bot(code, name) {
       host.emit('host:lobby');
       await pause(300);
       if (st.phase !== 'lobby') fail('could not return to the lobby');
+      await checkMinigameMode();
       finish(0);
     }
   });
+
+  // Minigame mode (the ▶ in the TV's minigame list): one minigame with the lobby's players, then
+  // straight back to the lobby, with no rounds on the board.
+  async function checkMinigameMode() {
+    const id = ONLY ? ONLY[0] : 'listen';
+    host.emit('host:play', id);
+    await pause(400);
+    if (st.solo !== id || st.phase !== 'intro') return fail(`minigame mode: ${id} did not start (phase ${st.phase})`);
+    if (st.players.some(p => p.coins !== 5 || p.stars !== 0)) fail('minigame mode: players should start with 5 coins and no stars');
+    const t0 = Date.now();
+    while (st.phase !== 'lobby' && Date.now() - t0 < 120000) {
+      if (['turn', 'moving'].includes(st.phase)) return fail('minigame mode went on to the board');
+      await pause(200);
+    }
+    if (st.phase !== 'lobby' || st.solo) return fail('minigame mode did not return to the lobby');
+    log(`minigame mode (${id}): played and back in the lobby`);
+  }
 
   host.emit('host:start');
   log('game started: ' + ROUNDS + ' rounds');

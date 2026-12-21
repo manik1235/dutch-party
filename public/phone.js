@@ -196,6 +196,10 @@ function showWords() {
   });
 }
 $('mywords').onclick = showWords;
+// Anyone can pause and carry on (the server ignores a change right after another, so two people
+// tapping at once don't flip it back and forth).
+$('pzbtn').onclick = () => { if (st) sock.emit('p:pause', true); };
+$('pzgo').onclick = () => { if (st) sock.emit('p:pause', false); };
 
 // ----- "Practise my tricky words": a short round in the words sheet, one question at a time.
 // No timer, no coins: it only counts for learning (see practiceNext() in lib/questions.js). A game
@@ -267,6 +271,7 @@ function render() {
   if (!p || !textReady) return;
   if (st.turn === p.id && st.phase === 'turn') stopPractising(); // your turn: back to the game
   $('pz').hidden = !st.paused;
+  $('pzbtn').hidden = ['lobby', 'end'].includes(st.phase);
   document.body.classList.toggle('paused', !!st.paused);
   $('who').innerHTML = `${face(p.animal, 40)}<div><b>${esc(p.name)}</b><small>${esc(t('level.' + p.level))}</small></div>`;
   $('nums').innerHTML = st.phase === 'lobby' ? '' : `<span class="s">★ ${p.stars}</span><span class="c">● ${p.coins}</span>`;

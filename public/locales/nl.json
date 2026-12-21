@@ -47,7 +47,7 @@
   "tv.minigames": "Minispellen",
   "tv.minisChosen": "{n} van {total} gekozen",
   "tv.order": "Volgorde",
-  "tv.minisHint": "Kies welke minispellen jullie spelen. Er blijft er altijd minstens één aan.",
+  "tv.minisHint": "Kies welke minispellen jullie tussen de rondes spelen.",
   "tv.order.shuffle": "Willekeurige volgorde",
   "tv.order.inorder": "Op volgorde",
   "tv.team": "team",
@@ -508,5 +508,13 @@
   "ph.practiseLearned": "Nu ken je: {words}",
   "ph.practiseAgain": "Nog een keer oefenen",
   "ph.practiseBack": "Terug naar mijn woorden",
-  "ph.practiseOf": "Woord {n} van {total}"
+  "ph.practiseOf": "Woord {n} van {total}",
+  "ph.pause": "Spel pauzeren",
+  "ph.resume": "Verder",
+  "tv.menu": "Menu",
+  "tv.playNow": "Nu {game} spelen",
+  "tv.playNeedsPlayers": "Eerst moeten er spelers meedoen",
+  "tv.playWrongLang": "Voorlopig alleen in het Nederlands",
+  "tv.soloMode": "Los minispel",
+  "tv.playHint": "▶ speelt meteen één minispel, met iedereen in de lobby."
 }
