@@ -190,6 +190,6 @@ module.exports.test = {
   done(seen, fail) { if (!seen.right) fail('nobody ever got a form right'); },
 };
 
-// Exposed for a check of every verb (scripts/test-progress.js runs it).
+// Exposed for a check of every verb (scripts/test-verbs.js runs it).
 module.exports.options = options;
 module.exports.stemWhy = stemWhy;

@@ -1,12 +1,15 @@
 {
   "name": "dutch-party",
   "version": "1.0.0",
-  "description": "A Mario Party-style Dutch\u2013English word game: board on the TV, phones as controllers.",
+  "description": "A Mario Party-style Dutch–English word game: board on the TV, phones as controllers.",
   "main": "server.js",
   "private": true,
   "scripts": {
     "start": "node server.js",
-    "test": "node scripts/check-locales.js && node scripts/test-progress.js && node scripts/test-verbs.js && node scripts/test-server.js && node scripts/bots.js",
+    "lint": "eslint .",
+    "quick": "npm run lint && node scripts/check-locales.js && node scripts/check-styles.js && node scripts/test-progress.js && node scripts/test-verbs.js && node scripts/test-server.js",
+    "screens": "node scripts/test-screens.js",
+    "test": "npm run quick && node scripts/bots.js && npm run screens",
     "update-words": "node scripts/update-words.js"
   },
   "engines": {
@@ -18,6 +21,9 @@
     "socket.io": "^4.8.4"
   },
   "devDependencies": {
+    "eslint": "^9.39.5",
+    "globals": "^17.15.1",
+    "playwright-core": "^1.66.1",
     "socket.io-client": "^4.8.1"
   }
 }

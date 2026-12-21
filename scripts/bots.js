@@ -26,7 +26,7 @@ const ONLY = arg('only', null) ? arg('only', '').split(',') : null; // play only
 if (ONLY && ONLY.some(id => !MINIGAMES.some(m => m.id === id))) { console.log('No minigame called ' + ONLY.join(', ') + '. There are: ' + MINIGAMES.map(m => m.id).join(', ')); process.exit(1); }
 const ROUNDS = arg('rounds', ONLY ? 3 : 15); // 15 (a lobby choice) plays every minigame at least once
 const SPEED = arg('speed', 8);
-const LIMIT_MS = 4 * 60 * 1000;
+const LIMIT_MS = 8 * 60 * 1000; // a full game takes about 3.5 minutes
 
 const PORT = 3900 + Math.floor(Math.random() * 90);
 const URL = 'http://localhost:' + PORT;

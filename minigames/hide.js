@@ -57,7 +57,7 @@ module.exports = {
       if (!seekers.length) break;
       // A room or a garden, four things in it, and every sensible spot around them.
       const scene = g.pick(['in', 'out']);
-      const things = g.shuffle(THINGS.filter(t => t.scenes.includes(scene))).slice(0, 4).map((t, i) => ({ ...t, x: 14 + i * 24 }));
+      const things = g.shuffle(THINGS.filter(t => t.scenes.includes(scene))).slice(0, 4);
       const spots = things.flatMap(t => t.preps.map(pr => ({ prep: pr, thing: t.id, nl: pr + ' ' + t.nl, en: PREPS[pr].en + ' ' + t.en })));
       spots.forEach((s, i) => { s.i = i; });
       Object.assign(hide, { scene, hider: hider.id, seekers: seekers.map(p => p.id), things, spots, stage: 'hiding', seeker: null, tries: [], found: false, reveal: null, id: g.id(4), mine: null });
