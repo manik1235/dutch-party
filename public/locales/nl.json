@@ -5,7 +5,9 @@
   "dir.mixed": "Gemengd",
   "dir.meaningAny": "Leertaal → eigen taal",
   "dir.sayAny": "Eigen taal → leertaal",
-  "ordinal": {"other": "{n}e"},
+  "ordinal": {
+    "other": "{n}e"
+  },
   "level.1": "Beginner",
   "level.2": "Basis",
   "level.3": "Gemiddeld",
@@ -31,7 +33,10 @@
   "tv.roomCode": "Kamercode",
   "tv.orGoTo": "of ga naar {url} en typ de kamercode",
   "tv.localhostWarn": "Deze pagina is geopend als ‘localhost’, dus telefoons kunnen hem niet bereiken. Open hem via het netwerkadres van deze computer (zoals http://192.168.1.20:3000/tv), of stel PUBLIC_URL in op de server.",
-  "tv.players": {"one": "{n} speler", "other": "{n} spelers"},
+  "tv.players": {
+    "one": "{n} speler",
+    "other": "{n} spelers"
+  },
   "tv.playersNone": "Spelers",
   "tv.waitingPlayers": "Wachten tot er spelers meedoen…",
   "tv.remove": "{name} verwijderen",
@@ -67,7 +72,10 @@
   "tv.pausedText": "Alles staat stil tot je verdergaat.",
   "tv.round": "Ronde {n} van {total}",
   "tv.rollOnPhone": "Gooi de dobbelsteen op je telefoon",
-  "tv.moves": {"one": "{name} gaat {n} vakje vooruit", "other": "{name} gaat {n} vakjes vooruit"},
+  "tv.moves": {
+    "one": "{name} gaat {n} vakje vooruit",
+    "other": "{name} gaat {n} vakjes vooruit"
+  },
   "tv.starBuy": "Kopen voor {n} munten? Beslis op je telefoon.",
   "tv.correct": "Goed!",
   "tv.notThisTime": "Deze keer niet",
@@ -79,16 +87,28 @@
   "tv.fastest": "Snelste: {name}",
   "tv.nobody": "Niemand had deze goed",
   "tv.miniResults": "Uitslag minispel",
-  "tv.points": {"one": "{n} punt", "other": "{n} punten"},
+  "tv.points": {
+    "one": "{n} punt",
+    "other": "{n} punten"
+  },
   "tv.wins": "{name} wint!",
   "tv.backToLobby": "Terug naar de lobby",
   "msg.roll": "{name}, gooi de dobbelsteen!",
   "msg.rolled": "{name} gooit {n}",
-  "msg.coins": {"one": "{name} krijgt {n} munt", "other": "{name} krijgt {n} munten"},
-  "msg.lose": {"one": "{name} verliest {n} munt", "other": "{name} verliest {n} munten"},
+  "msg.coins": {
+    "one": "{name} krijgt {n} munt",
+    "other": "{name} krijgt {n} munten"
+  },
+  "msg.lose": {
+    "one": "{name} verliest {n} munt",
+    "other": "{name} verliest {n} munten"
+  },
   "msg.noLose": "{name} heeft geen munten om te verliezen",
   "msg.question": "Vraag voor {name}",
-  "msg.correct": {"one": "Goed! {name} krijgt {n} munt", "other": "Goed! {name} krijgt {n} munten"},
+  "msg.correct": {
+    "one": "Goed! {name} krijgt {n} munt",
+    "other": "Goed! {name} krijgt {n} munten"
+  },
   "msg.answerWas": "Het antwoord was „{answer}”",
   "msg.starNeed": "{name} heeft {n} munten nodig voor de ster",
   "msg.starCan": "{name} kan de ster kopen voor {n} munten!",
@@ -102,8 +122,14 @@
   "msg.miniResults": "Uitslag minispel",
   "msg.gameOver": "Het spel is afgelopen!",
   "msg.joined": "{name} doet mee!",
-  "fx.coins": {"one": "+{n} munt", "other": "+{n} munten"},
-  "fx.lose": {"one": "−{n} munt", "other": "−{n} munten"},
+  "fx.coins": {
+    "one": "+{n} munt",
+    "other": "+{n} munten"
+  },
+  "fx.lose": {
+    "one": "−{n} munt",
+    "other": "−{n} munten"
+  },
   "fx.yourTurn": "Jouw beurt!",
   "fx.buyStar": "Ster kopen?",
   "fx.gotStar": "Je hebt een ster!",
@@ -163,8 +189,14 @@
   "ph.means": "betekent „{meaning}”",
   "ph.left": "Nog {n} s",
   "ph.score": "Score: {n}",
-  "ph.points": {"one": "{n} punt", "other": "{n} punten"},
-  "ph.prize": {"one": "+{n} munt", "other": "+{n} munten"},
+  "ph.points": {
+    "one": "{n} punt",
+    "other": "{n} punten"
+  },
+  "ph.prize": {
+    "one": "+{n} munt",
+    "other": "+{n} munten"
+  },
   "ph.noPrize": "Deze keer geen munten",
   "ph.gameOver": "Het spel is afgelopen",
   "ph.youWin": "Je wint!",
@@ -205,16 +237,28 @@
   "tv.teamNone": "Deze keer geen munten. Volgende ronde beter!",
   "ph.floorIntro": "Spel elk woord samen, letter voor letter. Kies de letter die volgens jou de volgende is. Als jullie het allemaal eens zijn, valt hij in de brug, dus overleg!",
   "ph.bridgeIntro": "Bouw elke zin samen, woord voor woord. Kies het woord dat volgens jou het volgende is. Als jullie het allemaal eens zijn, valt het in de brug, dus overleg!",
-  "ph.teamPrize": {"one": "Team: +{n} munt per persoon", "other": "Team: +{n} munten per persoon"},
+  "ph.teamPrize": {
+    "one": "Team: +{n} munt per persoon",
+    "other": "Team: +{n} munten per persoon"
+  },
   "ph.teamNone": "Deze keer geen teammunten",
   "ph.waitTiles": "Maak je klaar…",
   "tv.islandOf": "Eiland {i} van {n}",
-  "tv.chances": {"one": "Nog {n} kans", "other": "Nog {n} kansen"},
-  "tv.careful": {"one": "Pas op! Nog {n} kans", "other": "Pas op! Nog {n} kansen"},
+  "tv.chances": {
+    "one": "Nog {n} kans",
+    "other": "Nog {n} kansen"
+  },
+  "tv.careful": {
+    "one": "Pas op! Nog {n} kans",
+    "other": "Pas op! Nog {n} kansen"
+  },
   "tv.islandReached": "Eiland bereikt!",
   "tv.shore": "Jullie zijn aan de overkant!",
   "tv.timeUp": "De tijd is om!",
-  "tv.teamIslands": {"one": "{n} eiland bereikt", "other": "{n} eilanden bereikt"},
+  "tv.teamIslands": {
+    "one": "{n} eiland bereikt",
+    "other": "{n} eilanden bereikt"
+  },
   "tv.teamCrossed": "Overgestoken: bonusmunten!",
   "ph.ready": "Ik ben klaar!",
   "ph.waitingOthers": "Wachten op de anderen…",
@@ -226,10 +270,16 @@
   "tv.agree": "Iedereen is het eens…",
   "tv.waitingFor": "Wachten op: {names}",
   "tv.broke": "De brug is gebroken! Terug naar het laatste eiland met een nieuwe.",
-  "tv.damaged": {"one": "Krak! De brug is beschadigd: nog {n} kans", "other": "Krak! De brug is beschadigd: nog {n} kansen"},
+  "tv.damaged": {
+    "one": "Krak! De brug is beschadigd: nog {n} kans",
+    "other": "Krak! De brug is beschadigd: nog {n} kansen"
+  },
   "ph.yourPick": "Tik nog een keer om van gedachten te veranderen.",
   "ph.myWords": "Mijn woorden",
-  "ph.streak": {"one": "{n} dag op rij", "other": "{n} dagen op rij"},
+  "ph.streak": {
+    "one": "{n} dag op rij",
+    "other": "{n} dagen op rij"
+  },
   "ph.bestStreak": "Record: {n}",
   "ph.knownCount": "Ken je",
   "ph.learningCount": "Aan het oefenen",
@@ -246,18 +296,27 @@
   "ph.practiseThese": "Oefen deze nog",
   "fx.learned": "Je kent {word} nu!",
   "tv.rightOf": "{right} van {asked} goed",
-  "tv.learnedN": {"one": "+{n} woord geleerd", "other": "+{n} woorden geleerd"},
+  "tv.learnedN": {
+    "one": "+{n} woord geleerd",
+    "other": "+{n} woorden geleerd"
+  },
   "mini.koken.title": "Koken",
   "msg.miniKoken": "Minigame: Koken!",
   "tv.kokenIntro": "Teamspel! Kook zo veel gerechten als je kunt. Het recept staat op de tv in het {lang}, en de tv leest het voor. De ingrediënten zijn als plaatjes over jullie telefoons verdeeld. Zoek de ingrediënten uit het recept en tik erop om ze in de pan te gooien, zo vaak als het recept zegt. Verkeerde ingrediënten maken een rommeltje, en na drie keer brandt het gerecht aan. Weet je niet wat „ui” is? Vraag het de anderen!",
   "ph.kokenIntro": "Op je telefoon staan een paar ingrediënten. Tik op wat het recept op de tv nodig heeft, zo vaak als er staat. Overleg: wie heeft de eieren?",
   "tv.recipe": "Recept",
-  "tv.messes": {"one": "Nog {n} fout toegestaan", "other": "Nog {n} fouten toegestaan"},
+  "tv.messes": {
+    "one": "Nog {n} fout toegestaan",
+    "other": "Nog {n} fouten toegestaan"
+  },
   "tv.mess": "Bah! Dat staat niet in het recept.",
   "tv.tooMuch": "Te veel! Daar is al genoeg van.",
   "tv.burnt": "O nee, het is aangebrand! Hier is een nieuw recept.",
   "tv.dishDone": "Lekker! De {dish} is klaar!",
-  "tv.dishes": {"one": "{n} gerecht gekookt", "other": "{n} gerechten gekookt"},
+  "tv.dishes": {
+    "one": "{n} gerecht gekookt",
+    "other": "{n} gerechten gekookt"
+  },
   "tv.cookTime": "De tijd is om!",
   "ph.cookLook": "Lees het recept op de tv, en tik op wat erin moet.",
   "mini.echo.title": "Echo",
@@ -382,5 +441,35 @@
   "pass.no": "Nee bedankt, ik leer Nederlands op de moeilijke manier",
   "pass.declined": "Betaling geweigerd: onvoldoende stroopwafels.",
   "pass.wise": "Een wijze keuze.",
-  "pass.free": "Goed nieuws: alles in Dutch Party is gratis."
+  "pass.free": "Goed nieuws: alles in Dutch Party is gratis.",
+  "mini.hide.title": "Verstoppertje",
+  "msg.miniHide": "Minigame: Verstoppertje!",
+  "tv.hideIntro": "Eén tegen de rest! Eén speler verstopt zich in het geheim: onder, op, in, achter, naast of voor iets. De anderen raden om de beurt waar, met vier pogingen. Na elke misser krijg je een hint: \"Goed voorwerp\" betekent het goede ding maar het verkeerde woordje, \"Goed woordje\" betekent het goede woordje maar het verkeerde ding. Iedereen mag een keer verstoppen.",
+  "ph.hideIntro": "Als jij je mag verstoppen, kies je een geheime plek. Als jij mag zoeken, kies je waar je denkt dat de ander zit. Oranje is warm: het goede ding of het goede woordje.",
+  "msg.hideHiding": "{name} verstopt zich…",
+  "msg.hideSeek": "{name} zoekt! Nog {n} pogingen",
+  "msg.hideFound": "{name} gevonden: {where}!",
+  "msg.hideSafe": "Niemand vond {name}: {where}",
+  "fx.hideYou": "Jij mag je verstoppen!",
+  "fx.hideSeek": "Jij mag zoeken!",
+  "tv.hideRound": "Ronde {i} van {n}",
+  "tv.hideTries": "Pogingen",
+  "tv.hideHiding": "{name} verstopt zich. Niet spieken!",
+  "tv.hideWhere": "Waar is {name}?",
+  "tv.hideFoundHead": "{name} gevonden!",
+  "tv.hideSafeHead": "{name} bleef verstopt!",
+  "tv.hideLooking": "{name} zoekt…",
+  "tv.hideThing": "goed ding, verkeerd woordje",
+  "tv.hidePrep": "goed woordje, verkeerd ding",
+  "tv.hideCold": "koud",
+  "tv.hideNone": "te laat",
+  "tv.hideFoundHint": "gevonden!",
+  "ph.hideChoose": "Waar verstop je je?",
+  "ph.hideWaitHide": "{name} verstopt zich",
+  "ph.hideNoPeek": "Niet op die telefoon kijken!",
+  "ph.hideYouAt": "Je zit",
+  "ph.hideStill": "{name} zoekt. Stil zijn!",
+  "ph.hidePick": "Waar is {name}?",
+  "ph.hideTriesLeft": "Nog {n} pogingen",
+  "ph.hideLooking": "{name} zoekt…"
 }

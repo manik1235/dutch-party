@@ -38,3 +38,5 @@ module.exports = {
     });
   },
 };
+
+module.exports.test = runCrossing.test; // the bots and checks are the crossing's

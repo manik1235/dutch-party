@@ -45,8 +45,7 @@ module.exports = {
     let pool = r.words.filter(w => ok(w) && w.lvl <= level + 1);
     if (pool.length < WORDS) pool = r.words.filter(ok);
     if (!pool.length) return { scores: r.mini.scores };
-    const more = Math.max(0, ...g.players().map(p => p.more || 0));
-    const turnMs = (TURN_SECONDS * 1000 * (1 + more / 100)) / g.SPEED;
+    const turnMs = g.seconds(TURN_SECONDS);
     const used = new Set();
     const lingo = r.mini.lingo = { teams, rows: [], draft: [], turn: null, typer: null, turnId: null, word: null, reveal: null, known: {} };
     r.mini.n = WORDS;
@@ -73,29 +72,21 @@ module.exports = {
         const typer = members[team.typer++ % members.length];
         Object.assign(lingo, { turn: team.id, typer: typer.id, turnId: g.id(4), draft: [word[0]] });
         r.msg = g.M('msg.lingoTurn', { team: team.name, name: typer.name });
-        const end = g.clock() + turnMs;
-        r.mini.left = Math.ceil(turnMs / 1000);
         g.fx(typer, 'yourturn', 'fx.lingoType');
         g.push();
 
         // Wait for the typist to send a full row, or for time to run out.
-        const guess = await new Promise(resolve => {
-          let over = false;
-          const stop = v => { if (!over) { over = true; clearInterval(watch); r.tap = null; resolve(v); } };
-          const watch = setInterval(() => {
-            if (!alive() || g.clock() >= end) return stop(null);
-            if (r.paused) return;
-            const left = Math.max(0, Math.ceil((end - g.clock()) / 1000));
-            if (left !== r.mini.left) { r.mini.left = left; if (left <= 5 && left > 0) g.tv({ s: 'tick' }); g.push(); }
-          }, 200);
-          r.tap = (p, o) => {
-            if (over || !o || o.id !== lingo.turnId || p.id !== lingo.typer || r.paused) return;
+        const guess = await g.taps({
+          until: g.clock() + turnMs,
+          every: 200,
+          onTap(p, o, stop) {
+            if (o.id !== lingo.turnId || p.id !== lingo.typer) return;
             const d = lingo.draft;
             if (o.key === 'back') { if (d.length > 1) d.pop(); }
             else if (o.key === 'enter') { if (d.length === LEN) return stop(d.slice()); }
             else if (typeof o.key === 'string' && /^([a-z]|ij)$/.test(o.key) && d.length < LEN) d.push(o.key);
             g.push();
-          };
+          },
         });
         if (!alive()) return null;
         if (guess) {
@@ -126,7 +117,6 @@ module.exports = {
       }
 
       // Show the word, and what it means.
-      const common = lingo.word.clues[r.common] || lingo.word.clues.en || '';
       lingo.reveal = { word: w[learn], tokens: word, solvedBy: solvedBy ? solvedBy.id : null };
       Object.assign(lingo, { turn: null, typer: null });
       if (!solvedBy) r.msg = g.M('msg.lingoNobody', { word: w[learn] });
@@ -140,3 +130,23 @@ module.exports = {
 };
 
 module.exports.mark = mark;
+
+// ----- For the automated test (scripts/bots.js) -----
+module.exports.test = {
+  // When it's my turn to type, send a guess key by key (right about half the time).
+  play(st, me, tap) {
+    const lg = st.phase === 'lingo' && st.mini.lingo;
+    if (!lg || lg.typer !== me.pid || !lg.turnId || !lg.word || !lg.word.secret || me.lingoSent === lg.turnId) return;
+    me.lingoSent = lg.turnId;
+    const word = lg.word.secret.slice();
+    if (Math.random() < 0.5) for (const k of [1, 3]) word[k] = 'abcdefghijklmnoprstuvwz'[Math.floor(Math.random() * 23)];
+    word.slice(1).concat('enter').forEach((k, n) => setTimeout(() => tap({ id: lg.turnId, key: k }), 120 * (n + 1)));
+  },
+  check(s, seen, fail) {
+    const lg = s.phase === 'lingo' && s.mini.lingo;
+    if (!lg) return;
+    for (const row of lg.rows) if (row.tokens.length !== 5 || row.marks.length !== 5) fail('a row without 5 letters');
+    if (lg.reveal && lg.reveal.solvedBy) seen.solved = true;
+  },
+  done(seen, fail) { if (!seen.solved) fail('nobody ever solved a word'); },
+};

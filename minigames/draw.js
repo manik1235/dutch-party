@@ -10,13 +10,7 @@
 // The drawing travels as "ink" events straight to the TV (not in the shared game state, which every
 // phone receives): each is part of a stroke, an undo or a clear.
 
-const path = require('path');
-const fs = require('fs');
-const { normalizeWords } = require('../lib/data');
-
-// The built-in words, for pictures and topics a family's own word list doesn't have yet.
-let builtIn = null;
-const defaults = () => builtIn || (builtIn = new Map(normalizeWords(JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'words.default.json'), 'utf8'))).words.map(w => [w.id, w])));
+const { withBuiltIn } = require('../lib/data');
 
 const SECONDS = 50;
 const OPTIONS = 4;
@@ -38,13 +32,12 @@ module.exports = {
     // Drawable words: the ones with a picture, at a level everyone can manage.
     const level = Math.max(...g.players().map(p => p.level));
     // A word's picture and topics: its own, or the built-in list's for the same word.
-    const words = r.words.map(w => { const d = defaults().get(w.id); return d && (!w.img || !w.tags) ? { ...w, img: w.img || d.img, tags: w.tags || d.tags } : w; });
+    const words = withBuiltIn(r.words);
     const ok = w => w.img && w[learn] && w[learn].length <= 14;
     let pool = words.filter(w => ok(w) && w.lvl <= Math.min(5, level + 1));
     if (pool.length < 8) pool = words.filter(ok);
     if (pool.length < OPTIONS) return { scores: r.mini.scores };
     const teamOf = pid => teams.find(t => t.members.includes(pid));
-    const more = Math.max(0, ...g.players().map(p => p.more || 0));
     // One drawing per player, up to four, the teams taking turns.
     const turns = Math.min(4, Math.max(2, g.players().filter(p => p.sock).length));
     const used = new Set();
@@ -77,26 +70,20 @@ module.exports = {
       r.msg = g.M('msg.drawTurn', { name: drawer.name, team: team.name });
       g.tv({ ink: { clear: true } });
       g.fx(drawer, 'yourturn', 'fx.drawYou');
-      const end = g.clock() + (SECONDS * 1000 * (1 + more / 100)) / g.SPEED;
-      r.mini.left = Math.ceil((end - g.clock()) / 1000);
       g.push();
 
       let first = null;
-      await new Promise(resolve => {
-        let over = false;
-        const stop = () => { if (!over) { over = true; clearInterval(watch); r.tap = null; resolve(); } };
-        const guessers = () => g.players().filter(p => p.sock && p.id !== drawer.id);
-        const watch = setInterval(() => {
-          if (!alive() || g.clock() >= end) return stop();
-          if (r.paused) return;
-          const left = Math.max(0, Math.ceil((end - g.clock()) / 1000));
-          if (left !== r.mini.left) { r.mini.left = left; if (left <= 5 && left > 0) g.tv({ s: 'tick' }); g.push(); }
+      const guessers = () => g.players().filter(p => p.sock && p.id !== drawer.id);
+      await g.taps({
+        until: g.clock() + g.seconds(SECONDS),
+        every: 150,
+        onTick(stop) {
           // Everyone has guessed: no need to wait.
           const gs = guessers();
           if (gs.length && gs.every(p => draw.guesses[p.id])) stop();
-        }, 150);
-        r.tap = (p, o) => {
-          if (over || !o || o.id !== draw.id || r.paused) return;
+        },
+        onTap(p, o) {
+          if (o.id !== draw.id) return;
           if (p.id === drawer.id) {
             // The drawer's ink goes straight to the TV.
             if (o.ink && typeof o.ink === 'object' && JSON.stringify(o.ink).length < 8000) g.tv({ ink: o.ink });
@@ -116,7 +103,7 @@ module.exports = {
             g.fx(p, 'wrong');
           }
           g.push();
-        };
+        },
       });
       if (!alive()) return null;
 
@@ -133,4 +120,29 @@ module.exports = {
     for (const t of teams) for (const pid of t.members) r.mini.scores[pid] = t.score;
     return { scores: r.mini.scores };
   },
+};
+
+// ----- For the automated test (scripts/bots.js) -----
+module.exports.test = {
+  // The drawer scribbles a few strokes; the others guess (usually right).
+  play(st, me, tap) {
+    const dr = st.phase === 'draw' && st.mini.draw;
+    if (!dr || !dr.id || dr.reveal) return;
+    if (dr.drawer === me.pid && me.drawSent !== dr.id) {
+      me.drawSent = dr.id;
+      for (let n = 0; n < 3; n++) setTimeout(() => tap({ id: dr.id, ink: { s: n, c: '#1b1f3b', w: 10, pts: [[100 + n * 200, 200], [300 + n * 200, 600]] } }), 100 * (n + 1));
+    } else if (dr.drawer !== me.pid && !dr.guesses[me.pid] && me.guessSent !== dr.id) {
+      me.guessSent = dr.id;
+      const i = Math.random() < 0.7 ? dr.answer : (dr.answer + 1) % dr.options.length;
+      setTimeout(() => tap({ id: dr.id, guess: i }), 400 + Math.random() * 600);
+    }
+  },
+  check(s, seen, fail) {
+    const d = s.phase === 'draw' && s.mini.draw;
+    if (!d || !d.id) return;
+    if (d.options.length !== 4 || new Set(d.options).size !== 4) fail('the options should be 4 different words: ' + d.options.join(', '));
+    if (d.guesses[d.drawer]) fail('the drawer guessed their own drawing');
+    if (d.reveal && d.reveal.right.length) seen.right = true;
+  },
+  done(seen, fail) { if (!seen.right) fail('nobody ever guessed a drawing'); },
 };

@@ -9,9 +9,7 @@
 // know, or ask, what "ui" is. Phones at levels 1 and 2 also show the ingredient's name in the
 // player's own language; higher levels see only the picture.
 
-const path = require('path');
-const fs = require('fs');
-const { normalizeWords } = require('../lib/data');
+const { builtInWords } = require('../lib/data');
 
 const SECONDS = 100;
 const MESSES = 3;        // wrong ingredients before the dish burns
@@ -44,8 +42,7 @@ const PLURALS = {
 const NUMBERS = { 2: 'two', 3: 'three' }; // word ids for counts
 
 // The built-in words, for ingredients a family's own word list doesn't have yet.
-let builtIn = null;
-const defaults = () => builtIn || (builtIn = normalizeWords(JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'words.default.json'), 'utf8'))).words);
+const defaults = builtInWords;
 
 module.exports = {
   id: 'koken',
@@ -69,12 +66,10 @@ module.exports = {
     };
     const count = (id, n) => (n > 1 && PLURALS[learn] && PLURALS[learn][id] && word(NUMBERS[n]) ? n : 1);
 
-    const more = Math.max(0, ...g.players().map(p => p.more || 0));
-    const end = g.clock() + (SECONDS * 1000 * (1 + more / 100)) / g.SPEED;
+    const end = g.clock() + g.seconds(SECONDS);
     r.phase = 'cook';
     r.msg = g.M('msg.tilesGo');
     const cook = r.mini.cook = { dish: null, lines: [], hands: {}, deal: null, mess: 0, maxMess: MESSES, dishes: 0, pot: [], event: null };
-    r.mini.left = Math.ceil((end - g.clock()) / 1000);
     const event = (type, extra) => { cook.event = Object.assign({ type, at: Date.now() }, extra || {}); };
 
     // Deals the recipe's ingredients and a few others over the connected phones.
@@ -117,32 +112,26 @@ module.exports = {
       lastNudge = g.clock();
     }
 
-    const tick = setInterval(() => {
-      if (r.paused || r.phase !== 'cook') return;
-      const left = Math.max(0, Math.ceil((end - g.clock()) / 1000));
-      if (left !== r.mini.left) { r.mini.left = left; if (left <= 5 && left > 0) g.tv({ s: 'tick' }); g.push(); }
-    }, 200);
-
     try {
       newDish();
       g.push();
       let busy = false; // between dishes
       let progress = g.clock();
-      await new Promise(resolve => {
-        let over = false;
-        const stop = () => { if (!over) { over = true; clearInterval(watch); r.tap = null; r.onLeave = null; resolve(); } };
-        const watch = setInterval(() => {
-          if (!alive() || g.clock() >= end) return stop();
-          if (r.paused || busy) return;
+      let over = false; // time's up (a dish that finishes after that doesn't start a new one)
+      await g.taps({
+        until: end,
+        every: 200,
+        onTick() {
+          if (busy) return;
           // Someone who lost their connection still holds ingredients: deal again.
           const away = Object.keys(cook.hands).some(id => { const p = g.players().find(x => x.id === id); return !p || !p.sock; });
           const missing = g.players().some(p => p.sock && !cook.hands[p.id]);
           if (away || missing) { deal(); g.push(); }
           if (g.clock() - Math.max(progress, lastNudge) > NUDGE_MS / g.SPEED) sayRecipe(false);
-        }, 300);
-        r.onLeave = () => { if (!busy) { deal(); g.push(); } };
-        r.tap = async (p, o) => {
-          if (over || busy || !o || o.id !== cook.deal) return;
+        },
+        onLeave() { if (!busy) { deal(); g.push(); } },
+        async onTap(p, o) {
+          if (busy || o.id !== cook.deal) return;
           const item = (cook.hands[p.id] || [])[o.i];
           if (!item) return;
           const line = cook.lines.find(l => l.id === item.id && l.got < l.need);
@@ -187,8 +176,9 @@ module.exports = {
             newDish();
           }
           g.push();
-        };
+        },
       });
+      over = true;
       if (!alive()) return null;
       event('time');
       g.push();
@@ -196,7 +186,6 @@ module.exports = {
       const prize = Math.min(MAX_PRIZE, cook.dishes * PER_DISH);
       return { team: { done: cook.dishes, prize, unit: 'tv.dishes' } };
     } finally {
-      clearInterval(tick);
       r.tap = null;
       r.onLeave = null;
     }
@@ -204,3 +193,30 @@ module.exports = {
 };
 
 module.exports.RECIPES = RECIPES;
+
+// ----- For the automated test (scripts/bots.js) -----
+module.exports.test = {
+  // Tap an ingredient the recipe still needs (usually), then wait to see what happened.
+  play(st, me, tap) {
+    const k = st.phase === 'cook' && st.mini.cook;
+    if (!k) return;
+    const hand = k.hands[me.pid] || [];
+    const at = k.event ? k.event.at : 0;
+    if (!hand.length || me.cookWait === k.deal + at || (k.event && ['done', 'burnt'].includes(k.event.type) && Date.now() - at < 2500)) return;
+    const need = hand.map((x, i) => [x, i]).filter(([x]) => k.lines.some(l => l.id === x.id && l.got < l.need));
+    if (!need.length && Math.random() < 0.9) return; // nothing for me: let the others cook
+    const pick = need.length && Math.random() < 0.85 ? need[Math.floor(Math.random() * need.length)] : [null, Math.floor(Math.random() * hand.length)];
+    me.cookWait = k.deal + at;
+    tap({ id: k.deal, i: pick[1] });
+  },
+  check(s, seen, fail) {
+    const c = s.phase === 'cook' && s.mini.cook;
+    if (!c) return;
+    seen.kitchen = true;
+    const dealt = Object.values(c.hands).flat();
+    for (const l of c.lines) if (l.got < l.need && !dealt.some(x => x.id === l.id)) fail('nobody has the ' + l.id + ' the recipe needs');
+    if (Object.keys(c.hands).length && Object.values(c.hands).some(h => !h.length)) fail('a phone got no ingredients');
+    if (c.lines.some(l => l.got > l.need)) fail('a recipe line has more than it needs');
+  },
+  done(seen, fail) { if (!seen.kitchen) fail('never reached its kitchen'); },
+};

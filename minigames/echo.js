@@ -67,8 +67,7 @@ module.exports = {
       used.add(w.id);
       const tokens = letters(w[learn].toLowerCase());
       const word = tokens.join('');
-      const more = Math.max(0, ...g.players().map(p => p.more || 0));
-      const end = g.clock() + (SECONDS * 1000 * (1 + more / 100)) / g.SPEED;
+      const end = g.clock() + g.seconds(SECONDS);
       Object.assign(echo, { id: g.id(4), slots: tokens.length, tiles: {}, built: {}, done: {}, hints: {}, reveal: null, order: [] });
       const meanings = g.meanings(w, learn);
       for (const p of g.players()) {
@@ -79,28 +78,24 @@ module.exports = {
       if (process.env.DP_TEST) echo.word = tokens; // only for the automated test
       Object.assign(r, { phase: 'echo', reveal: null, msg: g.M('msg.echoGo') });
       r.mini.i = k + 1;
-      r.mini.left = Math.ceil((end - g.clock()) / 1000);
       g.push();
       g.tv({ say: w[learn], lang: learn, repeat: true });
       let said = g.clock();
       r.again = () => { said = g.clock(); g.tv({ say: w[learn], lang: learn }); }; // the speaker buttons
 
-      await new Promise(resolve => {
-        let over = false;
-        const stop = () => { if (!over) { over = true; clearInterval(watch); r.tap = null; resolve(); } };
-        const playing = () => g.players().filter(p => p.sock);
-        const watch = setInterval(() => {
-          if (!alive() || g.clock() >= end) return stop();
-          if (r.paused) return;
-          const left = Math.max(0, Math.ceil((end - g.clock()) / 1000));
-          if (left !== r.mini.left) { r.mini.left = left; if (left <= 3 && left > 0) g.tv({ s: 'tick' }); g.push(); }
+      const playing = () => g.players().filter(p => p.sock);
+      await g.taps({
+        until: end,
+        every: 150,
+        tickFrom: 3,
+        onTick(stop) {
           if (playing().every(p => echo.done[p.id])) return stop();
           if (g.clock() - said > REPEAT_MS / g.SPEED) { said = g.clock(); g.tv({ say: w[learn], lang: learn }); }
-        }, 150);
+        },
         // The slots are a list with a tile index or null per letter. A tapped letter fills the first
         // empty slot (left to right); tapping a slot takes its letter out again.
-        r.tap = (p, o) => {
-          if (over || !o || o.id !== echo.id || echo.done[p.id] || !echo.tiles[p.id]) return;
+        onTap(p, o) {
+          if (o.id !== echo.id || echo.done[p.id] || !echo.tiles[p.id]) return;
           const built = echo.built[p.id];
           if (o.undo) { const k = built.map(x => x != null).lastIndexOf(true); if (k >= 0) built[k] = null; g.push(); return; }
           if (o.clear) { built.fill(null); g.push(); return; }
@@ -122,7 +117,7 @@ module.exports = {
             }
           }
           g.push();
-        };
+        },
       });
       r.again = null;
       if (!alive()) return null;
@@ -142,3 +137,38 @@ module.exports = {
 };
 
 module.exports.ALIKE = ALIKE;
+
+// ----- For the automated test (scripts/bots.js) -----
+module.exports.test = {
+  // Spell the word, letter by letter, now and then with a slip that gets taken out again.
+  play(st, me, tap) {
+    const e = st.phase === 'echo' && st.mini.echo;
+    if (!e || !e.word || e.reveal || !e.tiles[me.pid] || e.done[me.pid]) return;
+    const tiles = e.tiles[me.pid], built = e.built[me.pid] || [];
+    const key = e.id + ':' + built.join(',');
+    if (me.echoWait === key) return;
+    me.echoWait = key;
+    // A wrong letter: take it out by tapping its slot (the next letter then fills that gap).
+    const wrongAt = built.findIndex((i, k) => i != null && tiles[i] !== e.word[k]);
+    if (wrongAt >= 0) return tap({ id: e.id, slot: wrongAt });
+    const gap = built.indexOf(null);
+    if (gap < 0) return;
+    const free = tiles.map((x, i) => [x, i]).filter(([, i]) => !built.includes(i));
+    const right = free.find(([x]) => x === e.word[gap]);
+    const slip = Math.random() < 0.12 ? free.find(([x]) => x !== e.word[gap]) : null;
+    const pick = slip || right;
+    if (pick) tap({ id: e.id, i: pick[1] });
+  },
+  check(s, seen, fail) {
+    const e = s.phase === 'echo' && s.mini.echo;
+    if (!e || !e.word) return;
+    const counts = a => a.reduce((m, x) => ((m[x] = (m[x] || 0) + 1), m), {});
+    for (const [pid, tiles] of Object.entries(e.tiles)) {
+      const p = s.players.find(x => x.id === pid);
+      const have = counts(tiles), need = counts(e.word);
+      if (Object.entries(need).some(([x, n]) => (have[x] || 0) < n)) fail((p ? p.name : pid) + ' is missing letters for ' + e.word.join(''));
+      if (p && p.level === 1 && tiles.length !== e.word.length) fail("a level 1 player should get only the word's letters");
+    }
+    for (const pid of Object.keys(e.done)) if (!(s.mini.scores[pid] >= 2)) fail('a right word should score points');
+  },
+};

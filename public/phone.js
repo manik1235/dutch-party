@@ -218,15 +218,11 @@ function render() {
   $('who').innerHTML = `${face(p.animal, 40)}<div><b>${esc(p.name)}</b><small>${esc(t('level.' + p.level))}</small></div>`;
   $('nums').innerHTML = st.phase === 'lobby' ? '' : `<span class="s">★ ${p.stars}</span><span class="c">● ${p.coins}</span>`;
   if (curQ) return; // the question screen draws itself
-  if (st.phase === 'tiles') { drawCrossing(); return; }
-  if (st.phase === 'cook') { drawKitchen(); return; }
-  if (st.phase === 'rain' && st.mini.rain) { drawRain(); return; }
-  if (st.phase === 'race' && st.mini.race) { drawRace(); return; }
-  if (st.phase === 'lingo' && st.mini.lingo && st.mini.lingo.word) { drawLingo(); return; }
-  if (st.phase === 'draw' && st.mini.draw && st.mini.draw.id) { drawDraw(); return; }
-  if (st.phase === 'echo' && st.mini.echo && !st.mini.echo.reveal) { drawEcho(); return; }
-  const html = screen(p);
-  if (html !== $('main').dataset.h) { $('main').innerHTML = html; $('main').dataset.h = html; }
+  // A game's own screen (see public/games/), or one of the screens below.
+  const game = Games.at(st.phase);
+  const html = game && game.phone ? game.phone.draw(st, p) : screen(p);
+  if (html === undefined) return; // the game drew its screen itself
+  if (html !== $('main').dataset.h) { $('main').innerHTML = html; $('main').dataset.h = html; $('main').dataset.owner = ''; }
   const key = [st.phase, st.turn, !!st.reveal, st.paused].join('|');
   if (key !== lastSaid) {
     lastSaid = key;
@@ -253,14 +249,6 @@ function screen(p) {
       return `${who ? face(who.animal, 110) : ''}<h2>${e('turn.of', { name: who ? who.name : '' })}</h2><p>${e('ph.watchTv')}</p>`;
     case 'moving':
       return `<div class="dice">${s.dice}</div><h2>${mineTurn ? e('ph.youRolled', { n: s.dice }) : e('msg.rolled', { name: who ? who.name : '', n: s.dice })}</h2>`;
-    case 'pass': {
-      // The Gouden Klomp Pass (a joke, see the server): buttons for the player it's offered to.
-      const c = s.pass || {};
-      if (c.result) return `<h2>${e(c.result === 'buy' ? 'pass.declined' : 'pass.wise')}</h2><p>${e('pass.free')}</p>`;
-      if (c.pid !== p.id) return `<h2>${e('pass.considering', { name: who ? who.name : '' })}</h2>`;
-      return `<h2>🥇 ${e('pass.title')}</h2><p><s>€ 99,99</s> <b>€ 49,99</b></p>
-        <button class="btn" data-pass="buy">${e('pass.buy')}</button><button class="btn sec" data-pass="no">${e('pass.no')}</button>`;
-    }
     case 'fork': {
       // Choosing a way: big buttons with the way's Dutch name and what it means.
       const f = s.fork;
@@ -285,16 +273,6 @@ function screen(p) {
       const team = side ? `<p class="myteam" style="--team:${side.colour}">${e('ph.yourTeam', { team: side.emblem + ' ' + side.name })}</p>` : '';
       return `<h3 class="ask">${e('mini.label')}</h3><h2>${e('mini.' + s.mini.type + '.title')}</h2>${team}<p class="intro">${e('ph.' + s.mini.type + 'Intro')}</p>${btn}`;
     }
-    case 'tiles':
-      return `<h2>${e('ph.waitTiles')}</h2>`;
-    case 'listen':
-      // The meaning in this player's own language when the word has it.
-      return s.reveal ? `<h2>${e('ph.wordQuote', { word: s.reveal.word })}</h2><p>${e('ph.means', { meaning: (s.reveal.meanings && s.reveal.meanings[p.speaks]) || s.reveal.answer })}</p>` : `<h2>${e('ph.listenTv')}</h2>`;
-    case 'echo':
-      // After each word: what it was and what it means (during the word, drawEcho() draws the screen).
-      return s.reveal ? `<h2>${e('ph.wordQuote', { word: s.reveal.word })}</h2><p>${e('ph.means', { meaning: (s.reveal.meanings && s.reveal.meanings[p.speaks]) || s.reveal.answer })}</p>` : '';
-    case 'speed':
-      return `<h2>${e('ph.left', { n: s.mini.left })}</h2><p>${e('ph.score', { n: s.mini.scores[p.id] || 0 })}</p>`;
     case 'miniend': {
       if (s.mini.teamResult) {
         const tr = s.mini.teamResult;
@@ -324,7 +302,6 @@ $('main').onclick = e => {
   if (b.id === 'roll') { rolled = true; b.disabled = true; sock.emit('p:roll'); return; }
   if (b.id === 'buy') { b.disabled = true; sock.emit('p:star', true); return; }
   if (b.id === 'nobuy') { b.disabled = true; sock.emit('p:star', false); return; }
-  if (b.dataset.pass) { document.querySelectorAll('[data-pass]').forEach(x => { x.disabled = true; }); sock.emit('p:pass', b.dataset.pass); return; }
   if (b.dataset.way) { document.querySelectorAll('[data-way]').forEach(x => { x.disabled = true; }); sock.emit('p:fork', +b.dataset.way); return; }
   if (b.dataset.animal) { store.set('dp-animal', b.dataset.animal); sock.emit('p:update', { animal: b.dataset.animal }); return; }
   if (b.dataset.lvl) { const p = mine(); sock.emit('p:update', { level: p.level + +b.dataset.lvl }); return; }
@@ -337,298 +314,25 @@ $('main').onclick = e => {
 };
 
 // ----- questions -----
-// ----- team crossing: everyone sees every piece and who picked what -----
-// Pick the piece you think comes next; tap it again to change your mind. When everyone has picked the
-// same one, it drops into the bridge on the TV.
-function drawCrossing() {
-  const c = st.mini.cross;
-  const p = mine();
-  if (!c || !c.item || !c.pieces.length) { $('main').dataset.cross = ''; $('main').innerHTML = `<h2>${esc(t('ph.waitTiles'))}</h2>`; return; }
-  const words = c.kind === 'words';
-  const show = v => esc(words ? v : v.toUpperCase());
-  // The buttons are built once per step (and when a piece sinks), so they don't jump while tapping.
-  const key = c.stepId + ':' + c.pieces.map(x => x.sunk ? 1 : 0).join('');
-  if ($('main').dataset.cross !== key) {
-    $('main').dataset.cross = key;
-    $('main').dataset.cook = '';
-    $('main').dataset.h = '';
-    $('main').innerHTML = `<p class="ask">${esc(t('tv.clue'))}</p><div class="prompt sm" id="tclue"></div><div class="tslots" id="tslots"></div>
-      <p class="danger" id="tdanger" role="alert"></p>
-      <p class="ask">${esc(t(words ? 'tv.pickWord' : 'tv.pickLetter'))}</p>
-      <div class="pieces${words ? ' w' : ''}">${c.pieces.filter(x => !x.sunk).map(x => `<button class="piece" data-piece="${x.i}"><b>${show(x.label)}</b><span class="pk"></span></button>`).join('')}</div>
-      <p class="xstat" id="tstat" aria-live="polite"></p>`;
-    announce(t(words ? 'tv.pickWord' : 'tv.pickLetter'));
-  }
-  $('tclue').textContent = (c.item.clues && c.item.clues[p.speaks]) || c.item.clue;
-  $('tslots').innerHTML = Array.from({ length: c.item.slots }, (_, i) => `<span>${c.item.filled[i] != null ? show(c.item.filled[i]) : '·'}</span>`).join(words ? ' ' : '');
-  $('tdanger').textContent = c.chances < c.maxChances ? '⚠ ' + t('tv.careful', { n: c.chances }) : '';
-  // Who picked what: faces on each piece, and this player's pick highlighted.
-  document.querySelectorAll('#main [data-piece]').forEach(b => {
-    const i = +b.dataset.piece;
-    const who = Object.keys(c.picks).filter(id => c.picks[id] === i).map(id => st.players.find(x => x.id === id)).filter(Boolean);
-    b.querySelector('.pk').innerHTML = who.map(x => face(x.animal, 30)).join('');
-    b.setAttribute('aria-pressed', c.picks[p.id] === i);
-    b.disabled = !!c.landing;
-  });
-  const waiting = st.players.filter(x => x.on && c.picks[x.id] == null).map(x => x.name);
-  $('tstat').textContent = c.agreeing || c.landing ? t('tv.agree')
-    : c.picks[p.id] != null ? (waiting.length ? t('tv.waitingFor', { names: waiting.join(', ') }) : t('ph.yourPick'))
-      : '';
-}
-// ----- Echo: spell the word you hear -----
-// The letter buttons are built once per word; taps only change which are used and what's in the slots.
-function drawEcho() {
-  const c = st.mini.echo, p = mine();
-  const tiles = c.tiles[p.id];
-  if (!tiles) { $('main').dataset.echo = ''; $('main').innerHTML = `<h2>${esc(t('ph.listenTv'))}</h2>`; return; }
-  const up = x => esc(x.toUpperCase());
-  if ($('main').dataset.echo !== c.id) {
-    $('main').dataset.echo = c.id;
-    $('main').dataset.cross = ''; $('main').dataset.cook = '';
-    $('main').innerHTML = `<p class="ask">${esc(t('tv.word', { i: st.mini.i, n: st.mini.n }))} · ${esc(t('ph.echoSpell'))}</p>
-      ${c.hints[p.id] ? `<p class="ehint">${esc(t('ph.echoHint', { meaning: c.hints[p.id] }))}</p>` : ''}
-      <div class="eslots" id="eslots" aria-live="polite"></div>
-      <div class="etiles">${tiles.map((x, i) => `<button class="etile" data-tile="${i}" lang="${esc(st.learning)}">${up(x)}</button>`).join('')}</div>
-      <button class="btn sec ehear" id="ehear" type="button">🔊 ${esc(t('ph.hearAgain'))}</button>
-      <div class="eact"><button class="btn sec" id="eundo" type="button">⌫ ${esc(t('ph.echoUndo'))}</button><button class="btn sec" id="eclear" type="button">${esc(t('ph.echoClear'))}</button></div>
-      <p class="xstat" id="estat" aria-live="polite"></p>`;
-    announce(t('ph.echoSpell'));
-  }
-  const built = c.built[p.id] || [];
-  const done = c.done[p.id];
-  const placed = built.filter(x => x != null).length;
-  const full = placed === c.slots;
-  // Slots are buttons: tap a placed letter to take it out; the next letter fills the first gap.
-  $('eslots').innerHTML = Array.from({ length: c.slots }, (_, i) => {
-    const has = built[i] != null;
-    return `<button type="button" class="eslot${done ? ' ok' : full ? ' bad' : ''}" data-slot="${i}"${has && !done ? '' : ' disabled'}${has ? ` aria-label="${esc(t('ph.echoRemove', { letter: tiles[built[i]].toUpperCase() }))}"` : ''}>${has ? up(tiles[built[i]]) : ''}</button>`;
-  }).join('');
-  document.querySelectorAll('#main [data-tile]').forEach(b => { b.disabled = !!done || built.includes(+b.dataset.tile); });
-  $('eundo').disabled = $('eclear').disabled = !!done || !placed;
-  $('estat').textContent = done ? t('ph.echoRight', { place: I18N.ordinal(done.place) }) : full ? t('ph.echoNotQuite') : '';
-}
-
-// ----- Teken het: draw (if it's your turn) or guess -----
-const PENS = ['#1b1f3b', '#e53935', '#1e88e5', '#43a047', '#fb8c00', '#8d6e63'];
-let pen = { c: PENS[0], w: 10 };
-function drawDraw() {
-  const c = st.mini.draw, p = mine();
-  const me2 = p.id === c.drawer;
-  const key = c.id + ':' + (me2 ? 'draw' : 'guess') + ':' + (c.reveal ? 'rv' : '') + ':' + (c.guesses[p.id] ? 'g' : '');
-  if ($('main').dataset.draw === key) return;
-  $('main').dataset.draw = key;
-  ['cross', 'cook', 'echo', 'rain', 'race', 'lingo'].forEach(k => { $('main').dataset[k] = ''; });
-  const side = c.teams.find(tm => tm.members.includes(p.id));
-  const head = side ? `<p class="myteam" style="--team:${side.colour}">${esc(side.emblem + ' ' + side.name)}</p>` : '';
-  if (c.reveal) {
-    const mine2 = c.guesses[p.id];
-    const res = me2 ? '' : mine2 ? (mine2.right ? `<p class="dres ok">✓ ${esc(t('ph.drawRight'))}</p>` : `<p class="dres no">✗ ${esc(t('ph.drawWrong'))}</p>`) : '';
-    $('main').innerHTML = `${head}<div class="dbig">${c.reveal.img}</div><h2 lang="${esc(st.learning)}">${esc(c.reveal.text)}</h2><p>= ${esc(c.reveal.meanings[p.speaks] || c.reveal.meaning)}</p>${res}`;
-    return;
-  }
-  if (!me2) {
-    const drawer = st.players.find(x => x.id === c.drawer);
-    if (c.guesses[p.id]) { $('main').innerHTML = `${head}<h2>${esc(t('ph.drawSent'))}</h2><p>${esc(t('ph.drawWait'))}</p>`; return; }
-    $('main').innerHTML = `${head}<p class="ask">${esc(t('ph.drawGuess', { name: drawer ? drawer.name : '' }))}</p>
-      <div class="opts">${c.options.map((o, i) => `<button class="opt" data-guess="${i}" lang="${esc(st.learning)}">${esc(o)}</button>`).join('')}</div>`;
-    return;
-  }
-  // The drawer: the word, a square canvas, and the pens.
-  const w = c.word || {};
-  $('main').innerHTML = `<div class="dword"><span>${w.img || ''}</span><div><small>${esc(t('ph.drawThis'))}</small><b lang="${esc(st.learning)}">${esc(w.text || '')}</b><small>= ${esc((w.meanings || {})[p.speaks] || (w.meanings || {}).en || '')}</small></div></div>
-    <canvas id="pad" aria-label="${esc(t('ph.drawThis'))}"></canvas>
-    <div class="pens">${PENS.map(col => `<button class="penc${col === pen.c ? ' on' : ''}" data-pen="${col}" style="background:${col}" aria-label="${col}"></button>`).join('')}
-      <button class="penw${pen.w === 10 ? ' on' : ''}" data-w="10" aria-label="thin">●</button><button class="penw big${pen.w === 26 ? ' on' : ''}" data-w="26" aria-label="thick">●</button></div>
-    <div class="eact"><button class="btn sec" id="dundo" type="button">↶ ${esc(t('ph.drawUndo'))}</button><button class="btn sec" id="dclear" type="button">${esc(t('ph.drawClear'))}</button></div>`;
-  startPad(c.id);
-}
-// The drawing pad: strokes go to the TV in small pieces (about 20 a second), in 0-1000 coordinates.
-function startPad(id) {
-  const cv = $('pad'), dpr = window.devicePixelRatio || 1;
-  const size = cv.getBoundingClientRect().width;
-  cv.width = cv.height = Math.round(size * dpr);
-  const g = cv.getContext('2d');
-  g.lineCap = g.lineJoin = 'round';
-  let stroke = null, sid = 0, buf = [], last = null;
-  const send = ink => sock.emit('p:tile', { id, ink });
-  const at = e => { const b = cv.getBoundingClientRect(); return [Math.round((e.clientX - b.left) / b.width * 1000), Math.round((e.clientY - b.top) / b.height * 1000)]; };
-  const flush = () => { if (stroke && buf.length) { send({ s: stroke, c: pen.c, w: pen.w, pts: buf }); buf = []; } };
-  const timer = setInterval(() => { if (!document.body.contains(cv)) return clearInterval(timer); flush(); }, 50);
-  const strokes = []; // for redrawing after an undo
-  const redraw = () => {
-    g.clearRect(0, 0, cv.width, cv.height);
-    for (const s2 of strokes) { g.strokeStyle = s2.c; g.lineWidth = s2.w * cv.width / 1000; g.beginPath(); s2.pts.forEach(([x, y], i) => (i ? g.lineTo : g.moveTo).call(g, x * cv.width / 1000, y * cv.width / 1000)); if (s2.pts.length === 1) g.lineTo(s2.pts[0][0] * cv.width / 1000 + .1, s2.pts[0][1] * cv.width / 1000); g.stroke(); }
-  };
-  cv.addEventListener('pointerdown', e => {
-    e.preventDefault(); cv.setPointerCapture(e.pointerId);
-    stroke = ++sid + Math.random(); last = at(e); buf = [last];
-    strokes.push({ c: pen.c, w: pen.w, pts: [last] }); redraw();
-  });
-  cv.addEventListener('pointermove', e => {
-    if (!stroke) return;
-    const pts = (e.getCoalescedEvents ? e.getCoalescedEvents() : [e]).map(at);
-    for (const pt of pts) { if (Math.hypot(pt[0] - last[0], pt[1] - last[1]) < 4) continue; buf.push(pt); strokes[strokes.length - 1].pts.push(pt); last = pt; }
-    redraw();
-  });
-  const up = () => { flush(); stroke = null; };
-  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
-  $('main').querySelectorAll('[data-pen]').forEach(b => b.onclick = () => { pen.c = b.dataset.pen; $('main').querySelectorAll('[data-pen]').forEach(x => x.classList.toggle('on', x === b)); });
-  $('main').querySelectorAll('[data-w]').forEach(b => b.onclick = () => { pen.w = +b.dataset.w; $('main').querySelectorAll('[data-w]').forEach(x => x.classList.toggle('on', x === b)); });
-  $('dundo').onclick = () => { if (strokes.length) { strokes.pop(); redraw(); send({ undo: true }); } };
-  $('dclear').onclick = () => { strokes.length = 0; redraw(); send({ clear: true }); };
-}
-
-// ----- Lingo: the board, and a keyboard for whoever types -----
-const KEYS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
-function drawLingo() {
-  const c = st.mini.lingo, p = mine();
-  const side = c.teams.find(tm => tm.members.includes(p.id));
-  const up = x => esc(String(x).toUpperCase());
-  const typing = c.typer === p.id && c.turnId;
-  const key = (c.turnId || 'idle') + ':' + typing + ':' + c.rows.length + ':' + (c.reveal ? 1 : 0);
-  if ($('main').dataset.lingo !== key) {
-    $('main').dataset.lingo = key;
-    ['cross', 'cook', 'echo', 'rain', 'race'].forEach(k => { $('main').dataset[k] = ''; });
-    const clue = c.word.clues[p.speaks] || c.word.clues.en || '';
-    const kb = typing ? `<div class="kb">${KEYS.map((row, i) => `<div class="kbr">${i === 2 ? '<button class="kk wide" data-key="enter" type="button">⏎</button>' : ''}${row.split('').map(k => `<button class="kk" data-key="${k}" type="button">${k.toUpperCase()}</button>`).join('')}${i === 1 ? '<button class="kk" data-key="ij" type="button">IJ</button>' : ''}${i === 2 ? '<button class="kk wide" data-key="back" type="button">⌫</button>' : ''}</div>`).join('')}</div>` : '';
-    const team = c.teams.find(tm => tm.id === c.turn);
-    const typer = c.typer && st.players.find(x => x.id === c.typer);
-    const say = c.reveal ? '' : typing ? t('ph.lingoYouType') : typer && side && c.turn === side.id ? t('ph.lingoHelp', { name: typer.name }) : team ? t('ph.lingoOther', { team: team.name }) : '';
-    $('main').innerHTML = `${side ? `<p class="myteam" style="--team:${side.colour}">${esc(side.emblem + ' ' + side.name)}</p>` : ''}
-      <p class="ask">${esc(t('tv.clue'))}: <b>${esc(clue)}</b></p>
-      <div class="lg" id="lg"></div><p class="xstat" id="lsay">${esc(say)}</p>${kb}`;
-    if (typing) {
-      $('main').querySelectorAll('[data-key]').forEach(b => b.addEventListener('pointerdown', e => {
-        e.preventDefault();
-        if (st.mini.lingo.turnId) sock.emit('p:tile', { id: st.mini.lingo.turnId, key: b.dataset.key });
-      }));
-      announce(t('ph.lingoYouType'));
-    }
-  }
-  // The board: earlier rows with their colours, then the row being typed.
-  const rows = c.rows.map(r => `<div class="lgr">${r.tokens.map((x, j) => `<span class="${r.marks[j]}">${up(x)}</span>`).join('')}</div>`);
-  if (c.reveal) rows.push(`<div class="lgr">${c.reveal.tokens.map(x => `<span class="g">${up(x)}</span>`).join('')}</div>`);
-  else if (c.turn) rows.push(`<div class="lgr now">${Array.from({ length: 5 }, (_, j) => `<span>${c.draft[j] ? up(c.draft[j]) : ''}</span>`).join('')}</div>`);
-  $('lg').innerHTML = rows.join('');
-  // The keyboard shows what's known about each letter.
-  $('main').querySelectorAll('.kk[data-key]').forEach(b => { const m = c.known[b.dataset.key]; b.className = 'kk' + (b.classList.contains('wide') ? ' wide' : '') + (m ? ' ' + m : ''); });
-  const enter = $('main').querySelector('[data-key="enter"]');
-  if (enter) enter.disabled = (c.draft || []).length !== 5;
-}
-
-// ----- Fietsrace: answer to pedal -----
-// Your team at the top, then a question; a right answer pedals, a wrong one wobbles for a moment.
-function drawRace() {
-  const c = st.mini.race, p = mine();
-  const side = c.teams.find(tm => tm.members.includes(p.id));
-  if (!side) { $('main').dataset.race = ''; $('main').innerHTML = `<h2>${esc(t('ph.listenTv'))}</h2>`; return; }
-  const q = c.q[p.id];
-  const key = c.winner ? 'end' : q ? q.id : 'wait';
-  if ($('main').dataset.race !== key) {
-    $('main').dataset.race = key;
-    $('main').dataset.cross = ''; $('main').dataset.cook = ''; $('main').dataset.echo = ''; $('main').dataset.rain = '';
-    const head = `<p class="myteam" style="--team:${side.colour}">${esc(side.emblem + ' ' + side.name)} · ${Math.round(side.pos)}%</p>`;
-    let body;
-    if (c.winner) {
-      const w = c.teams.find(tm => tm.id === c.winner);
-      body = `<h2>${esc(w ? t('msg.raceWins', { team: w.name }) : t('msg.raceTie'))}</h2>`;
-    } else if (q) {
-      body = `<p class="ask">${esc(t('ph.racePedal'))}</p><div class="prompt" lang="${esc(q.from)}">${esc(q.prompt)}</div>
-        <div class="opts">${q.options.map((o, i) => `<button class="opt" data-race="${i}" lang="${esc(q.to)}">${esc(o)}</button>`).join('')}</div>`;
-    } else {
-      const last = c.last[p.id];
-      body = `<h2 class="wobbly">${esc(t('ph.raceWobble'))}</h2>${last && last.answer ? `<p>${esc(t('ph.raceWas', { answer: last.answer }))}</p>` : ''}`;
-    }
-    $('main').innerHTML = head + `<div id="rbody">${body}</div>`;
-  }
-  const h = $('main').querySelector('.myteam');
-  if (h) h.textContent = side.emblem + ' ' + side.name + ' · ' + Math.round(side.pos) + '%';
-}
-
-// ----- Woordregen: your topic and one big button -----
-let rainFlash = 0;
-function drawRain() {
-  const c = st.mini.rain, p = mine();
-  const tp = c.topics[p.id];
-  if (!tp) { $('main').dataset.rain = ''; $('main').innerHTML = `<h2>${esc(t('ph.listenTv'))}</h2>`; return; }
-  if ($('main').dataset.rain !== c.id) {
-    $('main').dataset.rain = c.id;
-    $('main').dataset.cross = ''; $('main').dataset.cook = ''; $('main').dataset.echo = '';
-    $('main').innerHTML = `<p class="ask">${esc(t('ph.rainTopic'))}</p><h2 class="rtopic">${esc(t('topic.' + tp))}</h2>
-      <button class="rtap" id="rtap" type="button">${esc(t('ph.rainTap'))}</button>
-      <p class="rfeed" id="rfeed" aria-live="polite"></p><p class="ask" id="rscore"></p>`;
-    announce(t('ph.rainTopic') + ' ' + t('topic.' + tp));
-    // pointerdown, not click: in a fast game every millisecond counts.
-    $('rtap').addEventListener('pointerdown', e => { e.preventDefault(); if (!c.over) sock.emit('p:tile', { id: c.id }); });
-    $('rtap').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); sock.emit('p:tile', { id: c.id }); } });
-  }
-  const last = c.last[p.id];
-  if (last && last.at !== rainFlash) {
-    rainFlash = last.at;
-    const f = $('rfeed');
-    f.textContent = last.ok ? '✓ ' + last.text + (last.meaning && last.meaning !== last.text ? ' = ' + last.meaning : '') : '✗ ' + t('ph.rainMiss');
-    f.className = 'rfeed ' + (last.ok ? 'ok' : 'no');
-    const b = $('rtap'); b.classList.remove('ok', 'no'); void b.offsetWidth; b.classList.add(last.ok ? 'ok' : 'no');
-  }
-  $('rtap').disabled = !!c.over;
-  $('rscore').textContent = t('ph.score', { n: st.mini.scores[p.id] || 0 });
-}
-
-// ----- Koken: this phone's ingredients -----
-// Pictures only from level 3; levels 1 and 2 also see the name in their own language.
-let cookFlash = 0;
-function drawKitchen() {
-  const c = st.mini.cook, p = mine();
-  const hand = (c && c.hands[p.id]) || [];
-  const named = p.level <= 2;
-  const key = c && c.deal + ':' + named;
-  if ($('main').dataset.cook !== key) {
-    $('main').dataset.cross = '';
-    $('main').dataset.cook = key || '';
-    $('main').innerHTML = `<p class="ask">${esc(t('ph.cookLook'))}</p>
-      <div class="hand">${hand.map((x, i) => { const name = x.names[p.speaks] || x.names.en || ''; return `<button class="ing" data-ing="${i}" aria-label="${esc(name)}"><span aria-hidden="true">${x.img}</span>${named ? `<small>${esc(name)}</small>` : ''}</button>`; }).join('')}</div>
-      <p class="xstat" id="kstat" aria-live="polite"></p>`;
-  }
-  // A flash on the button you just tapped: green into the pot, red for a mess.
-  const ev = c && c.event;
-  if (ev && ev.by === p.id && ev.at !== cookFlash && (ev.type === 'in' || ev.type === 'wrong')) {
-    cookFlash = ev.at;
-    const b = [...document.querySelectorAll('#main [data-ing]')].find(x => x.querySelector('span').textContent === ev.img);
-    if (b) { b.classList.remove('ok', 'no'); void b.offsetWidth; b.classList.add(ev.type === 'in' ? 'ok' : 'no'); }
-  }
-  const busy = ev && (ev.type === 'done' || ev.type === 'burnt') && Date.now() - ev.at < 2500;
-  document.querySelectorAll('#main [data-ing]').forEach(b => { b.disabled = !!busy; });
-  $('kstat').textContent = !ev ? '' : ev.type === 'done' ? t('tv.dishDone', { dish: ev.name }) : ev.type === 'burnt' ? t('tv.burnt') : ev.type === 'wrong' && ev.by === p.id ? t(ev.enough ? 'tv.tooMuch' : 'tv.mess') : '';
-}
-
+// Taps on a game's own screen go to that game (see public/games/).
 $('main').addEventListener('click', e => {
-  const c = st && st.mini && st.mini.echo;
-  if (c && st.phase === 'echo') {
-    const tile = e.target.closest('[data-tile]');
-    if (tile) { sock.emit('p:tile', { id: c.id, i: +tile.dataset.tile }); return; }
-    if (e.target.closest('#ehear')) { sock.emit('p:again'); return; }
-    const slot = e.target.closest('[data-slot]');
-    if (slot) { sock.emit('p:tile', { id: c.id, slot: +slot.dataset.slot }); return; }
-    if (e.target.closest('#eundo')) { sock.emit('p:tile', { id: c.id, undo: true }); return; }
-    if (e.target.closest('#eclear')) { sock.emit('p:tile', { id: c.id, clear: true }); return; }
-  }
-  const gb = e.target.closest('[data-guess]');
-  if (gb && st && st.mini && st.mini.draw && st.mini.draw.id) {
-    document.querySelectorAll('[data-guess]').forEach(x => { x.disabled = true; });
-    sock.emit('p:tile', { id: st.mini.draw.id, guess: +gb.dataset.guess });
-    return;
-  }
-  const rb = e.target.closest('[data-race]');
-  if (rb && st && st.mini && st.mini.race && st.mini.race.q[mine().id]) {
-    document.querySelectorAll('[data-race]').forEach(x => { x.disabled = true; });
-    sock.emit('p:tile', { id: st.mini.race.q[mine().id].id, i: +rb.dataset.race });
-    return;
-  }
-  const k = e.target.closest('[data-ing]');
-  if (k && st && st.mini && st.mini.cook) { sock.emit('p:tile', { id: st.mini.cook.deal, i: +k.dataset.ing }); return; }
-  const b = e.target.closest('[data-piece]');
-  if (!b || !st || !st.mini || !st.mini.cross) return;
-  sock.emit('p:tile', { id: st.mini.cross.stepId, i: +b.dataset.piece });
+  const game = st && Games.at(st.phase);
+  if (game && game.phone && game.phone.click) game.phone.click(e, st, mine());
+});
+
+// What the game screens in public/games/ can use (see Games in common.js).
+Object.defineProperty(UI, 'st', { get: () => st }); // the latest state (Object.assign would copy it once)
+Object.assign(UI, {
+  sock, $, t, lang,
+  player, mine, announce,
+  // True when the screen needs building afresh for this key (a new word, a new turn…), so a screen
+  // that updates in place isn't rebuilt (and doesn't jump) on every update.
+  fresh(key) {
+    const k = st.phase + ':' + key;
+    if ($('main').dataset.owner === k) return false;
+    $('main').dataset.owner = k; $('main').dataset.h = '';
+    return true;
+  },
 });
 
 sock.on('q', q => {
@@ -657,7 +361,7 @@ function showQ(q) {
   const ask = askText(q);
   const two = q.options.length <= 4 && q.options.every(o => o.length <= 12);
   const showText = q.text || (opts.words && q.ctx === 'listen');
-  $('main').dataset.h = '';
+  $('main').dataset.h = ''; $('main').dataset.owner = '';
   $('main').innerHTML = `<p class="ask">${esc(ask)}</p>${showText ? `<div class="prompt">${esc(q.prompt)}</div>` : ''}
     <div class="timer"><i style="--from:${(q.ms / q.total).toFixed(3)};animation-duration:${q.ms}ms"></i></div>
     <div class="opts${two ? ' two' : ''}">${q.options.map((o, i) => `<button class="opt" data-opt="${i}">${esc(o)}</button>`).join('')}</div>

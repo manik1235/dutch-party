@@ -6,13 +6,7 @@
 // Topics come from the word list's "tags". Each player gets a different topic where possible, chosen
 // for their level: one player's words are everyone else's decoys. Fair for mixed levels, and loud.
 
-const path = require('path');
-const fs = require('fs');
-const { normalizeWords } = require('../lib/data');
-
-// The built-in words, for topics a family's own word list doesn't have yet.
-let builtIn = null;
-const defaults = () => builtIn || (builtIn = normalizeWords(JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'words.default.json'), 'utf8'))).words);
+const { withBuiltIn } = require('../lib/data');
 
 const SECONDS = 50;
 const FALL_MS = 7000;     // how long a word takes to fall from top to bottom
@@ -33,10 +27,9 @@ module.exports = {
   async run(g) {
     const { r, alive } = g;
     const learn = g.roomLearning();
-    const words = r.words.filter(w => w[learn] && w[learn].length <= 16);
     // A word's topics: its own tags, or the built-in list's for the same word.
-    const known = new Map(defaults().map(w => [w.id, w.tags || []]));
-    const tagsOf = w => (w.tags && w.tags.length ? w.tags : known.get(w.id) || []);
+    const words = withBuiltIn(r.words).filter(w => w[learn] && w[learn].length <= 16);
+    const tagsOf = w => w.tags || [];
     const of = topic => words.filter(w => tagsOf(w).includes(topic));
     const usable = TOPICS.filter(tp => of(tp).length >= MIN_WORDS);
     if (!usable.length) return { scores: r.mini.scores };
@@ -60,7 +53,6 @@ module.exports = {
     const rain = r.mini.rain = { id: g.id(4), topics: topic, drops: [], fallMs: Math.round(fall), last: {} };
     r.phase = 'rain';
     r.msg = g.M('msg.rainGo');
-    r.mini.left = Math.ceil((end - g.clock()) / 1000);
 
     // The TV draws the drops from their age, so every update says what the game clock reads now.
     const push = () => { rain.now = g.clock(); g.push(); };
@@ -90,18 +82,16 @@ module.exports = {
     const pos = d => (g.clock() - d.born) / fall;
 
     let nextDrop = g.clock();
-    await new Promise(resolve => {
-      let over = false;
-      const stop = () => { if (!over) { over = true; clearInterval(watch); r.tap = null; resolve(); } };
-      const watch = setInterval(() => {
-        if (!alive() || g.clock() >= end) return stop();
-        if (r.paused) return;
-        const left = Math.max(0, Math.ceil((end - g.clock()) / 1000));
-        if (left !== r.mini.left) { r.mini.left = left; if (left <= 3 && left > 0) g.tv({ s: 'tick' }); push(); }
+    await g.taps({
+      until: end,
+      every: 50,
+      tickFrom: 3,
+      onTick() {
+        rain.now = g.clock(); // for the countdown's update
         if (g.clock() >= nextDrop && g.clock() < end - fall * 0.35) { drop(); nextDrop = g.clock() + EVERY_MS / g.SPEED; }
-      }, 50);
-      r.tap = (p, o) => {
-        if (over || !o || o.id !== rain.id || !topic[p.id] || r.paused) return;
+      },
+      onTap(p, o) {
+        if (o.id !== rain.id || !topic[p.id]) return;
         // The word of this player's topic that's lowest on screen and not yet caught by them.
         const mine = rain.drops
           .filter(d => d.tags.includes(topic[p.id]) && !d.caught.includes(p.id) && pos(d) >= CATCH_FROM && pos(d) <= CATCH_TO)
@@ -120,7 +110,7 @@ module.exports = {
           g.fx(p, 'wrong');
         }
         push();
-      };
+      },
     });
     if (!alive()) return null;
     g.tv({ s: 'whistle' });
@@ -132,3 +122,25 @@ module.exports = {
 };
 
 module.exports.TOPICS = TOPICS;
+
+// ----- For the automated test (scripts/bots.js) -----
+module.exports.test = {
+  // Tap when a word of my topic is on screen (and now and then by mistake).
+  play(st, me, tap) {
+    const rn = st.phase === 'rain' && st.mini.rain;
+    if (!rn || rn.over || !rn.topics[me.pid]) return;
+    const now = rn.now + (Date.now() - me.stateAt);
+    const mine = rn.drops.find(d => d.tags.includes(rn.topics[me.pid]) && !d.caught.includes(me.pid) && (now - d.born) / rn.fallMs > 0.25 && (now - d.born) / rn.fallMs < 0.85);
+    const key = mine ? 'd' + mine.id : null;
+    if (mine && me.rainSent !== key) { me.rainSent = key; tap({ id: rn.id }); return; }
+    if (Math.random() < 0.004) tap({ id: rn.id }); // a slip
+  },
+  check(s, seen, fail) {
+    const rn = s.phase === 'rain' && s.mini.rain;
+    if (!rn) return;
+    if (s.players.filter(p => p.on).some(p => !rn.topics[p.id])) fail('a player has no topic');
+    if (Object.values(s.mini.scores).some(v => v < 0)) fail('a score went below zero');
+    if (rn.drops.some(d => d.caught.length)) seen.caught = true;
+  },
+  done(seen, fail) { if (!seen.caught) fail('nobody caught a single word'); },
+};

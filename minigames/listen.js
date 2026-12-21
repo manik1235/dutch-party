@@ -47,3 +47,10 @@ module.exports = {
     return { scores: r.mini.scores };
   },
 };
+
+// ----- For the automated test (scripts/bots.js) -----
+module.exports.test = {
+  check(s, seen, fail) {
+    if (s.phase === 'listen' && s.reveal && !(s.reveal.word && s.reveal.meanings && s.reveal.meanings.en)) fail('the reveal is missing the word or its meanings');
+  },
+};

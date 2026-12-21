@@ -27,8 +27,7 @@ const MAX_PRIZE = 12;  // the most coins a team game gives each player, so it do
 
 module.exports = async function runCrossing(g, { pickItem, decoys, kind, islands, seconds, perIsland, bonus }) {
   const { r, alive } = g;
-  const more = Math.max(0, ...g.players().map(p => p.more || 0));
-  let end = g.clock() + (seconds * 1000 * (1 + more / 100)) / g.SPEED;
+  let end = g.clock() + g.seconds(seconds);
   const used = new Set();
   let reached = 0;
   let crossed = false;
@@ -79,39 +78,40 @@ module.exports = async function runCrossing(g, { pickItem, decoys, kind, islands
   // Waits until every connected player has picked the same piece (and kept it for AGREE_MS).
   // Resolves with the piece's index, or 'time' when time runs out.
   function agreement() {
-    return new Promise(resolve => {
-      let over = false;
-      let since = 0;
-      const voters = () => g.players().filter(p => p.sock);
-      const agreed = () => {
-        const v = voters();
-        if (!v.length) return null;
-        const first = cross.picks[v[0].id];
-        if (first == null || cross.pieces[first].sunk) return null;
-        return v.every(p => cross.picks[p.id] === first) ? first : null;
-      };
-      const check = () => {
-        const a = agreed();
-        if (a == null) { since = 0; if (cross.agreeing) { cross.agreeing = false; g.push(); } return; }
-        if (!since) { since = g.clock(); cross.agreeing = true; g.tv({ s: 'tick' }); g.push(); }
-      };
-      const stop = v => { if (!over) { over = true; clearInterval(watch); r.tap = null; r.onLeave = null; cross.agreeing = false; resolve(v); } };
-      const watch = setInterval(() => {
-        if (!alive() || g.clock() >= end) return stop('time');
+    let since = 0;
+    const voters = () => g.players().filter(p => p.sock);
+    const agreed = () => {
+      const v = voters();
+      if (!v.length) return null;
+      const first = cross.picks[v[0].id];
+      if (first == null || cross.pieces[first].sunk) return null;
+      return v.every(p => cross.picks[p.id] === first) ? first : null;
+    };
+    const check = () => {
+      const a = agreed();
+      if (a == null) { since = 0; if (cross.agreeing) { cross.agreeing = false; g.push(); } return; }
+      if (!since) { since = g.clock(); cross.agreeing = true; g.tv({ s: 'tick' }); g.push(); }
+    };
+    // The countdown runs on its own (see tick above), as it stops while pieces are reeled in.
+    return g.taps({
+      until: () => end,
+      countdown: false,
+      timeout: 'time',
+      onTick(stop) {
         check(); // also notices players who left or lost their connection
         if (since && g.clock() - since >= AGREE_MS / g.SPEED && agreed() != null) stop(agreed());
-      }, 100);
-      r.onLeave = () => check();
-      r.tap = (p, o) => {
-        if (over || !o || o.id !== cross.stepId) return;
+      },
+      onLeave: () => check(),
+      onTap(p, o) {
+        if (o.id !== cross.stepId) return;
         const piece = cross.pieces[o.i];
         if (!piece || piece.sunk) return;
         if (cross.picks[p.id] === o.i) delete cross.picks[p.id]; else cross.picks[p.id] = o.i; // tap again to undo
         g.fx(p, 'tick');
         check();
         g.push();
-      };
-    });
+      },
+    }).finally(() => { cross.agreeing = false; });
   }
 
   try {
@@ -199,4 +199,42 @@ module.exports.letters = word => {
     if (w[i] === 'i' && w[i + 1] === 'j') { out.push('ij'); i++; } else out.push(w[i]);
   }
   return out;
+};
+
+// ----- For the automated test (scripts/bots.js); the tile floor and the sentence bridge share it -----
+module.exports.test = {
+  // Pick a piece (usually the right one), then "talk": if the others disagree, now and then switch to
+  // what most of them picked. Agreeing on a wrong piece tests damage and falls.
+  play(st, me, tap) {
+    const c = st.phase === 'tiles' && st.mini.cross;
+    if (!c || c.landing || !c.pieces.length) return;
+    const open = c.pieces.filter(x => !x.sunk);
+    const mineNow = c.picks[me.pid];
+    // Remember what was sent: tapping the same piece twice before the state comes back would undo it.
+    const round = c.stepId + c.pieces.filter(x => x.sunk).length; // picks reset when a piece sinks
+    const pickIt = i => { const k = round + ':' + i; if (c.picks[me.pid] !== i && me.sentPick !== k) { me.sentPick = k; tap({ id: c.stepId, i }); } };
+    if (mineNow == null && !(me.sentPick || '').startsWith(round + ':')) {
+      const right = open.find(x => x.label === c.next);
+      return pickIt(right && Math.random() < 0.8 ? right.i : open[Math.floor(Math.random() * open.length)].i);
+    }
+    const others = Object.entries(c.picks).filter(([id]) => id !== me.pid).map(([, i]) => i);
+    if (others.length && others.some(i => i !== mineNow) && Math.random() < 0.3) {
+      const n = {}; others.forEach(i => { n[i] = (n[i] || 0) + 1; });
+      pickIt(+Object.keys(n).sort((x, y) => n[y] - n[x])[0]);
+    }
+  },
+  check(s, seen, fail, log) {
+    const c = s.phase === 'tiles' && s.mini.cross;
+    if (c) {
+      if (c.chances < 1 || c.chances > c.maxChances) fail('chances out of range: ' + c.chances);
+      if (c.item && c.item.filled.length > c.item.slots) fail('more steps filled than the item has');
+      if (c.pieces.length && !c.pieces.some(x => x.label === c.next && !x.sunk)) fail('no piece at this step is the right one');
+      if (c.pieces.length && new Set(c.pieces.map(x => x.label)).size !== c.pieces.length) fail('two pieces with the same label: ' + c.pieces.map(x => x.label).join(', '));
+    }
+    const tr = s.phase === 'miniend' && s.mini.cross && s.mini.teamResult;
+    if (tr && seen.logged !== s.round) {
+      seen.logged = s.round;
+      log(`team game ${s.mini.type}: ${tr.done} islands, ${tr.crossed ? 'crossed' : 'not crossed'}, ${s.mini.cross.falls} falls, +${tr.prize} coins each`);
+    }
+  },
 };

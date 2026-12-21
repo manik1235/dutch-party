@@ -143,3 +143,34 @@ const Voice = (() => {
     stop() { try { if (speechSynthesis.speaking || speechSynthesis.pending) { speechSynthesis.cancel(); cancelled = Date.now(); } } catch (e) { /* */ } },
   };
 })();
+
+// ----- Game screens: one file per minigame (and other full-screen phases) in public/games/ -----
+// The server sends them all as /games.js. Each file calls Games.add() with:
+//   id       a name (the minigame's id on the server, where there is one)
+//   phases   the game phases it draws (st.phase), usually one
+//   tv:      { css, full, music, screen(s), after(root, s), onTv(o) }
+//              screen(s) returns the HTML for the TV: full size when `full` (the board steps aside), or
+//              else in the board's centre panel. after() runs once it's on screen (to measure or paint).
+//              onTv(o) sees every 'tv' event (sounds, speech, and game data like Teken het's ink).
+//              music: the TV's track; leave it out to use the minigame's own `music` (server side).
+//   phone:   { css, draw(s, p), click(e, s, p) }
+//              draw(s, p) returns HTML for the phone's screen, or draws the screen itself and returns
+//              nothing (for screens that update in place: use UI.fresh(key) to know when to rebuild).
+//              click() gets taps on the phone's screen while this game is on.
+// UI is filled in by the page (tv.js or phone.js) with what the screens need: the state, the socket,
+// player lookups, re-rendering and so on. Each game file is wrapped in { } so its names stay its own.
+const UI = {};
+const Games = (() => {
+  const byPhase = {};
+  const page = document.documentElement.dataset.page; // 'tv' or 'phone'
+  return {
+    add(g) {
+      g.phases.forEach(ph => { byPhase[ph] = g; });
+      const css = g[page] && g[page].css;
+      // After the page's own styles, as if it were written at the end of them.
+      if (css) { const el = document.createElement('style'); el.dataset.game = g.id; el.textContent = css; document.body.appendChild(el); }
+    },
+    at: phase => byPhase[phase] || null,
+    all: () => [...new Set(Object.values(byPhase))],
+  };
+})();

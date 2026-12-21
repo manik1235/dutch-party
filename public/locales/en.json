@@ -5,7 +5,12 @@
   "dir.mixed": "Mixed",
   "dir.meaningAny": "Learning language → own language",
   "dir.sayAny": "Own language → learning language",
-  "ordinal": {"one": "{n}st", "two": "{n}nd", "few": "{n}rd", "other": "{n}th"},
+  "ordinal": {
+    "one": "{n}st",
+    "two": "{n}nd",
+    "few": "{n}rd",
+    "other": "{n}th"
+  },
   "level.1": "Beginner",
   "level.2": "Basic",
   "level.3": "Intermediate",
@@ -31,7 +36,10 @@
   "tv.roomCode": "Room code",
   "tv.orGoTo": "or go to {url} and type the room code",
   "tv.localhostWarn": "This page is open as “localhost”, so phones can’t reach it. Open it using this computer’s network address (like http://192.168.1.20:3000/tv), or set PUBLIC_URL on the server.",
-  "tv.players": {"one": "{n} player", "other": "{n} players"},
+  "tv.players": {
+    "one": "{n} player",
+    "other": "{n} players"
+  },
   "tv.playersNone": "Players",
   "tv.waitingPlayers": "Waiting for players to join…",
   "tv.remove": "Remove {name}",
@@ -67,7 +75,10 @@
   "tv.pausedText": "Everything is frozen until you carry on.",
   "tv.round": "Round {n} of {total}",
   "tv.rollOnPhone": "Roll the dice on your phone",
-  "tv.moves": {"one": "{name} moves {n} space", "other": "{name} moves {n} spaces"},
+  "tv.moves": {
+    "one": "{name} moves {n} space",
+    "other": "{name} moves {n} spaces"
+  },
   "tv.starBuy": "Buy it for {n} coins? Decide on your phone.",
   "tv.correct": "Correct!",
   "tv.notThisTime": "Not this time",
@@ -79,16 +90,28 @@
   "tv.fastest": "Fastest: {name}",
   "tv.nobody": "Nobody got this one",
   "tv.miniResults": "Minigame results",
-  "tv.points": {"one": "{n} pt", "other": "{n} pts"},
+  "tv.points": {
+    "one": "{n} pt",
+    "other": "{n} pts"
+  },
   "tv.wins": "{name} wins!",
   "tv.backToLobby": "Back to lobby",
   "msg.roll": "{name}, roll the dice!",
   "msg.rolled": "{name} rolled {n}",
-  "msg.coins": {"one": "{name} gets {n} coin", "other": "{name} gets {n} coins"},
-  "msg.lose": {"one": "{name} loses {n} coin", "other": "{name} loses {n} coins"},
+  "msg.coins": {
+    "one": "{name} gets {n} coin",
+    "other": "{name} gets {n} coins"
+  },
+  "msg.lose": {
+    "one": "{name} loses {n} coin",
+    "other": "{name} loses {n} coins"
+  },
   "msg.noLose": "{name} has no coins to lose",
   "msg.question": "Question for {name}",
-  "msg.correct": {"one": "Correct! {name} gets {n} coin", "other": "Correct! {name} gets {n} coins"},
+  "msg.correct": {
+    "one": "Correct! {name} gets {n} coin",
+    "other": "Correct! {name} gets {n} coins"
+  },
   "msg.answerWas": "The answer was “{answer}”",
   "msg.starNeed": "{name} needs {n} coins for the star",
   "msg.starCan": "{name} can buy the star for {n} coins!",
@@ -102,8 +125,14 @@
   "msg.miniResults": "Minigame results",
   "msg.gameOver": "Game over!",
   "msg.joined": "{name} joined the game!",
-  "fx.coins": {"one": "+{n} coin", "other": "+{n} coins"},
-  "fx.lose": {"one": "−{n} coin", "other": "−{n} coins"},
+  "fx.coins": {
+    "one": "+{n} coin",
+    "other": "+{n} coins"
+  },
+  "fx.lose": {
+    "one": "−{n} coin",
+    "other": "−{n} coins"
+  },
   "fx.yourTurn": "Your turn!",
   "fx.buyStar": "Buy the star?",
   "fx.gotStar": "You got a star!",
@@ -163,8 +192,14 @@
   "ph.means": "means “{meaning}”",
   "ph.left": "{n}s left",
   "ph.score": "Score: {n}",
-  "ph.points": {"one": "{n} point", "other": "{n} points"},
-  "ph.prize": {"one": "+{n} coin", "other": "+{n} coins"},
+  "ph.points": {
+    "one": "{n} point",
+    "other": "{n} points"
+  },
+  "ph.prize": {
+    "one": "+{n} coin",
+    "other": "+{n} coins"
+  },
   "ph.noPrize": "No coins this time",
   "ph.gameOver": "Game over",
   "ph.youWin": "You win!",
@@ -205,16 +240,28 @@
   "tv.teamNone": "No coins this time. Better luck next round!",
   "ph.floorIntro": "Spell each word together, letter by letter. Pick the letter you think comes next. When you all agree, it drops into the bridge, so talk it over!",
   "ph.bridgeIntro": "Build each sentence together, word by word. Pick the word you think comes next. When you all agree, it drops into the bridge, so talk it over!",
-  "ph.teamPrize": {"one": "Team: +{n} coin each", "other": "Team: +{n} coins each"},
+  "ph.teamPrize": {
+    "one": "Team: +{n} coin each",
+    "other": "Team: +{n} coins each"
+  },
   "ph.teamNone": "No team coins this time",
   "ph.waitTiles": "Get ready…",
   "tv.islandOf": "Island {i} of {n}",
-  "tv.chances": {"one": "{n} chance left", "other": "{n} chances left"},
-  "tv.careful": {"one": "Careful! {n} chance left", "other": "Careful! {n} chances left"},
+  "tv.chances": {
+    "one": "{n} chance left",
+    "other": "{n} chances left"
+  },
+  "tv.careful": {
+    "one": "Careful! {n} chance left",
+    "other": "Careful! {n} chances left"
+  },
   "tv.islandReached": "Island reached!",
   "tv.shore": "You made it across!",
   "tv.timeUp": "Time’s up!",
-  "tv.teamIslands": {"one": "{n} island reached", "other": "{n} islands reached"},
+  "tv.teamIslands": {
+    "one": "{n} island reached",
+    "other": "{n} islands reached"
+  },
   "tv.teamCrossed": "Made it across: bonus coins!",
   "ph.ready": "I’m ready!",
   "ph.waitingOthers": "Waiting for the others…",
@@ -226,10 +273,16 @@
   "tv.agree": "Everyone agrees…",
   "tv.waitingFor": "Waiting for: {names}",
   "tv.broke": "The bridge broke! Back to the last island with a new one.",
-  "tv.damaged": {"one": "Crash! The bridge is damaged: {n} chance left", "other": "Crash! The bridge is damaged: {n} chances left"},
+  "tv.damaged": {
+    "one": "Crash! The bridge is damaged: {n} chance left",
+    "other": "Crash! The bridge is damaged: {n} chances left"
+  },
   "ph.yourPick": "Tap again to change your mind.",
   "ph.myWords": "My words",
-  "ph.streak": {"one": "{n} day in a row", "other": "{n} days in a row"},
+  "ph.streak": {
+    "one": "{n} day in a row",
+    "other": "{n} days in a row"
+  },
   "ph.bestStreak": "Best: {n}",
   "ph.knownCount": "Known",
   "ph.learningCount": "Practising",
@@ -246,18 +299,27 @@
   "ph.practiseThese": "Practise these",
   "fx.learned": "You know {word} now!",
   "tv.rightOf": "{right} of {asked} right",
-  "tv.learnedN": {"one": "+{n} word learned", "other": "+{n} words learned"},
+  "tv.learnedN": {
+    "one": "+{n} word learned",
+    "other": "+{n} words learned"
+  },
   "mini.koken.title": "Koken",
   "msg.miniKoken": "Minigame: Koken!",
   "tv.kokenIntro": "Team game! Cook as many dishes as you can. The recipe is on the TV in {lang}, and the TV reads it out. The ingredients are spread over your phones as pictures. Find the ones in the recipe and tap them to throw them in the pot, as many as the recipe says. Wrong ingredients make a mess, and after three the dish burns. Not sure what “ui” is? Ask the others!",
   "ph.kokenIntro": "Your phone has some ingredients. Tap the ones the recipe on the TV needs, as many times as it says. Talk to each other: who has the eggs?",
   "tv.recipe": "Recipe",
-  "tv.messes": {"one": "{n} mess left", "other": "{n} messes left"},
+  "tv.messes": {
+    "one": "{n} mess left",
+    "other": "{n} messes left"
+  },
   "tv.mess": "Bah! That's not in the recipe.",
   "tv.tooMuch": "Too much! The recipe has enough of that.",
   "tv.burnt": "Oh no, it burnt! Here's a new recipe.",
   "tv.dishDone": "Lekker! The {dish} is ready!",
-  "tv.dishes": {"one": "{n} dish cooked", "other": "{n} dishes cooked"},
+  "tv.dishes": {
+    "one": "{n} dish cooked",
+    "other": "{n} dishes cooked"
+  },
   "tv.cookTime": "Time's up!",
   "ph.cookLook": "Read the recipe on the TV, and tap what it needs.",
   "mini.echo.title": "Echo",
@@ -382,5 +444,35 @@
   "pass.no": "No thanks, I'll learn Dutch the hard way",
   "pass.declined": "Payment declined: insufficient stroopwafels.",
   "pass.wise": "A wise choice.",
-  "pass.free": "Good news: everything in Dutch Party is free."
+  "pass.free": "Good news: everything in Dutch Party is free.",
+  "mini.hide.title": "Verstoppertje",
+  "msg.miniHide": "Minigame: Verstoppertje!",
+  "tv.hideIntro": "Hide and seek, one against the rest! One player secretly hides somewhere in the scene: onder (under), op (on), in, achter (behind), naast (next to) or voor (in front of) something. The others take turns guessing where, with four tries. After each miss you get a hint: \"Goed voorwerp\" means the right thing but the wrong place word, \"Goed woordje\" means the right place word but the wrong thing. Everyone gets a turn to hide.",
+  "ph.hideIntro": "When it's your turn to hide, pick a secret spot. When it's your turn to look, pick where you think they are. Orange means warm: the right thing or the right place word.",
+  "msg.hideHiding": "{name} is hiding…",
+  "msg.hideSeek": "{name} is looking! {n} tries left",
+  "msg.hideFound": "Found {name}: {where}!",
+  "msg.hideSafe": "Nobody found {name}: {where}",
+  "fx.hideYou": "Your turn to hide!",
+  "fx.hideSeek": "Your turn to look!",
+  "tv.hideRound": "Round {i} of {n}",
+  "tv.hideTries": "Tries",
+  "tv.hideHiding": "{name} is hiding. No peeking!",
+  "tv.hideWhere": "Where is {name}?",
+  "tv.hideFoundHead": "Found {name}!",
+  "tv.hideSafeHead": "{name} stayed hidden!",
+  "tv.hideLooking": "{name} is looking…",
+  "tv.hideThing": "right thing, wrong place word",
+  "tv.hidePrep": "right place word, wrong thing",
+  "tv.hideCold": "cold",
+  "tv.hideNone": "too slow",
+  "tv.hideFoundHint": "found!",
+  "ph.hideChoose": "Where do you hide?",
+  "ph.hideWaitHide": "{name} is hiding",
+  "ph.hideNoPeek": "No peeking at their phone!",
+  "ph.hideYouAt": "You're hiding",
+  "ph.hideStill": "{name} is looking. Stay quiet!",
+  "ph.hidePick": "Where is {name}?",
+  "ph.hideTriesLeft": "{n} tries left",
+  "ph.hideLooking": "{name} is looking…"
 }

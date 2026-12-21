@@ -37,8 +37,8 @@ for (const [code, dict] of Object.entries(locales)) {
 }
 
 // Every key the code uses exists.
-const files = ['server.js', ...fs.readdirSync(path.join(root, 'public')).filter(f => /\.(js|html)$/.test(f)).map(f => 'public/' + f),
-  ...fs.readdirSync(path.join(root, 'minigames')).filter(f => f.endsWith('.js')).map(f => 'minigames/' + f)];
+const inDir = (dir, re) => fs.readdirSync(path.join(root, dir)).filter(f => re.test(f)).map(f => dir + '/' + f);
+const files = ['server.js', ...inDir('lib', /\.js$/), ...inDir('minigames', /\.js$/), ...inDir('public', /\.(js|html)$/), ...inDir('public/games', /\.js$/)];
 const used = new Set();
 const patterns = [
   /\b(?:t|M|I18N\.t|e)\(\s*'([a-z][\w.]*)'/g,

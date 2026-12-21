@@ -117,7 +117,7 @@ Ideas, grouped by theme, followed by the order to build them in. Tick items off 
   - [ ] **Touwtrekken (tug of war):** right answers pull a rope toward your team.
   - [ ] **Opruimen (tidy up):** teams sort falling items into bins, *de* or *het*, or by topic.
   - [ ] **Estafette (relay):** a chain of questions passed from phone to phone; first team done wins.
-  - [ ] **Verstoppertje (hide and seek, one against the rest):** the lone player hides behind something in a scene; the others guess with Dutch phrases like *onder de tafel*, *achter de boom* (practises *onder*, *achter*, *naast*, *in*, *op*).
+  - [x] **Verstoppertje (hide and seek, one against the rest):** the hider picks a spot like *onder het bed*; the others have four tries, with warm/cold hints in Dutch (right thing or right place word). Ideas: more scenes (a kitchen, a park), seekers typing the phrase at higher levels, and scenery for other learning languages (it's Dutch only for now, see `learning` in `minigames/index.js`).
   - [ ] **Kat en muis (cat and mouse, one against the rest):** the mice cross a field of words, stepping only on their topic; the cat secretly picks which words collapse.
   - [ ] **Eén tegen allen (one against all):** the lone player gets fewer but harder questions, the team more but easier ones.
   - Dutch-themed scenery (canals, bikes, team names) is fine for other learning languages too: it's fun, not part of what's being learned. The board's landmark labels could follow the learning language later.
