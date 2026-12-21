@@ -110,8 +110,12 @@ if (!DEFAULT_MINIGAMES.length) DEFAULT_MINIGAMES.push(...MINIGAME_IDS);
 // The next minigame. 'shuffle' deals the chosen minigames like a shuffled deck: each one comes up once
 // before any repeats, and never twice in a row. 'inorder' takes turns in the listed order.
 function nextMinigame(r) {
-  const chosen = MINIGAME_IDS.filter(x => r.settings.minigames.includes(x));
-  if (!chosen.length) chosen.push(...MINIGAME_IDS);
+  // Games that split players into teams need enough players: skip them when there are too few.
+  const here = r.players.filter(p => p.sock).length;
+  const fits = id => (MINIGAMES.find(m => m.id === id).minPlayers || 1) <= here;
+  // Only the games the TV chose; if none of them can be played right now, there's no minigame this round.
+  const chosen = MINIGAME_IDS.filter(x => r.settings.minigames.includes(x) && fits(x));
+  if (!chosen.length) return null;
   if (r.settings.order === 'inorder') return MINIGAMES.find(m => m.id === chosen[(r.round - 1) % chosen.length]);
   r.deck = (r.deck || []).filter(x => chosen.includes(x));
   if (!r.deck.length) {
@@ -129,6 +133,7 @@ function roomLearning(r) {
   return Object.keys(n).sort((a, b) => n[b] - n[a])[0] || LEARNABLE[0];
 }
 const { BOARDS, BOARD_IDS } = require('./lib/boards');
+const { makeTeams } = require('./lib/teams');
 // The board a game is played on (the TV chooses in the lobby; 'random' picks one each game).
 const boardFor = r => BOARDS[r.settings.board] || BOARDS[pick(BOARD_IDS)];
 // What the screens need to draw a board.
@@ -191,10 +196,10 @@ function createRoom() {
 
 function publicState(r) {
   return {
-    code: r.code, phase: r.phase, settings: r.settings, board: boardView(r.board), boards: BOARD_IDS, fork: r.fork || null, landmark: r.landmark || null, rounds: r.settings.rounds, round: r.round,
+    code: r.code, phase: r.phase, settings: r.settings, board: boardView(r.board), boards: BOARD_IDS, fork: r.fork || null, landmark: r.landmark || null, rounds: r.settings.rounds, round: r.round, pass: r.pass || null,
     turn: r.turn, dice: r.dice, starAt: r.starAt, starCost: STAR_COST, msg: r.msg, q: r.q, reveal: r.reveal,
     mini: r.mini, ranking: r.ranking, paused: r.paused, common: r.common, learning: roomLearning(r),
-    minigames: MINIGAMES.map(m => ({ id: m.id, team: !!m.team })),
+    minigames: MINIGAMES.map(m => ({ id: m.id, team: !!m.team, sides: !!m.sides, minPlayers: m.minPlayers || 1 })),
     players: r.players.map(p => ({
       id: p.id, name: p.name, animal: p.animal, level: p.level, coins: p.coins, stars: p.stars,
       pos: p.pos, on: !!p.sock, answered: !!p.answered, speaks: p.speaks, learning: p.learning, more: p.more || 0,
@@ -335,7 +340,7 @@ async function runGame(r) {
   for (const p of r.players) { p.coins = 5; p.stars = 0; p.pos = 0; p.recent = []; p.session = newSession(); p.up = 0; p.down = 0; }
   r.ranking = null; r.mini = null;
   r.board = boardFor(r);
-  Object.assign(r, { paused: false, pausedAt: 0, pausedTotal: 0, fork: null, landmark: null });
+  Object.assign(r, { paused: false, pausedAt: 0, pausedTotal: 0, fork: null, landmark: null, pass: null });
   r.starAt = pickStar(r);
   r.round = 1;
   r.deck = []; r.lastMini = null;
@@ -345,9 +350,18 @@ async function runGame(r) {
       if (!alive()) return;
       if (!r.players.includes(p)) continue;
       await turn(r, p, alive);
+      if (alive() && r.players.includes(p)) await seasonPass(r, p, alive);
     }
     if (!alive()) return;
-    await minigame(r, alive, nextMinigame(r));
+    const mg = nextMinigame(r);
+    if (mg) await minigame(r, alive, mg);
+    else {
+      // No minigame chosen, or none playable with this many players: straight on to the next round.
+      Object.assign(r, { phase: 'turn', turn: null, q: null, reveal: null, mini: null });
+      r.msg = M(r.settings.minigames.length ? 'msg.noMiniPlayers' : 'msg.noMini');
+      push(r);
+      await sleep(r, 2200);
+    }
     if (!alive()) return;
     r.round++;
   }
@@ -429,6 +443,29 @@ async function turn(r, p, alive0) {
   }
 }
 
+// An easter egg for Aydan, who asked whether the game would get a season pass. After his first turn
+// (any player whose name contains "Aydan"), the TV turns into a garish store offering the "Gouden Klomp
+// Pass". It's a joke: nothing can be bought, nothing is asked for, and either button (or the TV's Skip)
+// carries on the game. It only ever shows once per player: it's remembered in their profile.
+async function seasonPass(r, p, alive) {
+  const prof = profile(p.name);
+  if (!/aydan/i.test(p.name) || prof.seasonPass || !p.sock) return;
+  prof.seasonPass = true;
+  saveProfiles();
+  Object.assign(r, { phase: 'pass', turn: p.id, dice: null, q: null, reveal: null, pass: { pid: p.id, result: null }, msg: M('msg.passOffer') });
+  tv(r, { s: 'fanfare' });
+  fx(p, 'bonus', 'fx.passOffer');
+  push(r);
+  const v = await wait(r, 'pass:' + p.id, 45000);
+  if (!alive()) return;
+  r.pass.result = v === 'buy' ? 'buy' : 'no';
+  r.msg = M(v === 'buy' ? 'msg.passDeclined' : 'msg.passWise');
+  tv(r, { s: v === 'buy' ? 'boo' : 'coin' });
+  push(r);
+  await sleep(r, 4200);
+  r.pass = null;
+}
+
 // At a fork, the player picks a way on their phone (the TV shows both). Bots and absent players get one
 // at random after a while.
 async function chooseWay(r, p, alive, ways) {
@@ -488,6 +525,8 @@ function gameContext(r, alive) {
     fx,
     ask: (p, q) => ask(r, p, q),
     makeQuestion: (p, o) => makeQuestion(r, p, o),
+    // Records an answer for learning progress (spaced repetition), for games that ask their own way.
+    learnt: (p, q, correct, ms) => learnt(r, p, q, correct, ms),
     roomLearning: () => roomLearning(r),
     // The team's level for shared games: the rounded average of everyone's level.
     teamLevel: () => Math.max(1, Math.round(r.players.reduce((n, p) => n + p.level, 0) / Math.max(1, r.players.length))),
@@ -502,6 +541,8 @@ async function minigame(r, alive, mg) {
     mini: { type: mg.id, team: !!mg.team, music: mg.music, scores: Object.fromEntries(r.players.map(p => [p.id, 0])), i: 0, n: 0, left: 0, result: null },
     msg: M(mg.msg),
   });
+  // Games with sides: the teams are made now, so the instructions can show who's on which team.
+  if (mg.sides) r.mini.sides = makeTeams(r.players.filter(p => p.sock), roomLearning(r));
   tv(r, { s: 'mini' });
   push(r);
   // The instructions stay up until every connected player taps "I'm ready" (or the TV starts it).
@@ -578,7 +619,7 @@ function toLobby(r) {
   r.tap = null;
   r.onLeave = null;
   cancelAll(r);
-  Object.assign(r, { phase: 'lobby', turn: null, dice: null, q: null, reveal: null, mini: null, ranking: null, msg: null, round: 0, paused: false, pausedAt: 0, fork: null, landmark: null });
+  Object.assign(r, { phase: 'lobby', turn: null, dice: null, q: null, reveal: null, mini: null, ranking: null, msg: null, round: 0, paused: false, pausedAt: 0, fork: null, landmark: null, pass: null });
   r.players = r.players.filter(p => p.sock);
   r.players.forEach(p => { p.q = null; p.coins = 0; p.stars = 0; p.pos = 0; });
   push(r);
@@ -625,7 +666,7 @@ io.on('connection', s => {
     if (DIRS.includes(dir)) r.settings.dir = dir;
     if (Array.isArray(o.minigames)) {
       const chosen = MINIGAME_IDS.filter(x => o.minigames.includes(x));
-      if (chosen.length) r.settings.minigames = chosen; // at least one stays chosen
+      r.settings.minigames = chosen; // none is fine too: then it's just the board
     }
     if (['shuffle', 'inorder'].includes(o.order)) r.settings.order = o.order;
     push(r);
@@ -654,6 +695,7 @@ io.on('connection', s => {
     resolve(r, 'roll:' + r.turn, true);
     resolve(r, 'star:' + r.turn, false);
     resolve(r, 'fork:' + r.turn, null); // a fork: a way at random
+    resolve(r, 'pass:' + r.turn, 'no'); // the season pass: "no thanks"
   });
 
   s.on('host:lobby', () => { const r = hostRoom(); if (r) toLobby(r); });
@@ -740,6 +782,7 @@ io.on('connection', s => {
     if (r && r.phase === 'intro' && r.mini && r.mini.ready && !r.mini.ready[p.id]) { r.mini.ready[p.id] = true; push(r); }
   });
   s.on('p:tile', o => { const [r, p] = me(); if (r && !r.paused && r.tap) r.tap(p, o); });
+  s.on('p:pass', v => { const [r, p] = me(); if (r && r.phase === 'pass' && r.pass && r.pass.pid === p.id && !r.pass.result) resolve(r, 'pass:' + p.id, v === 'buy' ? 'buy' : 'no'); });
   s.on('p:fork', to => { const [r, p] = me(); if (r && !r.paused && r.phase === 'fork' && r.fork && r.fork.pid === p.id) resolve(r, 'fork:' + p.id, +to); });
   s.on('p:roll', () => { const [r, p] = me(); if (r && !r.paused && r.phase === 'turn' && r.turn === p.id) resolve(r, 'roll:' + p.id, true); });
   s.on('p:star', buy => { const [r, p] = me(); if (r && !r.paused && r.phase === 'star' && r.turn === p.id) resolve(r, 'star:' + p.id, !!buy); });

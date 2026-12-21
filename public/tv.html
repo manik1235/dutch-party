@@ -100,6 +100,7 @@ h1,h2,h3,p{margin:0}
       <label><span data-i18n="tv.questions"></span><select id="dir"></select></label>
       <label><span data-i18n="tv.board"></span><select id="boardsel"></select></label>
       <label class="wide"><span data-i18n="tv.minigames"></span><button class="selectlike" id="minibtn" type="button" aria-haspopup="dialog"></button></label>
+      <p class="mininote wide" id="mininote" hidden></p>
     </div>
     <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
       <button class="big" id="start" disabled data-i18n="tv.start"></button>
@@ -310,12 +311,13 @@ body.paused .drop{animation-play-state:paused}
 .rp .rscore{margin-left:auto;font-size:4vmin;font-weight:800}
 .rp.ok{border-color:#5ee08f}.rp.no{border-color:#ff8b8f}
 .boardwrap{position:relative;overflow:hidden}
-.board{transform-origin:0 0;transition:transform .7s ease}
+.board{position:relative;transform-origin:0 0;transition:transform .7s ease}
 /* Zoomed in on a moving player, the message panel steps aside (the top bar says who rolled what). */
 .board .center{transition:opacity .4s}
 .board.zoomed .center{opacity:0;pointer-events:none}
 /* Day to night: the classic tiles dim a little; the canal board gets a night sky over its water. */
 .board.grid .sp{filter:brightness(calc(1 - var(--night,0) * .22))}
+.boardwrap #board[hidden] ~ .skyicon{display:none} /* only over the board, not full-screen minigames */
 .skyicon{position:absolute;top:.4vmin;font-size:3.4vmin;transform:translateX(-50%);transition:left 1.5s ease;z-index:6;pointer-events:none;filter:drop-shadow(0 0 1vmin rgba(255,220,120,.6))}
 /* De grachten: a free board on canal water. */
 .board.free{display:block;position:relative;border-radius:2.4vmin;overflow:hidden;background:repeating-linear-gradient(170deg,rgba(255,255,255,.05) 0 1.2vmin,transparent 1.2vmin 3vmin),linear-gradient(#3b82c8,#2563a6)}
@@ -339,7 +341,9 @@ body.paused .drop{animation-play-state:paused}
 .sp.f .lbl{font-size:2.4vmin}
 .sp.f.start .lbl{font-size:1.4vmin;align-self:center;margin:0}
 #ftoks{position:absolute;inset:0;z-index:4;pointer-events:none}
-.ftok{position:absolute;width:5.4%;transform:translate(-50%,-72%);transition:left .3s ease,top .3s ease}
+.ftok{position:absolute;width:5.4%;transform:translate(-50%,-72%);transition:left .3s ease,top .3s ease,width .3s}
+.board.grid .ftok{width:6.4%}
+.ftok.small{width:4.2%}.board.grid .ftok.small{width:4.6%}
 .ftok .face{width:100%;height:auto;filter:drop-shadow(0 .5vmin .3vmin rgba(0,0,0,.55))}
 .ftok.hop .face{animation:fhop .3s ease-out}
 @keyframes fhop{0%{transform:translateY(0)}45%{transform:translateY(-45%)}100%{transform:translateY(0)}}
@@ -352,6 +356,78 @@ body.paused .drop{animation-play-state:paused}
 .wayopt{display:grid;justify-items:center;gap:.4vmin;background:var(--bg2);border:2px solid var(--gold);border-radius:1.6vmin;padding:1vmin 2vmin}
 .wayopt b{font-size:3.4vmin;color:var(--gold)}.wayopt span{font-size:3vmin;font-weight:800}.wayopt small{font-size:2.2vmin;color:var(--soft)}
 @media (prefers-reduced-motion:reduce){.drift{animation:none}.board{transition:none}}
+.track{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;gap:1.4vmin;border-radius:2.4vmin;padding:2vmin;background:linear-gradient(#cfe8c8,#b9dcae)}
+.lane-r{display:grid;gap:.6vmin}
+.lname{display:flex;justify-content:space-between;align-items:baseline;color:#1b1f3b}
+.lname b{font-size:3.2vmin;color:var(--team)}.lname span{font-size:2.8vmin;font-weight:800}
+.road{position:relative;height:19vmin;border-radius:1.6vmin;background:repeating-linear-gradient(90deg,#8a8f99 0 4vmin,#7d828c 4vmin 8vmin);box-shadow:inset 0 -.8vmin 0 rgba(0,0,0,.15);border-top:.5vmin solid var(--team)}
+.finish{position:absolute;right:2%;top:0;bottom:0;width:2.2vmin;background:repeating-conic-gradient(#fff 0 25%,#111 0 50%) 0 0/2.2vmin 2.2vmin}
+.rider{position:absolute;bottom:.6vmin;width:17vmin;transform:translateX(-50%);transition:left .45s ease-out;display:grid;justify-items:center}
+.riders{display:flex;margin-bottom:-3vmin;z-index:1}.riders .face{width:7vmin;height:7vmin;margin:0 -.8vmin}
+.bike{width:16vmin;height:10vmin}
+.rider .wheel{transform-box:fill-box;transform-origin:center;stroke-dasharray:6 3;animation:spin .6s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.rider.wobble{animation:bwobble .3s 3}
+@keyframes bwobble{25%{transform:translateX(-50%) rotate(-8deg)}75%{transform:translateX(-50%) rotate(8deg)}}
+.rider.won .riders{animation:dance .7s ease-in-out infinite}
+.canal{height:4.6vmin;border-radius:1vmin;background:linear-gradient(#3b82c8,#2563a6);position:relative;overflow:hidden}
+.canal span{position:absolute;top:.4vmin;font-size:3.2vmin;animation:drift 30s linear infinite;transform:scaleX(-1)}
+.canal span:last-child{animation-duration:45s;animation-delay:-20s}
+@media (prefers-reduced-motion:reduce){.rider .wheel,.canal span,.rider.won .riders{animation:none}}
+.sides{display:flex;align-items:center;justify-content:center;gap:3vmin}
+.side{border:.4vmin solid var(--team);border-radius:2vmin;padding:1.2vmin 2vmin;display:grid;justify-items:center;gap:1vmin}
+.side b{color:var(--team);font-size:3vmin}
+.vs{font-size:4vmin;font-weight:800;color:var(--soft)}
+.mininote{margin:-4px 0 0;color:var(--gold);font-size:15px;font-weight:600}
+.lingo{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;gap:4vmin}
+.lgrid{display:grid;gap:1vmin}
+.lrow{display:grid;grid-template-columns:repeat(5,8.6vmin);gap:1vmin;padding-left:1vmin;border-left:.8vmin solid transparent}
+.lrow[style]{border-left-color:var(--team)}
+.lc{height:8.6vmin;display:grid;place-items:center;border-radius:1vmin;border:.35vmin solid var(--line);background:var(--bg2);font-size:5vmin;font-weight:800;color:var(--ink)}
+.lc.g{background:#22a55a;border-color:#22a55a;color:#fff;animation:lflip .5s both}
+.lc.y{background:#e9b500;border-color:#e9b500;color:#1b1200;border-radius:50%;animation:lflip .5s both}
+.lc.x{background:#3a4366;border-color:#3a4366;color:#c7cde6;animation:lflip .5s both}
+.lc.draft{border-color:var(--team)}.lc.first{color:var(--soft)}
+.lrev{display:flex;align-items:center;justify-content:center;gap:1.4vmin}
+.lans{display:inline-flex;gap:.6vmin}.lans .lc{width:6vmin;height:6vmin;font-size:3.6vmin;animation:plankpop .5s both}
+@keyframes lflip{0%{transform:rotateX(90deg)}100%{transform:none}}
+.lteams{display:grid;gap:2vmin}
+.lteam{border:.4vmin solid var(--team);border-radius:2vmin;padding:1.4vmin 2vmin;display:grid;grid-template-columns:1fr auto;align-items:center;gap:.6vmin 2vmin;min-width:28vmin;opacity:.7}
+.lteam.on{opacity:1;box-shadow:0 0 0 .5vmin var(--team)}
+.lteam b{color:var(--team);font-size:3vmin}.lteam>span{font-size:5vmin;font-weight:800}
+.lmem{grid-column:1/-1;display:flex;gap:.6vmin}.lmem .face{width:5vmin;height:5vmin}
+.lmem .typing{animation:dance .7s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){.lc{animation:none!important}.lmem .typing{animation:none}}
+.drawarea{flex:1;min-height:0;display:grid;grid-template-columns:auto 1fr;gap:3vmin;align-items:center}
+.paper{position:relative;height:100%;max-height:60vmin;aspect-ratio:1;background:#fffdf7;border-radius:2vmin;box-shadow:0 1vmin 0 #d8c7a2;overflow:hidden}
+#inkcv{width:100%;height:100%;display:block}
+.dreveal{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:.6vmin;background:rgba(255,253,247,.88);color:#1b1f3b;animation:plankpop .5s both}
+.dreveal span{font-size:16vmin;line-height:1}.dreveal b{font-size:7vmin}.dreveal small{font-size:3.6vmin;color:#555}
+.dside{display:grid;gap:1.6vmin;align-content:center}
+.dask{margin:0;color:var(--soft);font-size:2.6vmin;font-weight:700}
+.dopts{list-style:none;margin:0;padding:0;display:grid;gap:1vmin}
+.dopts li{display:flex;gap:1.4vmin;align-items:center;font-size:3.8vmin;font-weight:800;background:var(--bg2);border:2px solid var(--line);border-radius:1.4vmin;padding:.8vmin 1.6vmin}
+.dopts li b{color:var(--gold)}.dopts li.right{border-color:#5ee08f;background:#1f5a3a}
+.dwho{display:flex;flex-wrap:wrap;gap:1vmin}
+.dg{display:flex;align-items:center;gap:.6vmin;border:2px solid var(--team);border-radius:1.4vmin;padding:.4vmin 1vmin;font-size:2.2vmin}
+.dg .face{width:4vmin;height:4vmin}.dg b{font-size:2.6vmin}.dg.ok{background:#1f5a3a}
+.dteams{display:grid;gap:.6vmin}
+.dteam{display:flex;justify-content:space-between;gap:2vmin;border-left:.6vmin solid var(--team);padding-left:1vmin;font-size:2.4vmin}
+.dteam b{color:var(--team)}.dteam span{font-weight:800}
+.pass{flex:1;position:relative;overflow:hidden;border-radius:2.4vmin;padding:3vmin 4vmin;display:grid;align-content:center;justify-items:center;gap:1.4vmin;text-align:center;background:radial-gradient(circle at 30% 20%,#ffe27a,#f5a700 40%,#b8336a 100%);color:#2a1200}
+.pshine{position:absolute;inset:-50%;background:conic-gradient(from 0deg,transparent 0 10%,rgba(255,255,255,.25) 10% 15%,transparent 15% 35%,rgba(255,255,255,.25) 35% 40%,transparent 40% 60%,rgba(255,255,255,.25) 60% 65%,transparent 65% 85%,rgba(255,255,255,.25) 85% 90%,transparent 90%);animation:spin 18s linear infinite;pointer-events:none}
+.pass>*{position:relative}
+.pass h1{margin:0;font-size:6.4vmin;letter-spacing:.05em;text-shadow:0 .4vmin 0 #fff3}
+.pbadge{display:inline-block;animation:dance 1s ease-in-out infinite}
+.pfor{margin:0;font-size:2.8vmin;font-weight:800;text-transform:uppercase;letter-spacing:.2em}
+.pprice{font-size:4.6vmin;font-weight:800}.pprice s{opacity:.6}.pprice b{font-size:7vmin;color:#fff;text-shadow:0 .5vmin 0 #8b1d4a}
+.ptag{display:inline-block;background:#e53935;color:#fff;font-size:2.4vmin;padding:.4vmin 1.4vmin;border-radius:1vmin;transform:rotate(-6deg);animation:waypulse .5s infinite alternate}
+.pperks{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:1vmin 3vmin;text-align:left;font-size:2.9vmin;font-weight:700}
+.pperks li{background:rgba(255,255,255,.55);border-radius:1.2vmin;padding:.8vmin 1.4vmin;animation:plankpop .5s both}
+.pends{margin:0;font-size:3vmin;font-weight:800;color:#7a0d2e}
+.pwait{margin:0;font-size:2.4vmin;opacity:.8}
+.pass.done h2{font-size:5vmin;margin:0}.pass.done p{font-size:3.2vmin;margin:0}.pass.done .pbadge{font-size:12vmin}
+@media (prefers-reduced-motion:reduce){.pshine,.pbadge,.ptag{animation:none}}
 .xwait{display:grid;place-items:center;height:100%}
 .xintro{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2.4vmin;text-align:center;border-radius:2.4vmin;background:rgba(5,14,36,.85);border:2px solid var(--line);padding:3vmin 5vmin}
 .xintro h3{font-size:3vmin;color:var(--soft);font-weight:700;margin:0}

@@ -10,6 +10,8 @@
 //   run(g)  plays it. g is the game context from server.js (room, timing, questions, sounds…).
 //           Returns { scores: { playerId: points } } for a contest, or { team: { done, prize, unit } } for a
 //           team game (unit: locale key for what "done" counts, like tv.dishes), or null if it was stopped.
+//   sides, minPlayers: games that split players into teams (made before the intro, in r.mini.sides,
+//           see lib/teams.js); they're skipped when fewer than minPlayers are connected.
 //
 // To add one: write a file like these, add it to this list, add its texts to the locale files (title,
 // TV intro, phone intro), and give it a screen in tv.js and phone.js if it needs a new phase.
@@ -19,6 +21,9 @@ module.exports = [
   require('./speed'),
   require('./echo'),
   require('./rain'),
+  require('./race'),
+  require('./lingo'),
+  require('./draw'),
   require('./floor'),
   require('./bridge'),
   require('./koken'),

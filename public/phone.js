@@ -221,6 +221,9 @@ function render() {
   if (st.phase === 'tiles') { drawCrossing(); return; }
   if (st.phase === 'cook') { drawKitchen(); return; }
   if (st.phase === 'rain' && st.mini.rain) { drawRain(); return; }
+  if (st.phase === 'race' && st.mini.race) { drawRace(); return; }
+  if (st.phase === 'lingo' && st.mini.lingo && st.mini.lingo.word) { drawLingo(); return; }
+  if (st.phase === 'draw' && st.mini.draw && st.mini.draw.id) { drawDraw(); return; }
   if (st.phase === 'echo' && st.mini.echo && !st.mini.echo.reveal) { drawEcho(); return; }
   const html = screen(p);
   if (html !== $('main').dataset.h) { $('main').innerHTML = html; $('main').dataset.h = html; }
@@ -250,6 +253,14 @@ function screen(p) {
       return `${who ? face(who.animal, 110) : ''}<h2>${e('turn.of', { name: who ? who.name : '' })}</h2><p>${e('ph.watchTv')}</p>`;
     case 'moving':
       return `<div class="dice">${s.dice}</div><h2>${mineTurn ? e('ph.youRolled', { n: s.dice }) : e('msg.rolled', { name: who ? who.name : '', n: s.dice })}</h2>`;
+    case 'pass': {
+      // The Gouden Klomp Pass (a joke, see the server): buttons for the player it's offered to.
+      const c = s.pass || {};
+      if (c.result) return `<h2>${e(c.result === 'buy' ? 'pass.declined' : 'pass.wise')}</h2><p>${e('pass.free')}</p>`;
+      if (c.pid !== p.id) return `<h2>${e('pass.considering', { name: who ? who.name : '' })}</h2>`;
+      return `<h2>🥇 ${e('pass.title')}</h2><p><s>€ 99,99</s> <b>€ 49,99</b></p>
+        <button class="btn" data-pass="buy">${e('pass.buy')}</button><button class="btn sec" data-pass="no">${e('pass.no')}</button>`;
+    }
     case 'fork': {
       // Choosing a way: big buttons with the way's Dutch name and what it means.
       const f = s.fork;
@@ -269,7 +280,10 @@ function screen(p) {
       const btn = !s.mini.ready ? '' : ready[p.id]
         ? `<p>${e('ph.waitingOthers')}</p><p>${e('tv.readyCount', { n: s.players.filter(x => x.on && ready[x.id]).length, total: s.players.filter(x => x.on).length })}</p>`
         : '<button class="btn" id="ready">' + e('ph.ready') + '</button>';
-      return `<h3 class="ask">${e('mini.label')}</h3><h2>${e('mini.' + s.mini.type + '.title')}</h2><p class="intro">${e('ph.' + s.mini.type + 'Intro')}</p>${btn}`;
+      // Games with sides: which team you're on.
+      const side = (s.mini.sides || []).find(tm => tm.members.includes(p.id));
+      const team = side ? `<p class="myteam" style="--team:${side.colour}">${e('ph.yourTeam', { team: side.emblem + ' ' + side.name })}</p>` : '';
+      return `<h3 class="ask">${e('mini.label')}</h3><h2>${e('mini.' + s.mini.type + '.title')}</h2>${team}<p class="intro">${e('ph.' + s.mini.type + 'Intro')}</p>${btn}`;
     }
     case 'tiles':
       return `<h2>${e('ph.waitTiles')}</h2>`;
@@ -310,6 +324,7 @@ $('main').onclick = e => {
   if (b.id === 'roll') { rolled = true; b.disabled = true; sock.emit('p:roll'); return; }
   if (b.id === 'buy') { b.disabled = true; sock.emit('p:star', true); return; }
   if (b.id === 'nobuy') { b.disabled = true; sock.emit('p:star', false); return; }
+  if (b.dataset.pass) { document.querySelectorAll('[data-pass]').forEach(x => { x.disabled = true; }); sock.emit('p:pass', b.dataset.pass); return; }
   if (b.dataset.way) { document.querySelectorAll('[data-way]').forEach(x => { x.disabled = true; }); sock.emit('p:fork', +b.dataset.way); return; }
   if (b.dataset.animal) { store.set('dp-animal', b.dataset.animal); sock.emit('p:update', { animal: b.dataset.animal }); return; }
   if (b.dataset.lvl) { const p = mine(); sock.emit('p:update', { level: p.level + +b.dataset.lvl }); return; }
@@ -393,6 +408,143 @@ function drawEcho() {
   $('estat').textContent = done ? t('ph.echoRight', { place: I18N.ordinal(done.place) }) : full ? t('ph.echoNotQuite') : '';
 }
 
+// ----- Teken het: draw (if it's your turn) or guess -----
+const PENS = ['#1b1f3b', '#e53935', '#1e88e5', '#43a047', '#fb8c00', '#8d6e63'];
+let pen = { c: PENS[0], w: 10 };
+function drawDraw() {
+  const c = st.mini.draw, p = mine();
+  const me2 = p.id === c.drawer;
+  const key = c.id + ':' + (me2 ? 'draw' : 'guess') + ':' + (c.reveal ? 'rv' : '') + ':' + (c.guesses[p.id] ? 'g' : '');
+  if ($('main').dataset.draw === key) return;
+  $('main').dataset.draw = key;
+  ['cross', 'cook', 'echo', 'rain', 'race', 'lingo'].forEach(k => { $('main').dataset[k] = ''; });
+  const side = c.teams.find(tm => tm.members.includes(p.id));
+  const head = side ? `<p class="myteam" style="--team:${side.colour}">${esc(side.emblem + ' ' + side.name)}</p>` : '';
+  if (c.reveal) {
+    const mine2 = c.guesses[p.id];
+    const res = me2 ? '' : mine2 ? (mine2.right ? `<p class="dres ok">✓ ${esc(t('ph.drawRight'))}</p>` : `<p class="dres no">✗ ${esc(t('ph.drawWrong'))}</p>`) : '';
+    $('main').innerHTML = `${head}<div class="dbig">${c.reveal.img}</div><h2 lang="${esc(st.learning)}">${esc(c.reveal.text)}</h2><p>= ${esc(c.reveal.meanings[p.speaks] || c.reveal.meaning)}</p>${res}`;
+    return;
+  }
+  if (!me2) {
+    const drawer = st.players.find(x => x.id === c.drawer);
+    if (c.guesses[p.id]) { $('main').innerHTML = `${head}<h2>${esc(t('ph.drawSent'))}</h2><p>${esc(t('ph.drawWait'))}</p>`; return; }
+    $('main').innerHTML = `${head}<p class="ask">${esc(t('ph.drawGuess', { name: drawer ? drawer.name : '' }))}</p>
+      <div class="opts">${c.options.map((o, i) => `<button class="opt" data-guess="${i}" lang="${esc(st.learning)}">${esc(o)}</button>`).join('')}</div>`;
+    return;
+  }
+  // The drawer: the word, a square canvas, and the pens.
+  const w = c.word || {};
+  $('main').innerHTML = `<div class="dword"><span>${w.img || ''}</span><div><small>${esc(t('ph.drawThis'))}</small><b lang="${esc(st.learning)}">${esc(w.text || '')}</b><small>= ${esc((w.meanings || {})[p.speaks] || (w.meanings || {}).en || '')}</small></div></div>
+    <canvas id="pad" aria-label="${esc(t('ph.drawThis'))}"></canvas>
+    <div class="pens">${PENS.map(col => `<button class="penc${col === pen.c ? ' on' : ''}" data-pen="${col}" style="background:${col}" aria-label="${col}"></button>`).join('')}
+      <button class="penw${pen.w === 10 ? ' on' : ''}" data-w="10" aria-label="thin">●</button><button class="penw big${pen.w === 26 ? ' on' : ''}" data-w="26" aria-label="thick">●</button></div>
+    <div class="eact"><button class="btn sec" id="dundo" type="button">↶ ${esc(t('ph.drawUndo'))}</button><button class="btn sec" id="dclear" type="button">${esc(t('ph.drawClear'))}</button></div>`;
+  startPad(c.id);
+}
+// The drawing pad: strokes go to the TV in small pieces (about 20 a second), in 0-1000 coordinates.
+function startPad(id) {
+  const cv = $('pad'), dpr = window.devicePixelRatio || 1;
+  const size = cv.getBoundingClientRect().width;
+  cv.width = cv.height = Math.round(size * dpr);
+  const g = cv.getContext('2d');
+  g.lineCap = g.lineJoin = 'round';
+  let stroke = null, sid = 0, buf = [], last = null;
+  const send = ink => sock.emit('p:tile', { id, ink });
+  const at = e => { const b = cv.getBoundingClientRect(); return [Math.round((e.clientX - b.left) / b.width * 1000), Math.round((e.clientY - b.top) / b.height * 1000)]; };
+  const flush = () => { if (stroke && buf.length) { send({ s: stroke, c: pen.c, w: pen.w, pts: buf }); buf = []; } };
+  const timer = setInterval(() => { if (!document.body.contains(cv)) return clearInterval(timer); flush(); }, 50);
+  const strokes = []; // for redrawing after an undo
+  const redraw = () => {
+    g.clearRect(0, 0, cv.width, cv.height);
+    for (const s2 of strokes) { g.strokeStyle = s2.c; g.lineWidth = s2.w * cv.width / 1000; g.beginPath(); s2.pts.forEach(([x, y], i) => (i ? g.lineTo : g.moveTo).call(g, x * cv.width / 1000, y * cv.width / 1000)); if (s2.pts.length === 1) g.lineTo(s2.pts[0][0] * cv.width / 1000 + .1, s2.pts[0][1] * cv.width / 1000); g.stroke(); }
+  };
+  cv.addEventListener('pointerdown', e => {
+    e.preventDefault(); cv.setPointerCapture(e.pointerId);
+    stroke = ++sid + Math.random(); last = at(e); buf = [last];
+    strokes.push({ c: pen.c, w: pen.w, pts: [last] }); redraw();
+  });
+  cv.addEventListener('pointermove', e => {
+    if (!stroke) return;
+    const pts = (e.getCoalescedEvents ? e.getCoalescedEvents() : [e]).map(at);
+    for (const pt of pts) { if (Math.hypot(pt[0] - last[0], pt[1] - last[1]) < 4) continue; buf.push(pt); strokes[strokes.length - 1].pts.push(pt); last = pt; }
+    redraw();
+  });
+  const up = () => { flush(); stroke = null; };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  $('main').querySelectorAll('[data-pen]').forEach(b => b.onclick = () => { pen.c = b.dataset.pen; $('main').querySelectorAll('[data-pen]').forEach(x => x.classList.toggle('on', x === b)); });
+  $('main').querySelectorAll('[data-w]').forEach(b => b.onclick = () => { pen.w = +b.dataset.w; $('main').querySelectorAll('[data-w]').forEach(x => x.classList.toggle('on', x === b)); });
+  $('dundo').onclick = () => { if (strokes.length) { strokes.pop(); redraw(); send({ undo: true }); } };
+  $('dclear').onclick = () => { strokes.length = 0; redraw(); send({ clear: true }); };
+}
+
+// ----- Lingo: the board, and a keyboard for whoever types -----
+const KEYS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
+function drawLingo() {
+  const c = st.mini.lingo, p = mine();
+  const side = c.teams.find(tm => tm.members.includes(p.id));
+  const up = x => esc(String(x).toUpperCase());
+  const typing = c.typer === p.id && c.turnId;
+  const key = (c.turnId || 'idle') + ':' + typing + ':' + c.rows.length + ':' + (c.reveal ? 1 : 0);
+  if ($('main').dataset.lingo !== key) {
+    $('main').dataset.lingo = key;
+    ['cross', 'cook', 'echo', 'rain', 'race'].forEach(k => { $('main').dataset[k] = ''; });
+    const clue = c.word.clues[p.speaks] || c.word.clues.en || '';
+    const kb = typing ? `<div class="kb">${KEYS.map((row, i) => `<div class="kbr">${i === 2 ? '<button class="kk wide" data-key="enter" type="button">⏎</button>' : ''}${row.split('').map(k => `<button class="kk" data-key="${k}" type="button">${k.toUpperCase()}</button>`).join('')}${i === 1 ? '<button class="kk" data-key="ij" type="button">IJ</button>' : ''}${i === 2 ? '<button class="kk wide" data-key="back" type="button">⌫</button>' : ''}</div>`).join('')}</div>` : '';
+    const team = c.teams.find(tm => tm.id === c.turn);
+    const typer = c.typer && st.players.find(x => x.id === c.typer);
+    const say = c.reveal ? '' : typing ? t('ph.lingoYouType') : typer && side && c.turn === side.id ? t('ph.lingoHelp', { name: typer.name }) : team ? t('ph.lingoOther', { team: team.name }) : '';
+    $('main').innerHTML = `${side ? `<p class="myteam" style="--team:${side.colour}">${esc(side.emblem + ' ' + side.name)}</p>` : ''}
+      <p class="ask">${esc(t('tv.clue'))}: <b>${esc(clue)}</b></p>
+      <div class="lg" id="lg"></div><p class="xstat" id="lsay">${esc(say)}</p>${kb}`;
+    if (typing) {
+      $('main').querySelectorAll('[data-key]').forEach(b => b.addEventListener('pointerdown', e => {
+        e.preventDefault();
+        if (st.mini.lingo.turnId) sock.emit('p:tile', { id: st.mini.lingo.turnId, key: b.dataset.key });
+      }));
+      announce(t('ph.lingoYouType'));
+    }
+  }
+  // The board: earlier rows with their colours, then the row being typed.
+  const rows = c.rows.map(r => `<div class="lgr">${r.tokens.map((x, j) => `<span class="${r.marks[j]}">${up(x)}</span>`).join('')}</div>`);
+  if (c.reveal) rows.push(`<div class="lgr">${c.reveal.tokens.map(x => `<span class="g">${up(x)}</span>`).join('')}</div>`);
+  else if (c.turn) rows.push(`<div class="lgr now">${Array.from({ length: 5 }, (_, j) => `<span>${c.draft[j] ? up(c.draft[j]) : ''}</span>`).join('')}</div>`);
+  $('lg').innerHTML = rows.join('');
+  // The keyboard shows what's known about each letter.
+  $('main').querySelectorAll('.kk[data-key]').forEach(b => { const m = c.known[b.dataset.key]; b.className = 'kk' + (b.classList.contains('wide') ? ' wide' : '') + (m ? ' ' + m : ''); });
+  const enter = $('main').querySelector('[data-key="enter"]');
+  if (enter) enter.disabled = (c.draft || []).length !== 5;
+}
+
+// ----- Fietsrace: answer to pedal -----
+// Your team at the top, then a question; a right answer pedals, a wrong one wobbles for a moment.
+function drawRace() {
+  const c = st.mini.race, p = mine();
+  const side = c.teams.find(tm => tm.members.includes(p.id));
+  if (!side) { $('main').dataset.race = ''; $('main').innerHTML = `<h2>${esc(t('ph.listenTv'))}</h2>`; return; }
+  const q = c.q[p.id];
+  const key = c.winner ? 'end' : q ? q.id : 'wait';
+  if ($('main').dataset.race !== key) {
+    $('main').dataset.race = key;
+    $('main').dataset.cross = ''; $('main').dataset.cook = ''; $('main').dataset.echo = ''; $('main').dataset.rain = '';
+    const head = `<p class="myteam" style="--team:${side.colour}">${esc(side.emblem + ' ' + side.name)} · ${Math.round(side.pos)}%</p>`;
+    let body;
+    if (c.winner) {
+      const w = c.teams.find(tm => tm.id === c.winner);
+      body = `<h2>${esc(w ? t('msg.raceWins', { team: w.name }) : t('msg.raceTie'))}</h2>`;
+    } else if (q) {
+      body = `<p class="ask">${esc(t('ph.racePedal'))}</p><div class="prompt" lang="${esc(q.from)}">${esc(q.prompt)}</div>
+        <div class="opts">${q.options.map((o, i) => `<button class="opt" data-race="${i}" lang="${esc(q.to)}">${esc(o)}</button>`).join('')}</div>`;
+    } else {
+      const last = c.last[p.id];
+      body = `<h2 class="wobbly">${esc(t('ph.raceWobble'))}</h2>${last && last.answer ? `<p>${esc(t('ph.raceWas', { answer: last.answer }))}</p>` : ''}`;
+    }
+    $('main').innerHTML = head + `<div id="rbody">${body}</div>`;
+  }
+  const h = $('main').querySelector('.myteam');
+  if (h) h.textContent = side.emblem + ' ' + side.name + ' · ' + Math.round(side.pos) + '%';
+}
+
 // ----- Woordregen: your topic and one big button -----
 let rainFlash = 0;
 function drawRain() {
@@ -459,6 +611,18 @@ $('main').addEventListener('click', e => {
     if (slot) { sock.emit('p:tile', { id: c.id, slot: +slot.dataset.slot }); return; }
     if (e.target.closest('#eundo')) { sock.emit('p:tile', { id: c.id, undo: true }); return; }
     if (e.target.closest('#eclear')) { sock.emit('p:tile', { id: c.id, clear: true }); return; }
+  }
+  const gb = e.target.closest('[data-guess]');
+  if (gb && st && st.mini && st.mini.draw && st.mini.draw.id) {
+    document.querySelectorAll('[data-guess]').forEach(x => { x.disabled = true; });
+    sock.emit('p:tile', { id: st.mini.draw.id, guess: +gb.dataset.guess });
+    return;
+  }
+  const rb = e.target.closest('[data-race]');
+  if (rb && st && st.mini && st.mini.race && st.mini.race.q[mine().id]) {
+    document.querySelectorAll('[data-race]').forEach(x => { x.disabled = true; });
+    sock.emit('p:tile', { id: st.mini.race.q[mine().id].id, i: +rb.dataset.race });
+    return;
   }
   const k = e.target.closest('[data-ing]');
   if (k && st && st.mini && st.mini.cook) { sock.emit('p:tile', { id: st.mini.cook.deal, i: +k.dataset.ing }); return; }

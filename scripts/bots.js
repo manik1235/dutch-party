@@ -17,7 +17,7 @@ const { io } = require('socket.io-client');
 const arg = (name, def) => { const i = process.argv.indexOf('--' + name); return i > 0 ? (typeof def === 'number' ? +process.argv[i + 1] : process.argv[i + 1]) : def; };
 const PLAYERS = Math.min(7, Math.max(1, arg('players', 3)));
 const BOARD = arg('board', 'grachten'); // the canal board has forks and landmarks to test
-const ROUNDS = arg('rounds', 8); // 8 rounds: every minigame at least once
+const ROUNDS = arg('rounds', 10); // 10 rounds: every minigame at least once
 const SPEED = arg('speed', 8);
 const LIMIT_MS = 4 * 60 * 1000;
 
@@ -133,6 +133,40 @@ function bot(code, name) {
   // then switch to what most of them picked. Agreeing on a wrong piece tests damage and falls.
   me.tapper = setInterval(() => {
     const st = me.lastState;
+    // Teken het: the drawer scribbles a few strokes; the others guess (usually right).
+    const dr = st && st.phase === 'draw' && !st.paused && st.mini.draw;
+    if (dr && dr.id && !dr.reveal) {
+      if (dr.drawer === me.pid && me.drawSent !== dr.id) {
+        me.drawSent = dr.id;
+        for (let n = 0; n < 3; n++) setTimeout(() => s.emit('p:tile', { id: dr.id, ink: { s: n, c: '#1b1f3b', w: 10, pts: [[100 + n * 200, 200], [300 + n * 200, 600]] } }), 100 * (n + 1));
+      } else if (dr.drawer !== me.pid && !dr.guesses[me.pid] && me.guessSent !== dr.id) {
+        me.guessSent = dr.id;
+        const i = Math.random() < 0.7 ? dr.answer : (dr.answer + 1) % dr.options.length;
+        setTimeout(() => s.emit('p:tile', { id: dr.id, guess: i }), 400 + Math.random() * 600);
+      }
+      return;
+    }
+    // Lingo: when it's my turn to type, send a guess key by key (right about half the time).
+    const lg = st && st.phase === 'lingo' && !st.paused && st.mini.lingo;
+    if (lg && lg.typer === me.pid && lg.turnId && lg.word && lg.word.secret && me.lingoSent !== lg.turnId) {
+      me.lingoSent = lg.turnId;
+      const word = lg.word.secret.slice();
+      if (Math.random() < 0.5) for (const k of [1, 3]) word[k] = 'abcdefghijklmnoprstuvwz'[Math.floor(Math.random() * 23)];
+      const keys = word.slice(1).concat('enter');
+      keys.forEach((k, n) => setTimeout(() => s.emit('p:tile', { id: lg.turnId, key: k }), 120 * (n + 1)));
+      return;
+    }
+    // Fietsrace: answer my question after a moment, usually right.
+    const rc = st && st.phase === 'race' && !st.paused && st.mini.race;
+    if (rc && !rc.winner) {
+      const q = rc.q[me.pid];
+      if (q && me.raceSent !== q.id) {
+        me.raceSent = q.id;
+        const i = Math.random() < 0.8 ? q.answer : (q.answer + 1) % q.options.length;
+        setTimeout(() => s.emit('p:tile', { id: q.id, i }), 300 + Math.random() * 500);
+      }
+      return;
+    }
     // Woordregen: tap when a word of my topic is on screen (and now and then by mistake).
     const rn = st && st.phase === 'rain' && !st.paused && st.mini.rain;
     if (rn && !rn.over && rn.topics[me.pid]) {
@@ -250,7 +284,7 @@ function bot(code, name) {
   let pauseTested = false;
   let kickTested = false;
   const seenTeam = new Set();
-  let seenEcho = false, seenRain = false, rainCaught = false;
+  let seenEcho = false, seenRain = false, rainCaught = false, seenRace = false, raceWinner = null, seenLingo = false, lingoSolved = false, seenDraw = false, drawRight = false;
   const lastPos = {}; let forksSeen = 0, badStep = null; const landmarksSeen = new Set();
   let readySeen = false;
   const minisPlayed = [];
@@ -314,6 +348,30 @@ function bot(code, name) {
       log('pause and resume during the minigame: ok');
     }
 
+    if (s.phase === 'intro' && s.mini.sides) {
+      const ids = s.mini.sides.flatMap(tm => tm.members);
+      const sizes = s.mini.sides.map(tm => tm.members.length);
+      if (new Set(ids).size !== ids.length) fail('Fietsrace: a player is on two teams');
+      if (Math.max(...sizes) - Math.min(...sizes) > 1) fail('Fietsrace: teams are uneven: ' + sizes.join(' vs '));
+      if (s.mini.sides.some(tm => !tm.name)) fail('Fietsrace: a team has no name');
+    }
+    if (s.phase === 'draw' && s.mini.draw && s.mini.draw.id) {
+      seenDraw = true;
+      const d = s.mini.draw;
+      if (d.options.length !== 4 || new Set(d.options).size !== 4) fail('Teken het: the options should be 4 different words: ' + d.options.join(', '));
+      if (d.guesses[d.drawer]) fail('Teken het: the drawer guessed their own drawing');
+      if (d.reveal && d.reveal.right.length) drawRight = true;
+    }
+    if (s.phase === 'lingo' && s.mini.lingo) {
+      seenLingo = true;
+      for (const row of s.mini.lingo.rows) if (row.tokens.length !== 5 || row.marks.length !== 5) fail('Lingo: a row without 5 letters');
+      if (s.mini.lingo.reveal && s.mini.lingo.reveal.solvedBy) lingoSolved = true;
+    }
+    if (s.phase === 'race' && s.mini.race) {
+      seenRace = true;
+      if (s.mini.race.winner) raceWinner = s.mini.race.winner;
+      if (s.mini.race.teams.some(tm => tm.pos < 0 || tm.pos > 100)) fail('Fietsrace: a bike left the track');
+    }
     if (s.phase === 'rain' && s.mini.rain) {
       const rn = s.mini.rain;
       seenRain = true;
@@ -365,6 +423,13 @@ function bot(code, name) {
       if (ROUNDS >= 5 && !seen.has('cook')) fail('Koken never reached its kitchen');
       if (ROUNDS >= 6 && !seenEcho) fail('Echo never ran');
       if (ROUNDS >= 7 && !seenRain) fail('Woordregen never ran');
+      if (ROUNDS >= 8 && !seenRace) fail('Fietsrace never ran');
+      if (seenRace) log('Fietsrace winner: ' + raceWinner);
+      if (ROUNDS >= 9 && !seenLingo) fail('Lingo never ran');
+      if (ROUNDS >= 10 && !seenDraw) fail('Teken het never ran');
+      if (seenDraw && !drawRight) fail('Teken het: nobody ever guessed a drawing');
+      if (seenLingo && !lingoSolved) fail('Lingo: nobody ever solved a word');
+      if (seenRace && !raceWinner) fail('Fietsrace ended without a winner');
       if (badStep) fail('a move skipped along the map: ' + badStep);
       if (BOARD === 'grachten') {
         log(`board ${BOARD}: ${forksSeen} fork updates, landmarks named: ${landmarksSeen.size}`);
@@ -373,9 +438,9 @@ function bot(code, name) {
       }
       if (seenRain && !rainCaught) fail('Woordregen: nobody caught a single word');
       // Random order deals every minigame once before any repeats.
-      const firstSeven = minisPlayed.slice(0, 7).map(x => x.replace(/^\d+/, ''));
+      const firstTen = minisPlayed.slice(0, 10).map(x => x.replace(/^\d+/, ''));
       log('minigames played: ' + minisPlayed.map(x => x.replace(/^\d+/, '')).join(', '));
-      if (ROUNDS >= 7 && new Set(firstSeven).size !== 7) fail('a minigame repeated before all seven were played: ' + firstSeven.join(', '));
+      if (ROUNDS >= 10 && new Set(firstTen).size !== 10) fail('a minigame repeated before all ten were played: ' + firstTen.join(', '));
       for (const w of want) if (!seen.has(w)) fail('never reached phase "' + w + '"');
       if (!pauseTested && ROUNDS >= 2) fail('the speed minigame never ran, so pause was not tested');
       if (!readySeen) fail('minigame intros never waited for players to be ready');

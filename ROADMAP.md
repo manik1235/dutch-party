@@ -110,6 +110,17 @@ Ideas, grouped by theme, followed by the order to build them in. Tick items off 
   - **Raad het woord (guess the word):** one player sees a word and taps hints from a list (colour, animal, "it's big"), and the others guess in Dutch.
   - **Tricky words duel:** two players each get words from the other's tricky list.
   - **Herhaling (review round):** a short bonus round of only due words, with extra coins for words you used to miss.
+- [ ] **Minigames with teams** (players split into sides; each game says how many players it needs, and is skipped while there are fewer). Teams are balanced by level (`lib/teams.js`), never by age, and team names come per learning language (*Team Tulp*, *Team Klomp*…), so other languages can add their own.
+  - [x] **Fietsrace (bike race):** each team's bike races along a canal; every right answer at your own level pedals it forward, a wrong one makes you wobble. A smaller team gets more per answer, so 1 against 2 is fair; 1 against 1 works too.
+  - [x] **Lingo**: teams take turns guessing a 5-letter Dutch word with a clue and the first letter given; green and yellow letters like the TV quiz, *IJ* as one letter, a keyboard on the typing player's phone. Ideas: words of 6 letters at higher levels, and the TV show's "bonus letter" for the other team after a miss.
+  - [x] **Teken het (draw it)**: one player draws a Dutch word on their phone, live on the TV; everyone else picks it from four options; points for right guesses and for the drawer's team. Ideas: typed guesses at higher levels, and a gallery of the game's drawings at the end.
+  - [ ] **Touwtrekken (tug of war):** right answers pull a rope toward your team.
+  - [ ] **Opruimen (tidy up):** teams sort falling items into bins, *de* or *het*, or by topic.
+  - [ ] **Estafette (relay):** a chain of questions passed from phone to phone; first team done wins.
+  - [ ] **Verstoppertje (hide and seek, one against the rest):** the lone player hides behind something in a scene; the others guess with Dutch phrases like *onder de tafel*, *achter de boom* (practises *onder*, *achter*, *naast*, *in*, *op*).
+  - [ ] **Kat en muis (cat and mouse, one against the rest):** the mice cross a field of words, stepping only on their topic; the cat secretly picks which words collapse.
+  - [ ] **Eén tegen allen (one against all):** the lone player gets fewer but harder questions, the team more but easier ones.
+  - Dutch-themed scenery (canals, bikes, team names) is fine for other learning languages too: it's fun, not part of what's being learned. The board's landmark labels could follow the learning language later.
 - [ ] **Pictures for words** (for Snap!, Wie zegt het? and younger-feeling screens): an optional `"img"` per word. *(Started: emoji on about 80 words, including 29 food words added for Koken.)* Next: later self-host an open emoji set (such as OpenMoji) so pictures look the same on every TV and phone and work without internet. Abstract words get no picture, and picture games only use words that have one.
 
 ### 6. Content

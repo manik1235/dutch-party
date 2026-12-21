@@ -72,6 +72,7 @@ async function say(text, repeat) {
   if (n === sayToken) setTimeout(() => { if (n === sayToken) Music.duck(false); }, 400);
 }
 sock.on('tv', o => {
+  if (o.ink) Ink.apply(o.ink); // Teken het: the drawing, live from the drawer's phone
   if (!started) return;
   if (o.s) SFX.play(o.s);
   if (o.say) setTimeout(() => say(o.say, o.repeat), o.delay || 0);
@@ -160,7 +161,7 @@ $('minis').onclick = e => {
   if (!b || !st) return;
   const on = new Set(st.settings.minigames);
   on.has(b.dataset.mini) ? on.delete(b.dataset.mini) : on.add(b.dataset.mini);
-  if (on.size) setGame({ minigames: st.minigames.map(m => m.id).filter(x => on.has(x)) });
+  setGame({ minigames: st.minigames.map(m => m.id).filter(x => on.has(x)) }); // none chosen is fine: just the board
 };
 $('start').onclick = () => sock.emit('host:start');
 $('plist').onclick = e => { const b = e.target.closest('[data-kick]'); if (b) sock.emit('host:kick', b.dataset.kick); };
@@ -268,8 +269,15 @@ function renderLobby() {
     ? st.players.map(p => `<div class="pcard${p.on ? '' : ' off'}">${face(p.animal, 52)}<div><b>${esc(p.name)}</b><small>${esc(levelLine(p))}</small></div><button data-kick="${esc(p.id)}" aria-label="${esc(t('tv.remove', { name: p.name }))}">×</button></div>`).join('')
     : `<p class="empty">${esc(t('tv.waitingPlayers'))}</p>`;
   $('rounds').value = String(st.settings.rounds);
-  const minis = st.minigames.map(m => `<button class="mrow" data-mini="${esc(m.id)}" aria-pressed="${st.settings.minigames.includes(m.id)}"><span class="box" aria-hidden="true"></span>${esc(t('mini.' + m.id + '.title'))}${m.team ? `<small>${esc(t('tv.team'))}</small>` : ''}</button>`).join('');
-  $('minibtn').textContent = t('tv.minisChosen', { n: st.settings.minigames.length, total: st.minigames.length }) + ' · ' + t('tv.order.' + st.settings.order);
+  const minis = st.minigames.map(m => `<button class="mrow" data-mini="${esc(m.id)}" aria-pressed="${st.settings.minigames.includes(m.id)}"><span class="box" aria-hidden="true"></span>${esc(t('mini.' + m.id + '.title'))}${m.team ? `<small>${esc(t('tv.team'))}</small>` : ''}${m.minPlayers > 1 ? `<small>${esc(t('tv.sidesMin', { n: m.minPlayers }))}</small>` : ''}</button>`).join('');
+  $('minibtn').textContent = (st.settings.minigames.length ? t('tv.minisChosen', { n: st.settings.minigames.length, total: st.minigames.length }) + ' · ' + t('tv.order.' + st.settings.order) : t('tv.minisNone'));
+  // A note when some chosen games need more players than have joined (they're skipped until there are enough).
+  const here = st.players.filter(x => x.on).length;
+  const tooFew = st.minigames.filter(m => st.settings.minigames.includes(m.id) && m.minPlayers > here);
+  const playable = st.settings.minigames.length - tooFew.length;
+  $('mininote').textContent = !st.settings.minigames.length ? t('tv.noMinisNote')
+    : tooFew.length ? tooFew.map(m => t('tv.needsPlayers', { game: t('mini.' + m.id + '.title'), n: m.minPlayers })).join(' · ') + (playable ? '' : ' · ' + t('tv.noMiniYet')) : '';
+  $('mininote').hidden = !$('mininote').textContent;
   if ($('minis').dataset.h !== minis) { $('minis').innerHTML = minis; $('minis').dataset.h = minis; }
   $('boardsel').innerHTML = st.boards.concat('random').map(b => `<option value="${b}"${b === st.settings.board ? ' selected' : ''}>${esc(t('board.' + b))}</option>`).join('');
   $('order').innerHTML = ['shuffle', 'inorder'].map(o => `<option value="${o}"${o === st.settings.order ? ' selected' : ''}>${esc(t('tv.order.' + o))}</option>`).join('');
@@ -294,8 +302,11 @@ const spaceLabel = type => type === 'blue' ? '+3' : type === 'red' ? '−3' : ty
 function spaceXY(i) {
   const sp = st.board.spaces[i];
   if (st.board.layout === 'free') return [sp.x, sp.y];
+  // Classic: the middle of the tile as laid out (offsets aren't affected by the camera's zoom).
+  const el = $('sp' + i), b = $('board');
+  if (el && b.offsetWidth) return [(el.offsetLeft + el.offsetWidth / 2) / b.offsetWidth * 100, (el.offsetTop + el.offsetHeight * 0.62) / b.offsetHeight * 100];
   const [c, r] = cellOf(i);
-  return [(c - 0.5) / 8 * 100, (r - 0.5) / 6 * 100];
+  return [(c - 0.5) / 8 * 100, (r - 0.4) / 6 * 100];
 }
 function buildBoard() {
   const b = st.board, el = $('board');
@@ -316,8 +327,8 @@ function buildBoard() {
   } else {
     el.insertAdjacentHTML('afterbegin', b.spaces.map((sp, i) => {
       const [c, r] = cellOf(i);
-      return `<div class="sp ${sp.type}" id="sp${i}" style="grid-column:${c};grid-row:${r}"><span class="lbl">${spaceLabel(sp.type)}</span><div class="toks"></div></div>`;
-    }).join(''));
+      return `<div class="sp ${sp.type}" id="sp${i}" style="grid-column:${c};grid-row:${r}"><span class="lbl">${spaceLabel(sp.type)}</span></div>`;
+    }).join('') + `<div id="ftoks" aria-hidden="true"></div>`);
   }
   builtBoard = b.id;
 }
@@ -329,19 +340,10 @@ function renderBoard() {
     const has = el.querySelector('.star');
     if (i === st.starAt && !has) el.insertAdjacentHTML('afterbegin', '<span class="star"></span>');
     if (i !== st.starAt && has) has.remove();
-    if (free) return;
-    const here = st.players.filter(p => p.pos === i);
-    const box = el.querySelector('.toks');
-    const key = here.map(p => p.id).join(',');
-    if (box.dataset.k !== key) {
-      box.dataset.k = key;
-      box.className = 'toks' + (here.length > 2 ? ' many' : '');
-      box.innerHTML = here.map(p => face(p.animal, 40)).join('');
-    }
   });
-  if (free) {
-    // Players on their own layer: each one slides (and hops) to its space; several on one space
-    // stand side by side.
+  // Players on their own layer, on both kinds of board: each one slides (and hops) to its space;
+  // several on one space stand side by side, closer together (and smaller) when there are many.
+  {
     const layer = $('ftoks');
     for (const p of st.players) {
       let tok = layer.querySelector(`[data-pid="${p.id}"]`);
@@ -349,7 +351,9 @@ function renderBoard() {
       const mates = st.players.filter(x => x.pos === p.pos);
       const k = mates.indexOf(p), n = mates.length;
       const [x, y] = spaceXY(p.pos);
-      const dx = n > 1 ? (k - (n - 1) / 2) * 2.6 : 0;
+      const room = free ? 8 : 11; // how wide a space is, in percent of the board
+      const dx = n > 1 ? (k - (n - 1) / 2) * Math.min(free ? 2.6 : 3.4, room / n) : 0;
+      tok.classList.toggle('small', n > 3);
       if (tok.dataset.pos !== String(p.pos)) {
         tok.dataset.pos = p.pos;
         tok.classList.remove('hop'); void tok.offsetWidth; tok.classList.add('hop');
@@ -359,6 +363,8 @@ function renderBoard() {
       tok.classList.toggle('me', p.id === st.turn);
     }
     layer.querySelectorAll('.ftok').forEach(tk => { if (!st.players.some(p => p.id === tk.dataset.pid)) tk.remove(); });
+  }
+  if (free) {
     // A landmark just named: it pops, and shows its meaning too.
     const lm = st.landmark && Date.now() - st.landmark.at < 3500 ? st.landmark.i : -1;
     b.landmarks.forEach((l, k) => {
@@ -432,16 +438,17 @@ function renderGame() {
   $('pause').hidden = st.phase === 'end';
   $('pause').textContent = st.paused ? t('tv.resume') : t('tv.pause');
   // Minigame instructions and the team crossing replace the board with their own full-size screen.
-  const full = st.phase === 'tiles' || st.phase === 'intro' || st.phase === 'cook' || st.phase === 'rain';
+  const full = st.phase === 'tiles' || st.phase === 'intro' || st.phase === 'cook' || st.phase === 'rain' || st.phase === 'race' || st.phase === 'lingo' || st.phase === 'draw' || st.phase === 'pass';
   $('board').hidden = full;
   $('crossing').hidden = !full;
-  if (full) $('crossing').innerHTML = st.phase === 'intro' ? introScreen(st) : st.phase === 'cook' ? cookScreen(st) : st.phase === 'rain' ? rainScreen(st) : crossingScreen(st);
+  if (full) $('crossing').innerHTML = st.phase === 'intro' ? introScreen(st) : st.phase === 'cook' ? cookScreen(st) : st.phase === 'rain' ? rainScreen(st) : st.phase === 'race' ? raceScreen(st) : st.phase === 'lingo' ? lingoScreen(st) : st.phase === 'draw' ? drawScreen(st) : st.phase === 'pass' ? passScreen(st) : crossingScreen(st);
   if (st.phase === 'tiles') afterCrossing();
   if (st.phase === 'cook') fitLines($('crossing'));
+  if (st.phase === 'draw') Ink.paint();
   renderBoard();
   $('round').textContent = t('tv.round', { n: Math.min(st.round, st.rounds), total: st.rounds });
   $('msg').textContent = I18N.msg(st.msg);
-  $('skip').hidden = !['turn', 'star', 'fork'].includes(st.phase) && !(st.phase === 'intro' && st.mini.ready);
+  $('skip').hidden = !['turn', 'star', 'fork', 'pass'].includes(st.phase) && !(st.phase === 'intro' && st.mini.ready);
   $('skip').textContent = st.phase === 'intro' ? t('tv.startNow') : t('tv.skip');
   const standings = st.players.map(p => {
     // A player whose phone has disconnected can be removed, with a second tap to confirm.
@@ -493,6 +500,14 @@ function center() {
       return ''; // the kitchen has its own board, see cookScreen()
     case 'rain':
       return ''; // the rain has its own sky, see rainScreen()
+    case 'race':
+      return ''; // the race has its own track, see raceScreen()
+    case 'lingo':
+      return ''; // Lingo has its own board, see lingoScreen()
+    case 'draw':
+      return ''; // Teken het has its own drawing board, see drawScreen()
+    case 'pass':
+      return ''; // the "season pass", see passScreen()
     case 'listen': {
       const head = `<h3>${esc(t('tv.word', { i: s.mini.i, n: s.mini.n }))}</h3>`;
       if (s.reveal) {
@@ -548,7 +563,8 @@ function introScreen(s) {
   const n = on.filter(x => ready[x.id]).length;
   return `<div class="xintro"><h3>${esc(t('mini.label'))}${s.mini.team ? ' · ' + esc(t('tv.team')) : ''}</h3><h2>${esc(t('mini.' + s.mini.type + '.title'))}</h2>
     <p class="intro">${esc(t('tv.' + s.mini.type + 'Intro', { lang: lang(s.learning) }))}</p>
-    <div class="row">${s.players.map(x => `<div class="who${ready[x.id] ? ' ok' : ''}">${face(x.animal, 72)}${esc(x.name)}</div>`).join('')}</div>
+    ${s.mini.sides ? `<div class="sides">${s.mini.sides.map(tm => `<div class="side" style="--team:${tm.colour}"><b>${tm.emblem} ${esc(tm.name)}</b><div class="row">${tm.members.map(id => player(id)).filter(Boolean).map(x => `<div class="who${ready[x.id] ? ' ok' : ''}">${face(x.animal, 64)}${esc(x.name)}</div>`).join('')}</div></div>`).join('<span class="vs">vs</span>')}</div>`
+      : `<div class="row">${s.players.map(x => `<div class="who${ready[x.id] ? ' ok' : ''}">${face(x.animal, 72)}${esc(x.name)}</div>`).join('')}</div>`}
     <p class="rdy">${esc(t('tv.readyCount', { n, total: on.length }))}${s.mini.ready ? ' · ' + esc(t('tv.startsIn', { n: s.mini.left })) : ''}</p></div>`;
 }
 
@@ -637,6 +653,163 @@ function crossingScreen(s) {
     <div class="xbridge"><div class="bank${here < 0 ? shaky : ''}">${here < 0 && !party ? team : ''}</div>${planks.join('')}<div class="bank far${c.reached >= c.islands || (!party && c.reached + 1 >= c.islands) ? ' shore' : ''}${party ? ' party' : ''}">${party ? team + (party === 'shore' ? '<div class="confetti" aria-hidden="true">🎉</div>' : '') : ''}</div></div>
     <div class="xfoot">${status}${caution}</div>
     <svg class="xlines" aria-hidden="true"></svg>`;
+}
+
+// ----- The Gouden Klomp Pass: an easter egg for Aydan (see seasonPass() on the server) -----
+let passAt = 0;
+function passScreen(s) {
+  const c = s.pass || {};
+  const p = player(c.pid);
+  if (!passAt) passAt = Date.now();
+  // A countdown that's always "about to end", as these offers are.
+  const left = 9 - Math.floor((Date.now() - passAt) / 1000) % 10;
+  setTimeout(() => { if (st && st.phase === 'pass') renderGame(); }, 1000);
+  const perks = ['perk1', 'perk2', 'perk3', 'perk4', 'perk5', 'perk6'].map((k, i) => `<li style="animation-delay:${(i * 0.12).toFixed(2)}s">${esc(t('pass.' + k))}</li>`).join('');
+  if (c.result) {
+    passAt = 0;
+    return `<div class="pass done"><div class="pbadge">🥇</div><h2>${esc(t(c.result === 'buy' ? 'pass.declined' : 'pass.wise'))}</h2><p>${esc(t('pass.free'))}</p></div>`;
+  }
+  return `<div class="pass">
+      <div class="pshine" aria-hidden="true"></div>
+      <p class="pfor">${esc(t('pass.just', { name: p ? p.name : '' }))}</p>
+      <h1><span class="pbadge">🥇</span> ${esc(t('pass.title'))}</h1>
+      <div class="pprice"><s>€ 99,99</s> <b>€ 49,99</b> <span class="ptag">${esc(t('pass.sale'))}</span></div>
+      <ul class="pperks">${perks}</ul>
+      <p class="pends">${esc(t('pass.ends'))} 00:00:0${left}</p>
+      <p class="pwait">${esc(t('pass.waiting', { name: p ? p.name : '' }))}</p>
+    </div>`;
+}
+
+// ----- Teken het: the drawing, the options, and who has guessed -----
+// The strokes arrive as "ink" events and are kept here, so the drawing survives the screen being redrawn.
+// Points are 0-1000 in both directions (the board is square).
+const Ink = (() => {
+  let strokes = [];
+  function paint() {
+    const cv = document.getElementById('inkcv');
+    if (!cv) return;
+    const box = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+    if (cv.width !== Math.round(box.width * dpr)) { cv.width = Math.round(box.width * dpr); cv.height = Math.round(box.height * dpr); }
+    const g = cv.getContext('2d'), k = cv.width / 1000;
+    g.clearRect(0, 0, cv.width, cv.height);
+    g.lineCap = g.lineJoin = 'round';
+    for (const st of strokes) {
+      if (!st.pts.length) continue;
+      g.strokeStyle = st.c; g.lineWidth = st.w * k;
+      g.beginPath();
+      g.moveTo(st.pts[0][0] * k, st.pts[0][1] * k);
+      if (st.pts.length === 1) g.lineTo(st.pts[0][0] * k + 0.1, st.pts[0][1] * k);
+      for (const [x, y] of st.pts.slice(1)) g.lineTo(x * k, y * k);
+      g.stroke();
+    }
+  }
+  return {
+    apply(o) {
+      if (o.clear) strokes = [];
+      else if (o.undo) strokes.pop();
+      else if (o.s != null && Array.isArray(o.pts)) {
+        let st = strokes.find(x => x.id === o.s);
+        if (!st) { st = { id: o.s, c: String(o.c || '#1b1f3b').slice(0, 9), w: Math.min(60, Math.max(2, +o.w || 8)), pts: [] }; strokes.push(st); }
+        st.pts.push(...o.pts.filter(p => Array.isArray(p) && p.length === 2).slice(0, 200));
+      }
+      paint();
+    },
+    paint,
+  };
+})();
+function drawScreen(s) {
+  const c = s.mini.draw;
+  if (!c || !c.id) return `<div class="xwait"><h2>${esc(t('mini.draw.title'))}</h2></div>`;
+  const drawer = player(c.drawer);
+  const teamOf = id => c.teams.find(tm => tm.members.includes(id));
+  const dt = teamOf(c.drawer);
+  const rv = c.reveal;
+  // While drawing: who has guessed (not whether they're right, that would give it away).
+  const who = s.players.filter(x => x.id !== c.drawer).map(x => {
+    const gs = c.guesses[x.id];
+    const mark = rv ? (gs && gs.right ? '✓' : '✗') : gs ? '🔒' : '';
+    return `<div class="dg${rv && gs && gs.right ? ' ok' : ''}" style="--team:${(teamOf(x.id) || {}).colour || '#888'}">${face(x.animal, 40)}<span>${esc(x.name)}</span><b>${mark}</b></div>`;
+  }).join('');
+  const opts = c.options.map((o, i) => `<li class="${rv && o === rv.text ? 'right' : ''}" lang="${esc(s.learning)}"><b>${'ABCD'[i]}</b>${esc(o)}</li>`).join('');
+  const scores = c.teams.map(tm => `<div class="dteam" style="--team:${tm.colour}"><b>${tm.emblem} ${esc(tm.name)}</b><span>${tm.score}</span></div>`).join('');
+  const meaning = rv ? ((rv.meanings && rv.meanings[I18N.lang]) || rv.meaning) : '';
+  return `<div class="xhead">
+      <div class="xclue"><small>${esc(t('mini.draw.title'))} · ${esc(t('tv.drawingOf', { i: s.mini.i, n: s.mini.n }))}</small><b style="color:${dt ? dt.colour : 'inherit'}">${esc(t('tv.drawDrawing', { name: drawer ? drawer.name : '' }))}</b></div>
+      <div class="xinfo"><div class="dteams">${scores}</div></div>
+      <div class="count${s.mini.left <= 10 ? ' low' : ''}">${rv ? '' : s.mini.left}</div>
+    </div>
+    <div class="drawarea">
+      <div class="paper"><canvas id="inkcv"></canvas>${rv ? `<div class="dreveal"><span>${rv.img}</span><b lang="${esc(s.learning)}">${esc(rv.text)}</b><small>= ${esc(meaning)}</small></div>` : ''}</div>
+      <div class="dside"><p class="dask">${esc(t('tv.drawWhich'))}</p><ol class="dopts">${opts}</ol><div class="dwho">${who}</div></div>
+    </div>`;
+}
+
+// ----- Lingo: the grid, whose turn it is, and the scores -----
+// Rows flip in once (the flip is timed from when the row first appeared, so a redraw doesn't replay it).
+const lingoSeen = {};
+function lingoScreen(s) {
+  const c = s.mini.lingo;
+  if (!c || !c.word) return `<div class="xwait"><h2>${esc(t('mini.lingo.title'))}</h2></div>`;
+  const up = x => esc(String(x).toUpperCase());
+  const teamOf = id => c.teams.find(tm => tm.id === id);
+  const rows = [];
+  for (let i = 0; i < 6; i++) {
+    const row = c.rows[i];
+    let cells;
+    if (row) {
+      const key = s.mini.i + ':' + i;
+      if (!lingoSeen[key]) lingoSeen[key] = Date.now();
+      const ago = (Date.now() - lingoSeen[key]) / 1000;
+      cells = row.tokens.map((x, j) => `<span class="lc ${row.marks[j]}" style="animation-delay:${(j * 0.15 - ago).toFixed(2)}s">${up(x)}</span>`).join('');
+      rows.push(`<div class="lrow" style="--team:${teamOf(row.team).colour}">${cells}</div>`);
+    } else if (i === c.rows.length && c.turn) {
+      const d = c.draft || [];
+      cells = Array.from({ length: 5 }, (_, j) => `<span class="lc draft${j === 0 && d[0] === c.word.first ? ' first' : ''}">${d[j] ? up(d[j]) : ''}</span>`).join('');
+      rows.push(`<div class="lrow now" style="--team:${teamOf(c.turn).colour}">${cells}</div>`);
+    } else {
+      rows.push(`<div class="lrow">${Array.from({ length: 5 }, () => '<span class="lc"></span>').join('')}</div>`);
+    }
+  }
+  const scores = c.teams.map(tm => `<div class="lteam${c.turn === tm.id ? ' on' : ''}" style="--team:${tm.colour}"><b>${tm.emblem} ${esc(tm.name)}</b><span>${tm.score}</span><div class="lmem">${tm.members.map(id => { const p = player(id); return p ? `<span class="${c.typer === id ? 'typing' : ''}">${face(p.animal, 34)}</span>` : ''; }).join('')}</div></div>`).join('');
+  const clue = c.word.clues[I18N.lang] || c.word.clues.en || '';
+  const typer = c.typer && player(c.typer);
+  // The answer: as a row of green tiles when the grid is full (or nobody got it), then what it means.
+  const answer = c.reveal && !c.reveal.solvedBy ? `<span class="lans">${c.reveal.tokens.map(x => `<span class="lc g">${up(x)}</span>`).join('')}</span>` : '';
+  const status = c.reveal ? `<p class="xstat ok lrev" lang="${esc(s.learning)}">${answer || up(c.reveal.word)} = ${esc(clue)}</p>`
+    : typer ? `<p class="xstat">${esc(t('tv.lingoTyping', { name: typer.name, team: teamOf(c.turn).name }))}</p>` : '';
+  return `<div class="xhead">
+      <div class="xclue"><small>${esc(t('tv.clue'))} · ${esc(t('tv.word', { i: s.mini.i, n: s.mini.n }))}</small><b>${esc(clue)}</b></div>
+      <div class="xinfo"><span>${esc(t('tv.lingoHint'))}</span></div>
+      <div class="count${s.mini.left <= 10 ? ' low' : ''}">${c.turn ? s.mini.left : ''}</div>
+    </div>
+    <div class="lingo"><div class="lgrid">${rows.join('')}</div><div class="lteams">${scores}</div></div>
+    <div class="xfoot">${status}</div>`;
+}
+
+// ----- Fietsrace: two teams, two bikes, one canal -----
+// A bike drawn in SVG (so it always faces the finish), with the team's riders above it.
+const BIKE = c => `<svg class="bike" viewBox="0 0 64 40" aria-hidden="true"><g fill="none" stroke="#1b1f3b" stroke-width="3"><circle class="wheel" cx="13" cy="27" r="10"/><circle class="wheel" cx="51" cy="27" r="10"/></g><g fill="none" stroke="${c}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M13 27 L26 12 L44 12 L51 27 M26 12 L32 27 L44 12 M32 27 L13 27"/><path d="M24 7 h8 M44 12 l-2 -6 h6"/></g></svg>`;
+function raceScreen(s) {
+  const c = s.mini.race;
+  if (!c) return `<div class="xwait"><h2>${esc(t('mini.race.title'))}</h2></div>`;
+  const lanes = c.teams.map(tm => {
+    const riders = tm.members.map(id => { const p = player(id); return p ? face(p.animal, 44) : ''; }).join('');
+    const wob = c.wobble[tm.id] && Date.now() - c.wobble[tm.id] < 900 ? ' wobble' : '';
+    const won = c.winner === tm.id ? ' won' : '';
+    return `<div class="lane-r" style="--team:${tm.colour}">
+        <div class="lname"><b>${tm.emblem} ${esc(tm.name)}</b><span>${Math.round(tm.pos)}%</span></div>
+        <div class="road"><div class="rider${wob}${won}" style="left:${(3 + tm.pos * 0.86).toFixed(1)}%"><div class="riders">${riders}</div>${BIKE(tm.colour)}</div><div class="finish" aria-hidden="true"></div></div>
+      </div>`;
+  }).join('<div class="canal" aria-hidden="true"><span>🦆</span><span>⛵</span></div>');
+  const winner = c.winner && c.winner !== 'tie' ? c.teams.find(x => x.id === c.winner) : null;
+  const status = c.winner ? `<p class="xstat ok">${esc(winner ? t('msg.raceWins', { team: winner.name }) : t('msg.raceTie'))}</p>` : `<p class="xstat">${esc(t('tv.raceHint'))}</p>`;
+  return `<div class="xhead">
+      <div class="xclue"><small>${esc(t('mini.label'))}</small><b>${esc(t('mini.race.title'))}</b></div>
+      <div class="xinfo"></div>
+      <div class="count${s.mini.left <= 10 ? ' low' : ''}">${s.mini.left}</div>
+    </div>
+    <div class="track">${lanes}</div>
+    <div class="xfoot">${status}</div>`;
 }
 
 // ----- Woordregen: words falling from the sky -----
