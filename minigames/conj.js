@@ -3,7 +3,8 @@
 // table (ik, jij, hij, wij, jullie, zij); each player gets a pronoun on their phone ("jij ___ (lopen)")
 // and picks the right form. Right after answering, the phone says whether it was right and why: the
 // rule for that pronoun, and how the stem is spelled. When everyone has answered, the TV fills in the
-// whole table with the rule beside each row and reads it out.
+// whole table with the rule beside each row and reads it out, and waits until everyone has tapped Ready
+// (they read at their own pace), or the TV skips on, or a minute has passed.
 //
 // The forms come from a hand-checked list (verbs.nl.js); the rules only explain them, so an odd verb
 // can't be conjugated wrongly by a rule. The verbs get harder with the group's level: regular verbs,
@@ -15,6 +16,7 @@ const { VERBS, PRONOUNS } = require('./verbs.nl');
 const ROUNDS = 4;
 const SECONDS = 20;
 const RIGHT = 2, FIRST = 1;
+const READ_SECONDS = 60; // the longest the table waits for everyone's Ready
 
 // The stem, step by step, as messages for the screens: "lopen without -en is lop; the long o is
 // written double, so it still sounds long: loop".
@@ -79,7 +81,7 @@ module.exports = {
     const top = avg <= 1.5 ? 1 : avg <= 2.5 ? 2 : 3;
     const used = new Set();
     const order = g.shuffle(here().map(p => p.id));
-    const conj = r.mini.conj = { id: null, verb: null, rows: [], q: {}, answers: {}, reveal: false, first: null };
+    const conj = r.mini.conj = { id: null, verb: null, rows: [], q: {}, answers: {}, reveal: false, first: null, ready: {} };
     r.mini.n = ROUNDS;
     r.phase = 'conj';
 
@@ -102,7 +104,7 @@ module.exports = {
         q[p.id] = { row: i, options: opts };
         if (process.env.DP_TEST) q[p.id].answer = opts.indexOf(v.forms[i]); // only for the automated test
       });
-      Object.assign(conj, { id: g.id(4), verb: { inf: v.inf, en: v.en, lvl: v.lvl }, stemWhy: stemWhy(v, M), rows, q, answers: {}, reveal: false, first: null });
+      Object.assign(conj, { id: g.id(4), verb: { inf: v.inf, en: v.en, lvl: v.lvl }, stemWhy: stemWhy(v, M), rows, q, answers: {}, reveal: false, first: null, ready: {} });
       r.mini.i = k + 1;
       r.msg = M('msg.conjVerb', { verb: v.inf });
       g.push();
@@ -134,7 +136,22 @@ module.exports = {
       conj.reveal = true;
       r.msg = M('msg.conjTable', { verb: v.inf });
       g.push();
-      await g.speak(PRONOUNS.map((pron, i) => pron + ' ' + v.forms[i]).join(', '), { min: 7000 });
+      g.tv({ say: PRONOUNS.map((pron, i) => pron + ' ' + v.forms[i]).join(', '), lang: 'nl' });
+      // Everyone reads the table at their own pace and taps Ready on their phone.
+      await g.taps({
+        until: g.clock() + g.seconds(READ_SECONDS),
+        countdown: false,
+        onTick(stop) {
+          r.onSkip = () => stop(); // the TV's Next button
+          if (here().every(p => conj.ready[p.id])) stop();
+        },
+        onTap(p, o) {
+          if (o.id !== conj.id || !o.ready || conj.ready[p.id]) return;
+          conj.ready[p.id] = true;
+          g.push();
+        },
+      });
+      r.onSkip = null;
     }
     return { scores: r.mini.scores };
   },
@@ -142,9 +159,14 @@ module.exports = {
 
 // ----- For the automated test (scripts/bots.js) -----
 module.exports.test = {
-  // Answer after a moment, right most of the time.
+  // Answer after a moment, right most of the time; tap Ready once the table is shown.
   play(st, me, tap) {
     const c = st.phase === 'conj' && st.mini.conj;
+    if (c && c.reveal && !c.ready[me.pid] && me.conjReady !== c.id) {
+      me.conjReady = c.id;
+      setTimeout(() => tap({ id: c.id, ready: true }), 400 + Math.random() * 800);
+      return;
+    }
     const mine = c && !c.reveal && c.q[me.pid];
     if (!mine || c.answers[me.pid] || me.conjSent === c.id) return;
     me.conjSent = c.id;

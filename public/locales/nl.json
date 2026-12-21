@@ -556,5 +556,8 @@
   "conj.stem.short": "{inf} is een kort werkwoord: de stam is {stem}.",
   "conj.note.zijn": "Zijn is het meest onregelmatige werkwoord: ik ben, jij bent, hij is.",
   "conj.note.hebben": "Hebben: ik heb, jij hebt, maar hij heeft.",
-  "conj.note.mogen": "Mogen: ik mag, jij mag, hij mag. Nooit met een t (net als kan en wil)."
+  "conj.note.mogen": "Mogen: ik mag, jij mag, hij mag. Nooit met een t (net als kan en wil).",
+  "ph.conjWaitReady": "Wachten tot de anderen klaar zijn met lezen",
+  "tv.conjReady": "Lees in je eigen tempo en tik dan op ‘Ik ben klaar!’ ({n} van {total})",
+  "tv.next": "Volgende"
 }

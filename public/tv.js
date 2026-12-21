@@ -473,10 +473,10 @@ function renderGame() {
   $('pause').hidden = st.phase === 'end';
   // Minigame instructions, and most minigames (see public/games/), replace the board with a full-size screen.
   const game = Games.at(st.phase);
-  // In minigame mode the board never shows: games that usually sit in the board's centre panel (and
-  // the results) get the whole screen instead.
+  // Results (after a minigame, and the end of the game) need more room than the board's centre panel:
+  // they get the whole screen. So does everything in minigame mode, where the board never shows.
   const ownScreen = st.phase === 'intro' || !!(game && game.tv && game.tv.full);
-  const full = ownScreen || !!st.solo;
+  const full = ownScreen || !!st.solo || st.phase === 'miniend' || st.phase === 'end';
   $('board').hidden = full;
   $('stage').hidden = !full;
   if (full) $('stage').innerHTML = st.phase === 'intro' ? introScreen(st) : ownScreen ? game.tv.screen(st) : `<div class="center">${center()}</div>`;
@@ -484,8 +484,10 @@ function renderGame() {
   renderBoard();
   $('round').textContent = st.solo ? t('tv.soloMode') : t('tv.round', { n: Math.min(st.round, st.rounds), total: st.rounds });
   $('msg').textContent = I18N.msg(st.msg);
-  $('skip').hidden = !['turn', 'star', 'fork', 'pass'].includes(st.phase) && !(st.phase === 'intro' && st.mini.ready);
-  $('skip').textContent = st.phase === 'intro' ? t('tv.startNow') : t('tv.skip');
+  // Vervoeg!'s table waits for everyone's Ready; the TV can move on.
+  const tableUp = st.phase === 'conj' && st.mini && st.mini.conj && st.mini.conj.reveal;
+  $('skip').hidden = !['turn', 'star', 'fork', 'pass'].includes(st.phase) && !(st.phase === 'intro' && st.mini.ready) && !tableUp;
+  $('skip').textContent = st.phase === 'intro' ? t('tv.startNow') : tableUp ? t('tv.next') : t('tv.skip');
   const standings = st.players.map(p => {
     // A player whose phone has disconnected can be removed, with a second tap to confirm.
     const armed = kickArmed.id === p.id && Date.now() < kickArmed.until;

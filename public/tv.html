@@ -192,6 +192,7 @@ h1,h2,h3,p{margin:0}
 .center{grid-column:2/8;grid-row:2/6;margin:1vmin;border-radius:2.4vmin;background:rgba(5,14,36,.85);border:2px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:2vmin 3vmin;gap:1.2vmin;overflow:hidden}
 /* The centre panel's content shown full size (minigame mode's results). */
 .stage .center{grid-column:auto;grid-row:auto;width:100%;height:100%;margin:0}
+.stage .center>*{zoom:1.45} /* the same content, bigger now it has the room */
 .center h2{font-size:5.6vmin;line-height:1.05;font-weight:800}
 .center h3{font-size:3vmin;color:var(--soft);font-weight:700}
 .center p{font-size:2.8vmin;color:var(--soft);max-width:44ch}

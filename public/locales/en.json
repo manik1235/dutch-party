@@ -559,5 +559,8 @@
   "conj.stem.short": "{inf} is a short verb: its stem is {stem}.",
   "conj.note.zijn": "Zijn is the most irregular verb: ik ben, jij bent, hij is.",
   "conj.note.hebben": "Hebben: ik heb, jij hebt, but hij heeft.",
-  "conj.note.mogen": "Mogen: ik mag, jij mag, hij mag. Never with a t (like kan and wil)."
+  "conj.note.mogen": "Mogen: ik mag, jij mag, hij mag. Never with a t (like kan and wil).",
+  "ph.conjWaitReady": "Waiting for the others to finish reading",
+  "tv.conjReady": "Read it at your own pace, then tap “I’m ready!” ({n} of {total})",
+  "tv.next": "Next"
 }

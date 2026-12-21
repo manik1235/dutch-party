@@ -18,17 +18,18 @@ const ROUNDS = 3;
 const PREPS = {
   onder: { en: 'under' }, op: { en: 'on' }, in: { en: 'in' }, achter: { en: 'behind' }, naast: { en: 'next to' }, voor: { en: 'in front of' },
 };
+// Each thing belongs to a scene (in: a room, out: a garden), so a round's four things go together.
 const THINGS = [
-  { id: 'bed', nl: 'het bed', en: 'the bed', img: '🛏️', preps: ['onder', 'op', 'naast'] },
-  { id: 'tree', nl: 'de boom', en: 'the tree', img: '🌳', preps: ['achter', 'in', 'onder'] },
-  { id: 'box', nl: 'de doos', en: 'the box', img: '📦', preps: ['in', 'op', 'achter'] },
-  { id: 'bike', nl: 'de fiets', en: 'the bike', img: '🚲', preps: ['naast', 'achter', 'voor'] },
-  { id: 'couch', nl: 'de bank', en: 'the couch', img: '🛋️', preps: ['achter', 'op', 'onder'] },
-  { id: 'car', nl: 'de auto', en: 'the car', img: '🚗', preps: ['in', 'achter', 'naast'] },
-  { id: 'tent', nl: 'de tent', en: 'the tent', img: '⛺', preps: ['in', 'achter', 'voor'] },
-  { id: 'door', nl: 'de deur', en: 'the door', img: '🚪', preps: ['achter', 'voor', 'naast'] },
-  { id: 'chair', nl: 'de stoel', en: 'the chair', img: '🪑', preps: ['op', 'onder', 'naast'] },
-  { id: 'bin', nl: 'de vuilnisbak', en: 'the bin', img: '🗑️', preps: ['in', 'achter', 'naast'] },
+  { id: 'bed', nl: 'het bed', en: 'the bed', img: '🛏️', preps: ['onder', 'op', 'naast'], scenes: ['in'] },
+  { id: 'couch', nl: 'de bank', en: 'the couch', img: '🛋️', preps: ['achter', 'op', 'onder'], scenes: ['in'] },
+  { id: 'chair', nl: 'de stoel', en: 'the chair', img: '🪑', preps: ['op', 'onder', 'naast'], scenes: ['in'] },
+  { id: 'door', nl: 'de deur', en: 'the door', img: '🚪', preps: ['achter', 'voor', 'naast'], scenes: ['in'] },
+  { id: 'box', nl: 'de doos', en: 'the box', img: '📦', preps: ['in', 'op', 'achter'], scenes: ['in', 'out'] },
+  { id: 'bin', nl: 'de vuilnisbak', en: 'the bin', img: '🗑️', preps: ['in', 'achter', 'naast'], scenes: ['in', 'out'] },
+  { id: 'tree', nl: 'de boom', en: 'the tree', img: '🌳', preps: ['achter', 'in', 'onder'], scenes: ['out'] },
+  { id: 'bike', nl: 'de fiets', en: 'the bike', img: '🚲', preps: ['naast', 'achter', 'voor'], scenes: ['out'] },
+  { id: 'car', nl: 'de auto', en: 'the car', img: '🚗', preps: ['in', 'achter', 'naast'], scenes: ['out'] },
+  { id: 'tent', nl: 'de tent', en: 'the tent', img: '⛺', preps: ['in', 'achter', 'voor'], scenes: ['out'] },
 ];
 
 module.exports = {
@@ -54,11 +55,12 @@ module.exports = {
       if (!hider || !hider.sock) continue;
       const seekers = here().filter(p => p.id !== hider.id);
       if (!seekers.length) break;
-      // Four things, spread across the scene, and every sensible spot around them.
-      const things = g.shuffle(THINGS.slice()).slice(0, 4).map((t, i) => ({ ...t, x: 14 + i * 24 }));
+      // A room or a garden, four things in it, and every sensible spot around them.
+      const scene = g.pick(['in', 'out']);
+      const things = g.shuffle(THINGS.filter(t => t.scenes.includes(scene))).slice(0, 4).map((t, i) => ({ ...t, x: 14 + i * 24 }));
       const spots = things.flatMap(t => t.preps.map(pr => ({ prep: pr, thing: t.id, nl: pr + ' ' + t.nl, en: PREPS[pr].en + ' ' + t.en })));
       spots.forEach((s, i) => { s.i = i; });
-      Object.assign(hide, { hider: hider.id, seekers: seekers.map(p => p.id), things, spots, stage: 'hiding', seeker: null, tries: [], found: false, reveal: null, id: g.id(4), mine: null });
+      Object.assign(hide, { scene, hider: hider.id, seekers: seekers.map(p => p.id), things, spots, stage: 'hiding', seeker: null, tries: [], found: false, reveal: null, id: g.id(4), mine: null });
       r.mini.i = k + 1;
       r.msg = g.M('msg.hideHiding', { name: hider.name });
       g.fx(hider, 'yourturn', 'fx.hideYou');
