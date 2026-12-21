@@ -80,6 +80,13 @@ A Mario Party-style language-learning game for a family. The board runs on a TV 
 - **Teken het** (`draw`): the drawer's strokes go straight to the TV as `tv({ ink })`, kept out of the state. The TV's `Ink` keeps them, so redrawing the screen doesn't lose the drawing.
 - **Verstoppertje** (`hide`): the scene is written in Dutch, so it has `learning: ['nl']` and `nextMinigame()` (in `lib/game.js`) skips it in other rooms.
 
+### The board
+
+- **Space types and their rules** are in `turn()` in `lib/game.js`; the boards are in `lib/boards.js`. A new space type also needs a label (`spaceLabel()` in `tv.js`) and a colour in `tv.html` (`.sp.<type>`), and should have a pattern or symbol, not only a colour.
+- **Duels** (`duel()`) ask both players about the same word at the same time, each at their own level, with `ctx: 'duel'`. The TV's centre panel for them is `public/games/duel.js`.
+- **The drawbridge** (`bridgeRound()`, at the start of each round) is on boards with a `bridge`. While it's open, `chooseWay()` sends players the other way without asking.
+- **Announcements between turns** use phase `turn` with no `turn` player. The TV's `announcement()` and the phone show `r.msg`.
+
 ### Easter egg
 
 `seasonPass()` in `lib/game.js` shows a joke "Gouden Klomp Pass" store screen once, after the first turn of any player whose name contains "Aydan" (he asked whether the game would get a season pass). Nothing can be bought. Either button, or Skip, carries on. It's remembered as `seasonPass: true` in that player's profile in `data/players.json`; delete that to see it again. Keep it out of README.md, so it stays a surprise.

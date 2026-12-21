@@ -303,7 +303,7 @@ function cellOf(i) {
 // players inside them. Free boards (De grachten): scenery, quays, landmarks with Dutch names, and the
 // players on a layer of their own, so they can hop smoothly from space to space.
 let builtBoard = '';
-const spaceLabel = type => type === 'blue' ? '+3' : type === 'red' ? '−3' : type === 'q' ? '?' : `<span data-i18n="space.start">${esc(t('space.start'))}</span>`;
+const spaceLabel = type => type === 'blue' ? '+3' : type === 'red' ? '−3' : type === 'q' ? '?' : type === 'duel' ? '⚔' : `<span data-i18n="space.start">${esc(t('space.start'))}</span>`;
 // Where a space is, in percent of the board: used for the camera and the players' layer.
 function spaceXY(i) {
   const sp = st.board.spaces[i];
@@ -316,7 +316,7 @@ function spaceXY(i) {
 }
 function buildBoard() {
   const b = st.board, el = $('board');
-  el.querySelectorAll('.sp, .fscene, #ftoks, .lm').forEach(x => x.remove());
+  el.querySelectorAll('.sp, .fscene, #ftoks, .lm, .bridgesign').forEach(x => x.remove());
   el.classList.toggle('free', b.layout === 'free');
   el.classList.toggle('grid', b.layout !== 'free');
   if (b.layout === 'free') {
@@ -382,6 +382,16 @@ function renderBoard() {
       }
     });
     if (lm >= 0) setTimeout(() => { if (st && st.phase !== 'lobby') renderBoard(); }, 3600);
+  }
+  // The drawbridge: while it's open, its way is closed (dimmed), with a sign in Dutch and its meaning.
+  if (b.bridge) {
+    const open = !!st.bridgeOpen;
+    b.bridge.spaces.forEach(i => $('sp' + i).classList.toggle('shut', open));
+    let sign = $('bridgesign');
+    if (!sign) { $('board').insertAdjacentHTML('beforeend', `<div class="bridgesign" id="bridgesign" style="left:${b.bridge.x}%;top:${b.bridge.y}%"></div>`); sign = $('bridgesign'); }
+    sign.hidden = !open;
+    const html = `<span class="bsi">🚧</span><span class="bst" lang="nl">De brug is open${I18N.lang === 'nl' ? '' : `<small>= ${esc(t('tv.bridgeOpenMeans'))}</small>`}</span>`;
+    if (open && sign.innerHTML !== html) sign.innerHTML = html;
   }
   // At a fork: the ways to choose from glow, with their names.
   document.querySelectorAll('#board .sp.way').forEach(x => { x.classList.remove('way'); const tg = x.querySelector('.wayname'); if (tg) tg.remove(); });
@@ -470,11 +480,24 @@ function renderGame() {
 // "How do you say this in Dutch?".
 const askLabel = q => (q.from === q.learning ? t('q.ask.meaning', { lang: lang(q.to) }) : t('q.ask.say', { lang: lang(q.to) }));
 
+// Something for everyone between turns: the drawbridge (in Dutch, with its meaning), or the message.
+function announcement(s) {
+  const k = s.msg && s.msg.k;
+  if (k === 'msg.bridgeOpen' || k === 'msg.bridgeClosed') {
+    const open = k === 'msg.bridgeOpen';
+    const meaning = I18N.lang === 'nl' ? '' : `<p>= ${esc(t(open ? 'tv.bridgeOpenMeans' : 'tv.bridgeClosedMeans'))}</p>`;
+    return `<div class="word" aria-hidden="true">${open ? '🚧' : '🌉'}</div><h2 lang="nl">${open ? 'De brug is open!' : 'De brug is weer dicht.'}</h2>${meaning}`;
+  }
+  return s.msg ? `<h2>${esc(I18N.msg(s.msg))}</h2>` : '';
+}
+
 function center() {
   const s = st;
   const p = player(s.turn);
   switch (s.phase) {
     case 'turn':
+      // Between turns (nobody's turn): an announcement, like the drawbridge opening.
+      if (!p) return announcement(s);
       return `${face(p.animal, 120)}<h2>${esc(t('turn.of', { name: p.name }))}</h2><p>${esc(t('tv.rollOnPhone'))}</p>`;
     case 'moving':
       return `<div class="dice">${s.dice}</div><h3>${esc(t('tv.moves', { name: p.name, n: s.dice }))}</h3>`;

@@ -33,10 +33,11 @@ npm start
   - **Blue (+3):** gain 3 coins.
   - **Red (−3):** lose 3 coins.
   - **Orange (?):** answer a question at your level for 5 coins.
+  - **Purple (⚔), a duel:** you against another player, picked at random. The TV says a Dutch word and you both pick its meaning on your phone, each at your own level. The fastest right answer takes 3 coins from the other. The TV calls it in Dutch (*Duel! Anna tegen Bram!*, *Anna wint!*), with the meaning underneath.
 - **Star:** one space has a glowing star. Pass or land on it with 10 coins and you can buy it, and the star then moves somewhere else.
 - **Boards:** choose one in the lobby.
   - **Classic:** a ring of 24 tiles.
-  - **De grachten (the canals):** a loop along the Amsterdam quays with two forks, where you choose a way on your phone: *langs de gracht* (the long way, more spaces) or *over de brug* (shorter, but with a red space), and later *langs de grachtenpanden* (questions) or *over de bloemenmarkt* (coins). Landmarks along the way have their Dutch names (*de brug*, *het grachtenpand*, *de bloemenmarkt*…), and landing next to one makes the TV say it.
+  - **De grachten (the canals):** a loop along the Amsterdam quays with two forks, where you choose a way on your phone: *langs de gracht* (the long way, more spaces) or *over de brug* (shorter, but with a red space), and later *langs de grachtenpanden* (questions) or *over de bloemenmarkt* (coins). The bridge is a drawbridge: some rounds it opens for the boats (*De brug is open!*), and then nobody can take the short way until it closes again. Landmarks along the way have their Dutch names (*de brug*, *het grachtenpand*, *de bloemenmarkt*…), and landing next to one makes the TV say it.
   - **Random:** a different board each game.
 - **On any board:** the TV zooms in on whoever is moving, characters hop from space to space, and the sky goes from day to night over the rounds (with windows lighting up along the canals). With "less movement" in the system settings, the TV doesn't zoom.
 - **Minigames:** after every round there's a minigame, taking turns between four:

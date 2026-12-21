@@ -91,8 +91,8 @@ Ideas, grouped by theme, followed by the order to build them in. Tick items off 
 - [ ] **Long words and sentences on pieces:** long words may not fit on a floating piece or a bridge plank. For now the text shrinks to fit; find a better solution (wider pieces, wrapping, or fewer pieces at a time for long items).
 - [x] **Boards** (`lib/boards.js`): boards are maps of spaces that say where they lead, so a space can be a fork. Classic (the original ring) and De grachten (canals, two forks, Dutch-named landmarks), chosen in the lobby or at random. The TV zooms in on the moving player, characters hop, and it goes from day to night over the rounds.
 - [ ] **More boards:** het platteland (windmills, tulip fields, cows), het strand (beach, dunes, lighthouse), winter / Sinterklaas (a frozen canal, snow, pepernoten).
-- [ ] **Board events:** shortcuts that cost coins (a ferry), a drawbridge that opens some rounds, a windmill space that spins you somewhere, weather (rain sends everyone back a space).
-- [ ] **New kinds of space:** a duel (1-on-1 question), a team space (everyone answers for a shared bonus), a shop (items like a double dice), a Dutch fun-fact space.
+- [ ] **Board events:** *(Done: the drawbridge on De grachten, which opens some rounds and closes the short way.)* Still to do: shortcuts that cost coins (a ferry), a windmill space that spins you somewhere, weather (rain sends everyone back a space).
+- [ ] **New kinds of space:** *(Done: the duel, against a random other player; the fastest right answer takes 3 coins.)* Still to do: a team space (everyone answers for a shared bonus), a shop (items like a double dice), a Dutch fun-fact space.
 - [ ] **Co-op board mode:** the whole family plays against the game, for example to reach the finish before the timer.
 - [ ] **New answer types:** *(Spelling and ordering now exist as team games; not yet as single-player questions on the board.)*
   - Typing or spelling a word (on-screen letter tiles rather than the phone keyboard, so it works for all levels).
@@ -117,6 +117,7 @@ Ideas, grouped by theme, followed by the order to build them in. Tick items off 
   - [ ] **Touwtrekken (tug of war):** right answers pull a rope toward your team.
   - [ ] **Opruimen (tidy up):** teams sort falling items into bins, *de* or *het*, or by topic.
   - [ ] **Estafette (relay):** a chain of questions passed from phone to phone; first team done wins.
+  - [ ] **Bruggenrace (bridge race):** a team version of the sentence bridge. Two teams each build their own bridge at the same time, each from its own sentence but picking from one shared pool of word pieces, and the first team across wins.
   - [x] **Verstoppertje (hide and seek, one against the rest):** the hider picks a spot like *onder het bed*; the others have four tries, with warm/cold hints in Dutch (right thing or right place word). Ideas: more scenes (a kitchen, a park), seekers typing the phrase at higher levels, and scenery for other learning languages (it's Dutch only for now, see `learning` in `minigames/index.js`).
   - [ ] **Kat en muis (cat and mouse, one against the rest):** the mice cross a field of words, stepping only on their topic; the cat secretly picks which words collapse.
   - [ ] **Eén tegen allen (one against all):** the lone player gets fewer but harder questions, the team more but easier ones.
@@ -149,7 +150,7 @@ Ideas, grouped by theme, followed by the order to build them in. Tick items off 
 
 - [x] **Bot test script in the repo** (`scripts/bots.js`): plays a full game against the server for quick checks after changes.
 - [ ] **Move to the home lab** with Docker. Tailscale with https also lets phones keep their screens awake.
-- [ ] **A remote for the git repo** (GitHub or self-hosted), as a backup.
+- [x] **A remote for the git repo:** on GitHub, as a backup.
 
 ## Language design (open questions)
 

@@ -246,7 +246,9 @@ function screen(p) {
     }
     case 'turn':
       if (mineTurn) return `<h2>${e('ph.yourTurn')}</h2><button class="btn roll" id="roll"${rolled ? ' disabled' : ''}>${e('ph.roll')}</button>`;
-      return `${who ? face(who.animal, 110) : ''}<h2>${e('turn.of', { name: who ? who.name : '' })}</h2><p>${e('ph.watchTv')}</p>`;
+      // Between turns (nobody's turn), the TV's announcement, like the drawbridge.
+      if (!who) return `<h2>${esc(I18N.msg(s.msg) || '')}</h2><p>${e('ph.watchTv')}</p>`;
+      return `${face(who.animal, 110)}<h2>${e('turn.of', { name: who.name })}</h2><p>${e('ph.watchTv')}</p>`;
     case 'moving':
       return `<div class="dice">${s.dice}</div><h2>${mineTurn ? e('ph.youRolled', { n: s.dice }) : e('msg.rolled', { name: who ? who.name : '', n: s.dice })}</h2>`;
     case 'fork': {

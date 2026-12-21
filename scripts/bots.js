@@ -207,6 +207,7 @@ function bot(code, name) {
   const notes = new Map(tests.map(x => [x, {}]));
   const failIn = s => msg => fail((s.mini && s.mini.type ? s.mini.type + ': ' : '') + msg);
   const lastPos = {}; let forksSeen = 0, badStep = null; const landmarksSeen = new Set();
+  let bridgeOpened = 0, bridgeWas = false, duels = 0, duelKey = '', duelBad = '';
   let readySeen = false;
   const minisPlayed = [];
   let ended = false;
@@ -220,10 +221,24 @@ function bot(code, name) {
         if (was != null && was !== p.pos && s.phase === 'moving') {
           // One step at a time, along the map.
           if (!s.board.spaces[was].next.includes(p.pos)) badStep = `${p.name} went from ${was} to ${p.pos}`;
+          // Nobody crosses the drawbridge while it's open.
+          const br = s.board.bridge;
+          if (br && s.bridgeOpen && was === br.fork && p.pos === br.way) badStep = `${p.name} crossed the open drawbridge`;
         }
         lastPos[p.id] = p.pos;
       }
       if (s.phase === 'fork') forksSeen++;
+      if (s.bridgeOpen && !bridgeWas) bridgeOpened++;
+      bridgeWas = s.bridgeOpen;
+      // Duels: two different players; the winner (if any) answered right.
+      const d = s.phase === 'duel' && s.duel;
+      if (d) {
+        if (d.a === d.b) duelBad = 'a player duelled themselves';
+        if (d.result && d.result.winner && !d.result.right[d.result.winner]) duelBad = 'a duel was won with a wrong answer';
+        if (d.result && d.result.coins > 3) duelBad = 'a duel moved more than 3 coins';
+        if (d.result && duelKey !== d.at) { duelKey = d.at; duels++; }
+      }
+      if (s.players.some(p => p.coins < 0)) duelBad = 'a player has fewer than 0 coins';
       if (s.landmark) landmarksSeen.add(s.landmark.i);
     }
 
@@ -291,7 +306,9 @@ function bot(code, name) {
         const ids = MINIGAMES.filter(m => m.test === x).map(m => m.id).filter(id => played.includes(id));
         if (ids.length && x.done) x.done(notes.get(x), msg => fail(ids.join('/') + ': ' + msg), log);
       }
-      if (badStep) fail('a move skipped along the map: ' + badStep);
+      if (badStep) fail('a move went wrong on the map: ' + badStep);
+      if (duelBad) fail('duel: ' + duelBad);
+      log(`board: ${duels} duels, the drawbridge opened ${bridgeOpened} times`);
       if (BOARD === 'grachten') {
         log(`board ${BOARD}: ${forksSeen} fork updates, landmarks named: ${landmarksSeen.size}`);
         if (!forksSeen) fail('nobody reached a fork on De grachten');
