@@ -3,10 +3,10 @@
 const t = I18N.t;
 
 // The scene is a place: a room (wall, window, wooden floor) or a garden (sky, grass, fence), with the
-// four things standing in it, each with its Dutch name. Nothing else at first: a spot only appears
-// once someone has looked there, as a tag in that spot (under, on, behind, beside, in front of or in
-// the thing) with the seeker's face: orange when warm, struck out when cold. When the hider is found
-// (or the round ends), their face appears in the spot itself.
+// four things standing in it, each with its Dutch name. Only the latest guess shows, as a tag over the
+// thing that was guessed (the seeker's face and the place word, orange when warm), so everyone sees
+// what was tried; it moves on with the next guess. The full warm/cold list is on the phones. When the
+// hider is found (or the round ends), their face appears in the spot itself.
 const HINT_KEYS = { thing: 'tv.hideThing', prep: 'tv.hidePrep', cold: 'tv.hideCold', none: 'tv.hideNone', found: 'tv.hideFoundHint' };
 const HINT_NL = { thing: 'Warm! Goed voorwerp.', prep: 'Warm! Goed woordje.', cold: 'Koud!', none: '…', found: 'Gevonden!' };
 // Where the four things stand: x across the scene, y where they touch the floor (both %), size in vmin.
@@ -15,18 +15,12 @@ const SPOTS = [{ x: 17, y: 70, s: 21 }, { x: 40, y: 86, s: 19 }, { x: 62, y: 66,
 function hideScene(c) {
   const hider = UI.player(c.hider);
   const at = c.reveal ? c.spots[c.reveal.spot] : null;
-  const tags = {};
-  c.tries.forEach(tr => {
-    if (tr.spot == null) return;
-    const sp = c.spots[tr.spot];
-    (tags[sp.thing] = tags[sp.thing] || []).push({ sp, tr });
-  });
+  const last = [...c.tries].reverse().find(tr => tr.spot != null);
+  const lastSpot = last && !c.reveal ? c.spots[last.spot] : null;
   const things = c.things.map((th, k) => {
     const pos = SPOTS[k % SPOTS.length];
-    const tried = (tags[th.id] || []).map(({ sp, tr }) => {
-      const who = UI.player(tr.by);
-      return `<span class="htag at-${sp.prep} ${tr.hint}" lang="nl">${who ? face(who.animal, 26) : ''}${esc(sp.prep)}</span>`;
-    }).join('');
+    const who = lastSpot && lastSpot.thing === th.id && UI.player(last.by);
+    const tried = who ? `<span class="htag ${last.hint}" lang="nl">${face(who.animal, 30)}${esc(lastSpot.prep)}</span>` : '';
     const here = at && at.thing === th.id && hider ? `<span class="hface at-${at.prep}">${face(hider.animal, 60)}</span>` : '';
     return `<div class="hobj${pos.x > 70 ? ' right' : ''}" style="left:${pos.x}%;top:${pos.y}%;--s:${pos.s}vmin"><span class="hemo">${th.img}</span>${here}${tried}<b class="hname" lang="nl">${esc(th.nl)}</b></div>`;
   }).join('');
@@ -115,9 +109,10 @@ Games.add({
 .hname{position:absolute;top:100%;left:50%;transform:translate(-50%,.6vmin);white-space:nowrap;font-size:2.6vmin;font-weight:800;color:#2a1600;background:#fff7e6;padding:.1vmin 1.2vmin;border-radius:1vmin;z-index:5}
 /* A spot around a thing, as a tag (a try) or the hider's face (the reveal). */
 .htag,.hface{position:absolute;z-index:4}
-.htag{display:inline-flex;align-items:center;gap:.5vmin;padding:.3vmin 1.2vmin .3vmin .4vmin;border-radius:999px;font-size:2.4vmin;font-weight:800;white-space:nowrap;background:#1b1f3b;color:#fff;border:.35vmin solid #888;animation:hpop .4s ease-out}
+/* The latest guess: over the thing (the floor and the name are below it). */
+.htag{left:50%;top:0;transform:translate(-50%,-115%);display:inline-flex;align-items:center;gap:.6vmin;padding:.4vmin 1.6vmin .4vmin .5vmin;border-radius:999px;font-size:3vmin;font-weight:800;white-space:nowrap;background:#1b1f3b;color:#fff;border:.35vmin solid #888;animation:tagpop .35s ease-out}
+@keyframes tagpop{from{transform:translate(-50%,-115%) scale(.4);opacity:0}}
 .htag.thing,.htag.prep{border-color:#ffa94d;color:#ffd08a}
-.htag.cold{opacity:.6;text-decoration:line-through}
 .htag.found{border-color:#5ee08f;color:#5ee08f}
 .at-onder{left:50%;top:82%;transform:translate(-50%,0)}
 .at-op{left:50%;top:22%;transform:translate(-50%,-100%)}
@@ -127,7 +122,7 @@ Games.add({
 .at-voor{left:12%;top:78%;transform:translate(-50%,-50%);z-index:6}
 .hface.at-achter{z-index:1}
 /* Near the right edge, "naast" goes on the left, so it stays in the scene. */
-.hobj.right .at-naast{left:0;transform:translate(-110%,-50%)}
+.hobj.right .hface.at-naast{left:0;transform:translate(-110%,-50%)}
 @keyframes hpop{from{transform:scale(0)}}
 .hdots{display:inline-flex;gap:1vmin;margin-left:1.4vmin}.hdot{width:2.6vmin;height:2.6vmin;border-radius:50%;border:.4vmin solid var(--soft)}
 .hdot.thing,.hdot.prep{background:#ffa94d;border-color:#ffa94d}.hdot.cold,.hdot.none{background:#666;border-color:#666}.hdot.found{background:#5ee08f;border-color:#5ee08f}

@@ -379,7 +379,7 @@ function bot(code, name) {
     const id = ONLY ? ONLY[0] : 'listen';
     host.emit('host:play', id);
     await pause(400);
-    if (st.solo !== id || st.phase !== 'intro') return fail(`minigame mode: ${id} did not start (phase ${st.phase})`);
+    if (st.solo !== id || st.phase === 'lobby') return fail(`minigame mode: ${id} did not start (phase ${st.phase})`); // the intro may already be over at test speed
     if (st.players.some(p => p.coins !== 5 || p.stars !== 0)) fail('minigame mode: players should start with 5 coins and no stars');
     const t0 = Date.now();
     while (st.phase !== 'lobby' && Date.now() - t0 < 120000) {
